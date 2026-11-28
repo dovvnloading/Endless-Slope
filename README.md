@@ -29,7 +29,7 @@ Endless and Zen modes, ski and snowboard equipment, local records, graphics sett
 ## Architecture
 
 - `src/world.js`: deterministic chunk generation, heightfield, surface model, fixed-step physics, collision, tracks.
-- `src/renderer.js`: native WebGL 2, orthographic camera, voxel geometry, directional shadows, pixel render target, particles, optical composite.
+- `src/renderer.js`: native WebGL 2, orthographic camera, voxel geometry, directional shadows, pixel render target, particles, wind animation, shadow-aware atmospheric scattering, optical composite.
 - `src/app.js`: input, game loop, audio and interface integration.
 - `styles.css`: responsive alpine design system.
 

@@ -37,6 +37,16 @@ try {
  await page.locator('#quit').click();
  assert.equal(await page.locator('body').getAttribute('data-state'),'home');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
+ // Verify the production high preset as well as the low-power path.
+ await page.locator('#settings').click();
+ await page.locator('#quality').selectOption('high');
+ await page.locator('#fx').check({force:true});
+ await page.locator('#done-settings').click();
+ await page.screenshot({path:'artifacts/home-high.png'});
+ await page.locator('#zen').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
+ await page.screenshot({path:'artifacts/descent-high.png'});
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
  assert.deepEqual(errors,[],'Browser errors: '+errors.join('; '));
  console.log('Chromium smoke passed: WebGL context, home, gear, moving descent, pause, settings, persistence.');
 } finally {await browser?.close();server.kill()}

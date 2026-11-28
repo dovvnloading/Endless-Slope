@@ -3,7 +3,7 @@ import {Builder,createModels,rgb} from './assets.js';
 import {lookAt,ortho,mul,norm} from './math.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-const SUN=norm([-.72,.79,-.38]);
+const SUN=norm([-.83,.68,-.42]);
 const QUALITY={low:{h:270,shadow:768,particles:350},medium:{h:360,shadow:1024,particles:850},high:{h:540,shadow:1536,particles:1800},ultra:{h:720,shadow:2048,particles:3000}};
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
@@ -23,7 +23,7 @@ function terrain(index,seed){
  function vert(x,z){
   const y=height(x,z,seed),n=norm([height(x-.25,z,seed)-height(x+.25,z,seed),.5,height(x,z-.25,seed)-height(x,z+.25,seed)]);
   const s=surface(x,z,seed),bio=biome(z),r=hash(Math.floor(x),Math.floor(z),seed+23),edge=clamp((Math.abs(x-route(z,seed))-16)/48,0,1);
-  let col=s==='ice'?[.70,.80,.82]:s==='powder'?[.91,.92,.89]:[.87,.89,.86];
+  let col=s==='ice'?[.77,.81,.82]:s==='powder'?[.91,.91,.875]:[.87,.885,.86];
   const noise=(r-.5)*.026;col=col.map((v,i)=>v+noise-edge*.035+(bio===2?(i===2?.035:-.015):0));
   return [[x,y,z],n,col];
  }
@@ -33,7 +33,7 @@ function terrain(index,seed){
  }
  return b.finish();
 }
-function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,0]}
+function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:0]}
 function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,internal,w,h,0,format,type,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
 export class Renderer{
  constructor(canvas,options={}){
@@ -61,7 +61,7 @@ export class Renderer{
   for(const k of active)if(!this.chunkMeshes.has(k))this.chunkMeshes.set(k,new Mesh(this.gl,terrain(k,run.seed)));
   for(const [k,m] of this.chunkMeshes)if(!active.includes(k)){m.dispose();this.chunkMeshes.delete(k)}
   // Rebuild instance lists only when chunks change or a marker is collected.
-  const bx=Math.floor(run.x/10)*10+5,bz=Math.floor(run.z/10)*10+5,aspect=this.w/this.h,viewWidth=Math.max(30,(aspect<1?62:55)*aspect*.5+24);
+  const bx=Math.floor(run.x/10)*10+5,bz=Math.floor(run.z/10)*10+5,aspect=this.w/this.h,viewWidth=Math.max(30,(aspect<1?52:43)*aspect*.5+24);
   const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
   if(signature===this.signature)return;this.signature=signature;
   const groups=new Map();
@@ -92,12 +92,12 @@ export class Renderer{
   const g=this.gl;this.resize();this.syncWorld(run);if(this.trackStamp!==run.tracks[run.tracks.length-1]||this.trackGear!==run.gear){this.trackData(run);this.trackStamp=run.tracks[run.tracks.length-1];this.trackGear=run.gear}this.particlesStep(run,dt,active,events);
   if(this.camX===null){this.camX=run.x;this.camZ=run.z}
   const a=1-Math.exp(-Math.max(dt,.001)*5.0);this.camX+=(run.x-this.camX)*a;this.camZ+=(run.z-this.camZ)*a;
-  const aspect=this.w/this.h,vh=aspect<1?62:55;const lookZ=this.camZ+11.5,cy=height(this.camX,lookZ,run.seed);
-  const target=[this.camX,cy,lookZ],eye=[this.camX,cy+72,lookZ+21];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
+  const aspect=this.w/this.h,vh=aspect<1?52:43;const lookZ=this.camZ+8.8,cy=height(this.camX,lookZ,run.seed);
+  const target=[this.camX,cy,lookZ],eye=[this.camX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
   const center=[this.camX,cy,lookZ],le=center.map((v,i)=>v+SUN[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
   const rider=this.riderMeshes[run.gear]||this.riderMeshes.board;
-  rider.instances(new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1,Math.cos(run.heading),Math.sin(run.heading),1,0]));
-  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0)};
+  rider.instances(new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.37,Math.cos(run.heading),Math.sin(run.heading),1,0]));
+  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time)};
   const drawScene=(prog,shadow=false)=>{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
    if(!shadow){g.uniform1f(prog.u.uKind,2);this.trackMesh.draw()}
@@ -107,7 +107,7 @@ export class Renderer{
   // Unbind the previous frame's shadow sampler before writing to its framebuffer.
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);g.viewport(0,0,this.shadowSize,this.shadowSize);g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.2,1.4);setup(this.depth,lvp);drawScene(this.depth,true);g.disable(g.POLYGON_OFFSET_FILL);
   g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(.76,.81,.8,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);setup(this.scene,vp);
-  const u=this.scene.u;g.uniform3fv(u.uSun,SUN);g.uniform3fv(u.uCamera,eye);g.uniform1f(u.uBiome,biome(run.z));g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);drawScene(this.scene);
+  const u=this.scene.u;g.uniform3fv(u.uSun,SUN);g.uniform3fv(u.uCamera,eye);g.uniform1f(u.uBiome,biome(run.z));g.uniform1f(u.uAtmosphere,this.fx?(this.quality==='ultra'?1.2:this.quality==='high'?1:0):0);g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);drawScene(this.scene);
   if(this.particles.length){const pts=new Float32Array(this.particles.length*8);let k=0;for(const p of this.particles){let alpha=clamp(p.life/p.max,0,1)*(p.kind==='snow'?.65:.92);pts.set([p.x,p.y,p.z,p.size,1.0,.984,.93,alpha],k);k+=8}
    g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.drawArrays(g.POINTS,0,this.particles.length);g.depthMask(true);g.disable(g.BLEND)}
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,this.canvasWidth,this.canvasHeight);g.disable(g.DEPTH_TEST);g.useProgram(this.screen.p);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneTex);g.uniform1i(this.screen.u.uScene,0);g.uniform2f(this.screen.u.uSize,this.w,this.h);g.uniform1f(this.screen.u.uFX,this.fx?1:0);g.bindVertexArray(this.emptyVAO);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);this.frame++;

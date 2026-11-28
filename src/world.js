@@ -8,7 +8,7 @@ export function hash(x,z,s=1){let n=Math.imul(x|0,374761393)^Math.imul(z|0,66826
 
 export function route(z,seed=1){let p=seed%999*.017;return Math.sin(z*.012+p)*15+Math.sin(z*.027+p*.7)*5}
 
-export function height(x,z,seed=1){const d=x-route(z,seed),p=seed%91*.1;return -z*.155+Math.sin(z*.042+p)*1.35+Math.sin(x*.12+z*.038+p)*.75+Math.cos(x*.058-z*.053)*.6+Math.min(4,d*d*.00085)+Math.sin(x*.35+z*.24)*.055}
+export function height(x,z,seed=1){const d=x-route(z,seed),p=seed%91*.1;return -z*.155+Math.sin(z*.042+p)*1.35+Math.sin(x*.12+z*.038+p)*.75+Math.cos(x*.058-z*.053)*.6+Math.min(4,d*d*.00085)+Math.sin(x*.35+z*.24)*.075+Math.sin(x*.21+z*.28+Math.sin(z*.026)*2)*.16}
 
 export function biome(z){return Math.floor(Math.max(z,0)/850)%3}
 
@@ -21,7 +21,7 @@ export function generateChunk(index,seed){
     let a=ix+index*57,b=iz+index*17;let x=-HALF+ix*4+hash(a,b,seed)*3.4,z=z0+iz*4+hash(a,b,seed+7)*3.4;
     const dist=Math.abs(x-route(z,seed)),r=hash(a,b,seed+17),density=biome(z)===1?.46:biome(z)===2?.57:.83;
     // The continuous 24m-wide corridor is deliberately free of blocking geometry.
-    if(dist<12.5) {if(r>.96&&dist>7)put('tuft',x,z,.55+hash(a,b,seed+34)*.6,ix%3);continue}
+    if(dist<12.5) {if(dist>10.3&&r<.20)put('tree',x,z,.64+hash(a,b,seed+27)*.26,ix%4);else if(r>.88&&dist>6.8)put('tuft',x,z,.55+hash(a,b,seed+34)*.6,ix%3);continue}
     const cluster=.68+.27*Math.sin(x*.12+z*.08)*Math.cos(z*.1);
     if(r<density*cluster){let scale=.65+hash(a,b,seed+27)*1.05;put('tree',x,z,scale,Math.floor(hash(a,b,seed+31)*4))}
     else if(r>.94)put('rock',x,z,.45+hash(a,b,seed+21)*1.25,ix%2)
@@ -31,7 +31,7 @@ export function generateChunk(index,seed){
     for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-x,items[i].z-z)<6)items.splice(i,1);
     put('cabin',x,z,1,0);
   }
-  for(let j=0;j<3;j++){let z=z0+10+j*14,x=route(z,seed)+Math.sin(z*.05+seed)*7;put('marker',x,z,1,j)}
+  for(let j=0;j<3;j++){let z=z0+10+j*14,x=route(z,seed)+Math.sin(z*.05+seed)*7;put('marker',x,z,1.2,j)}
   return {index,z0,items};
 }
 

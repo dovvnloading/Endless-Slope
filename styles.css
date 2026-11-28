@@ -11,3 +11,8 @@
 @media(pointer:coarse){.keyboard-hint{display:none}.bottom-hud{bottom:90px}.touch-controls{display:flex;align-items:center;gap:10px;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));right:12px;left:12px;justify-content:flex-end;pointer-events:auto}.touch-controls button{display:grid;place-items:center;border-radius:18px;width:53px;height:53px;background:#f0f1e5e8;border:1px solid #fff9;color:var(--ink);box-shadow:0 3px 12px #223a3029;touch-action:none}.touch-controls button:active,.touch-controls button.held{background:#a8bc9e;color:#253c2d}.touch-hint{margin-right:auto;color:#f6f4e7;font-weight:700;font-size:11px;text-shadow:0 1px 4px #233c31;pointer-events:none}.touch-controls svg{width:24px;height:24px}}
 @media(max-height:580px){.home{align-items:flex-start;overflow:auto}.hero{margin-bottom:25px}.hero h1{font-size:48px}.hero-copy{font-size:12px}.overlay{align-items:start}.modal{margin:auto}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+
+/* Opaque alpine paper keeps decorative trees from reducing text contrast. */
+.hero{background:linear-gradient(140deg,#f8f4eafa,#efecdefa)}
+.hud-panel{background:#f3f1e8f7}
+.postcard{background:#edf0e1f5}
