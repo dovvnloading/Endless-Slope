@@ -30,3 +30,14 @@ test('articulated rig and snow stamp strips remain finite',async()=>{
   const verts=trackVertices(r.tracks,gear,[r.x-39,r.z-39]);assert.ok(verts.length>0&&verts.length%24===0);assert.ok(verts.every(Number.isFinite));
  }
 });
+
+test('meshes have matching adjacent chunk boundary positions and normals',async()=>{
+ const {terrain}=await import('../src/terrain.js');
+ const a=terrain(0,42),b=terrain(1,42);const collect=(arr,z)=>{const m=new Map();for(let i=0;i<arr.length;i+=9)if(Math.abs(arr[i+2]-z)<1e-5)m.set(arr[i],Array.from(arr.subarray(i,i+9)));return m};
+ const left=collect(a,48),right=collect(b,48);assert.equal(left.size,97);assert.deepEqual(left,right);
+});
+test('worker prefetch ignores stale generation messages and stays bounded',async()=>{
+ const {ChunkStream}=await import('../src/chunk-stream.js');const sent=[];const w={postMessage(d){sent.push(d)},terminate(){}};const s=new ChunkStream(()=>w);s.reset(5);s.prepare(0,new Map());assert.ok(s.pending.size<=6);
+ const old=sent[0];s.reset(6);s.prepare(0,new Map());s.receive({...old,chunk:{index:old.index},mesh:new Float32Array(9)});assert.equal(s.ready.size,0);
+ const current=sent.find(x=>x.seed===6);s.receive({...current,chunk:{index:current.index},mesh:new Float32Array(9)});assert.equal(s.ready.size,1);assert.ok(s.take(current.index).mesh);assert.equal(s.hits,1);
+});

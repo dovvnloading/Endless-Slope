@@ -72,13 +72,13 @@ export function generateChunk(index,seed){
 }
 
 export class World{
- constructor(seed=1){this.seed=seed;this.chunks=new Map()}
- ensure(z){const n=Math.floor(z/CHUNK);for(let i=n-2;i<=n+3;i++)if(!this.chunks.has(i))this.chunks.set(i,generateChunk(i,this.seed));for(const k of this.chunks.keys())if(k<n-2||k>n+3)this.chunks.delete(k)}
+ constructor(seed=1,stream=null){this.seed=seed;this.chunks=new Map();this.stream=stream}
+ ensure(z){const n=Math.floor(z/CHUNK);if(n===this.lastCenter)return;this.lastCenter=n;for(let i=n-2;i<=n+3;i++)if(!this.chunks.has(i))this.chunks.set(i,this.stream?.take(i)||generateChunk(i,this.seed));for(const k of this.chunks.keys())if(k<n-2||k>n+3)this.chunks.delete(k);this.stream?.prepare(z,this.chunks)}
  nearby(x,z,r){const list=[];for(let k=Math.floor((z-r)/CHUNK);k<=Math.floor((z+r)/CHUNK);k++){const c=this.chunks.get(k);if(c)for(const o of c.items)if(Math.abs(o.x-x)<r+o.radius&&Math.abs(o.z-z)<r+o.radius)list.push(o)}return list}
 }
 
 export class Run{
- constructor(seed=1,gear='board',mode='endless'){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
+ constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed,stream);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
  tick(dt,input={}){
   if(this.crashed)return;
   const steer=clamp(input.steer||0,-1,1),s=surface(this.x,this.z,this.seed),ice=s==='ice',powder=s==='powder',ski=this.gear==='ski';

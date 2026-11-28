@@ -4,6 +4,7 @@ import {createRiderParts,poseRider,IDENTITY3} from './rider.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm} from './math.js';
 import {weatherAt} from './weather.js';
+import {terrain} from './terrain.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
 const QUALITY={low:{h:270,shadow:768,particles:450,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,track:1280,lod:34}};
@@ -19,22 +20,6 @@ class Mesh{
  vertices(data){let g=this.gl;this.count=data.length/9;g.bindBuffer(g.ARRAY_BUFFER,this.buf);g.bufferData(g.ARRAY_BUFFER,data,g.DYNAMIC_DRAW)}
  draw(){if(!this.count||!this.n)return;const g=this.gl;g.bindVertexArray(this.vao);g.drawArraysInstanced(g.TRIANGLES,0,this.count,this.n)}
  dispose(){const g=this.gl;g.deleteVertexArray(this.vao);g.deleteBuffer(this.buf);g.deleteBuffer(this.ins)}
-}
-function terrain(index,seed){
- const b=new Builder(),z0=index*CHUNK;
- function vert(x,z){
-  const y=height(x,z,seed),n=norm([height(x-.25,z,seed)-height(x+.25,z,seed),.5,height(x,z-.25,seed)-height(x,z+.25,seed)]);
-  const m=surfaceWeights(x,z,seed),bio=biome(z),r=hash(Math.floor(x),Math.floor(z),seed+23),edge=clamp((Math.abs(x-route(z,seed))-16)/48,0,1);
-  const packed=[.879,.895,.865],powder=[.925,.929,.904],ice=[.725,.799,.824];
-  let col=packed.map((v,i)=>v+(powder[i]-v)*m.powder);col=col.map((v,i)=>v+(ice[i]-v)*m.ice);
-  const noise=(r-.5)*.024;col=col.map((v,i)=>v+noise-edge*.018+(bio===2?(i===2?.013:-.005):0));
-  return [[x,y,z],n,col];
- }
- for(let z=z0;z<z0+CHUNK;z+=2)for(let x=-HALF;x<HALF;x+=2){
-  const a=vert(x,z),c=vert(x+2,z+2),d=vert(x,z+2),e=vert(x+2,z);
-  for(const v of [a,d,c,a,c,e])b.v(...v)
- }
- return b.finish();
 }
 function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:0]}
 function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,internal,w,h,0,format,type,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
@@ -63,7 +48,7 @@ export class Renderer{
  syncWorld(run){
   if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
   const center=Math.floor(run.z/CHUNK),active=[...run.world.chunks.keys()].filter(k=>k>=center-1&&k<=center+2);
-  for(const k of active)if(!this.chunkMeshes.has(k))this.chunkMeshes.set(k,new Mesh(this.gl,terrain(k,run.seed)));
+  for(const k of active)if(!this.chunkMeshes.has(k)){const c=run.world.chunks.get(k);const data=c.mesh||terrain(k,run.seed,2);this.chunkMeshes.set(k,new Mesh(this.gl,data));c.mesh=null}
   for(const [k,m] of this.chunkMeshes)if(!active.includes(k)){m.dispose();this.chunkMeshes.delete(k)}
   // Rebuild instance lists only when chunks change or a marker is collected.
   const bx=Math.floor(run.x/10)*10+5,bz=Math.floor(run.z/10)*10+5,aspect=this.w/this.h,viewWidth=Math.max(30,(aspect<1?52:43)*aspect*.5+24);

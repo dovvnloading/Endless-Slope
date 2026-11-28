@@ -2,6 +2,7 @@ import {Run,STEP,route,clamp,biome,surface,REGIONS} from './world.js';
 import {Renderer} from './renderer.js';
 import {Soundscape} from './audio.js';
 import {weatherAt} from './weather.js';
+import {ChunkStream} from './chunk-stream.js';
 const $=id=>document.getElementById(id);
 const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel')};
 const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
@@ -9,6 +10,7 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const stored=read('endless-slope.settings',{});const prefs={quality:'high',fx:true,audio:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,gear:'board',...stored};
 if(!['low','medium','high','ultra'].includes(prefs.quality))prefs.quality='high';if(!['ski','board'].includes(prefs.gear))prefs.gear='board';
 let record=Number(read('endless-slope.best',0))||0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null;
+const stream=new ChunkStream();
 const audio=new Soundscape();audio.setEnabled(prefs.audio);
 const keys=new Set(),touch={steer:0,brake:false,tuck:false,jump:false},input={jump:false};
 let pointer=null,padJump=false,lastIdleRender=0;
@@ -20,7 +22,7 @@ function clearInput(){keys.clear();touch.steer=0;touch.brake=false;touch.tuck=fa
 function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.pause.hidden=next!=='playing';clearInput();
  if(focus){const id={home:'start',paused:'resume',results:'retry',settings:'quality'}[next];if(id)$(id).focus({preventScroll:true})}
 }
-function resetRun(newMode,newWorld=true){mode=newMode;if(newWorld)seed=newSeed();run=new Run(seed,gear,mode);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
+function resetRun(newMode,newWorld=true){mode=newMode;if(newWorld)seed=newSeed();stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
 function start(newMode=mode){audio.unlock();resetRun(newMode);show('playing')}
 function toHome(){resetRun('zen');run.gear=gear;show('home',true);$('home-best').textContent=record?format(record)+' m':'—'}
 function pause(){if(state==='playing'){show('paused',true);audio.update(run,false)}else if(state==='paused'){show('playing');el.canvas.focus?.()}}
@@ -64,9 +66,9 @@ function frame(now){if(shownError)return;try{
  if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish();requestAnimationFrame(frame);return}
  }else acc=0;
  if(active||now-lastIdleRender>150){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now}
- if(state==='playing'){hudClock+=dt;if(hudClock>.075){updateHUD();hudClock=0}}
+ if(state==='playing'){hudClock+=dt;if(hudClock>.075){updateHUD();hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
  audio.update(run,state==='playing');requestAnimationFrame(frame)
  }catch(e){fail(e)}}
-async function boot(){try{renderer=new Renderer(el.canvas,prefs);run=new Run(seed,gear,'zen');renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
+async function boot(){try{renderer=new Renderer(el.canvas,prefs);await stream.prime(seed);run=new Run(seed,gear,'zen',stream);renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
 requestAnimationFrame(boot);
