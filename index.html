@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#35483e">
+ <meta name="description" content="A quiet, endless alpine descent. A living pixel-art wilderness.">
+ <title>Endless Slope — A little further.</title>
+ <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-state="loading">
+ <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m2 19 7-12 3 5 4-8 6 15H2Z M7 11l2 2 2-2m3-2 2 2 2-2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5" fill="currentColor"/><circle cx="16" cy="17" r="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7V5Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-ski" viewBox="0 0 24 24"><path d="m5 21 8-18M10 21l8-18M6 18l2 1m3-1 2 1M3 5l5 12m13-12-5 12"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="20" rx="4" transform="rotate(25 12 12)"/><path d="m8 9 7 3m-9 1 7 3"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19C2 9 11 4 20 4c1 10-5 17-15 15Zm0 0 9-9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9Zm12 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9Zm12 0 5 6m0-6-5 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7M12 4v16"/></symbol>
+  <symbol id="i-brake" viewBox="0 0 24 24"><path d="M5 6v12m14-12v12M9 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="i-tuck" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-7l1-8Z"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 15 2-6 4-2-2 6-4 2Z"/></symbol>
+ </svg>
+ <main id="game" aria-label="Endless Slope">
+  <canvas id="world" aria-label="Top-down alpine ski slope"></canvas>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <header class="topbar">
+   <div class="wordmark"><span class="mark"><svg><use href="#i-mountain"/></svg></span><span>ENDLESS<span class="wordmark-light"> SLOPE</span><small>THE ALPINE COLLECTION</small></span></div>
+   <div class="top-actions">
+    <button class="icon-button" id="sound" aria-label="Mute sound" title="Sound"><svg><use href="#i-sound"/></svg></button>
+    <button class="icon-button" id="settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
+    <button class="icon-button" id="pause" aria-label="Pause descent" title="Pause" hidden><svg><use href="#i-pause"/></svg></button>
+   </div>
+  </header>
+
+  <section id="loading" class="loading" aria-live="polite">
+   <div class="loading-mark"><svg><use href="#i-mountain"/></svg></div>
+   <p class="eyebrow">ENDLESS SLOPE</p><h1>Finding the snow<span>.</span></h1>
+   <div class="loader"><i></i></div><p id="load-message">Preparing the alpine wilderness</p>
+  </section>
+
+  <section id="home" class="home" hidden aria-labelledby="home-title">
+   <div class="hero">
+    <div class="eyebrow hero-kicker"><span class="dot"></span> AN ENDLESS ALPINE ESCAPE <span class="edition">/ 01</span></div>
+    <h1 id="home-title">A little<br>further<span>.</span></h1>
+    <p class="hero-copy">Find your line through a quiet, ever-changing mountain. Carve the powder. Follow the light.</p>
+    <div class="equipment-label"><span>YOUR EQUIPMENT</span><span id="gear-description">Fluid · expressive</span></div>
+    <div class="equipment" role="group" aria-label="Equipment">
+     <button data-gear="board" class="gear selected" aria-pressed="true"><svg><use href="#i-board"/></svg><span>Snowboard<small>Wide, flowing lines</small></span><i></i></button>
+     <button data-gear="ski" class="gear" aria-pressed="false"><svg><use href="#i-ski"/></svg><span>Skis<small>Precise, quick turns</small></span><i></i></button>
+    </div>
+    <button class="primary" id="start"><span><strong>Begin descent</strong><small>Endless ride · find your flow</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+    <button class="secondary" id="zen"><svg><use href="#i-leaf"/></svg><span>Zen descent<small>Just you and the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    <div class="hero-footer"><span><svg><use href="#i-compass"/></svg> PROCEDURALLY ENDLESS</span><span>NO ACCOUNT NEEDED</span></div>
+   </div>
+   <div class="postcard">
+    <div class="postcard-head"><span><svg><use href="#i-sun"/></svg> GOLDEN MORNING</span><span>ALPINE REGION / 01</span></div>
+    <h2>Whispering Pines</h2><p>Fresh snowfall. Soft light. Untouched trails.</p>
+    <div class="postcard-rule"></div>
+    <div class="postcard-stat"><span>PERSONAL BEST</span><strong id="home-best">—</strong></div>
+   </div>
+  </section>
+
+  <section id="hud" class="hud" hidden aria-label="Descent telemetry">
+   <div class="hud-panel distance-panel"><div class="eyebrow"><span class="dot"></span> DESCENT <span id="mode-label">ENDLESS</span></div><div class="distance-value"><span id="distance" data-meters="0">0</span><small>m</small></div><div class="hud-sub" id="region">Whispering Pines</div></div>
+   <div class="hud-panel weather-panel"><svg><use href="#i-sun"/></svg><div><strong id="weather-label">Golden morning</strong><small id="surface-label">Fresh powder</small></div></div>
+   <div class="bottom-hud">
+    <div class="hud-panel speed-panel"><div class="eyebrow">VELOCITY</div><div><strong id="speed">0</strong><span> km/h</span></div><div class="speed-meter"><i id="speed-bar"></i></div></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small></div>
+   </div>
+   <div class="keyboard-hint"><kbd>A</kbd><kbd>D</kbd> Carve <span>·</span> <kbd>W</kbd> Tuck <span>·</span> <kbd>S</kbd> Brake <span>·</span> <kbd>Space</kbd> Jump</div>
+   <div class="touch-controls"><div class="touch-hint">Drag to carve</div><button data-touch="brake" aria-label="Brake"><svg><use href="#i-brake"/></svg></button><button data-touch="tuck" aria-label="Tuck"><svg><use href="#i-tuck"/></svg></button><button data-touch="jump" aria-label="Jump"><svg><use href="#i-jump"/></svg></button></div>
+  </section>
+
+  <section id="pause-panel" class="overlay" hidden aria-labelledby="pause-title">
+   <div class="modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p>The mountain isn't going anywhere.</p>
+    <button id="resume" class="primary"><span><strong>Continue descent</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
+    <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    <button class="text-button" id="quit">Return to base camp</button>
+   </div>
+  </section>
+
+  <section id="results" class="overlay" hidden aria-labelledby="result-title">
+   <div class="modal result-modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p>Every line leaves a story.</p>
+    <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE SCORE</small><strong id="result-score">0</strong></div><div><small>TIME ON SLOPE</small><strong id="result-time">0:00</strong></div><div><small>TRAIL MARKERS</small><strong id="result-markers">0</strong></div></div>
+    <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+    <button class="text-button" id="result-home">Return to base camp</button>
+   </div>
+  </section>
+
+  <section id="settings-panel" class="overlay" hidden aria-labelledby="settings-title">
+   <div class="modal settings-modal"><div class="modal-head"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-title">Preferences<span>.</span></h2></div><button class="small-icon" id="close-settings" aria-label="Close settings"><svg><use href="#i-x"/></svg></button></div>
+    <label class="setting-label" for="quality">Visual fidelity <small>Pixel density and shadow resolution</small></label>
+    <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — fine detail</option></select>
+    <label class="toggle"><span>Optical effects<small>Bloom, color grading, vignette</small></span><input id="fx" type="checkbox"><i></i></label>
+    <label class="toggle"><span>Soundscape<small>Wind, snow and movement</small></span><input id="audio" type="checkbox"><i></i></label>
+    <label class="toggle"><span>Reduced motion<small>Less interface motion and visual feedback</small></span><input id="reduced" type="checkbox"><i></i></label>
+    <div class="setting-note"><svg><use href="#i-compass"/></svg><span>Settings and best runs stay on this device.</span></div>
+    <button class="primary" id="done-settings"><span><strong>Back to the mountain</strong></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+   </div>
+  </section>
+  <footer class="footer"><span>FIELD NOTES <span class="footer-divider">/</span> A QUIET PLACE TO PLAY.</span><span class="version">BUILD 0.1 · ALPINE STUDY</span></footer>
+ </main>
+ <script type="module" src="./src/app.js"></script>
+</body>
+</html>

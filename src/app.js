@@ -1,0 +1,70 @@
+import {Run,STEP,route,clamp,biome,surface} from './world.js';
+import {Renderer} from './renderer.js';
+import {Soundscape} from './audio.js';
+const $=id=>document.getElementById(id);
+const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel')};
+const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const stored=read('endless-slope.settings',{});const prefs={quality:'high',fx:true,audio:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,gear:'board',...stored};
+if(!['low','medium','high','ultra'].includes(prefs.quality))prefs.quality='high';if(!['ski','board'].includes(prefs.gear))prefs.gear='board';
+let record=Number(read('endless-slope.best',0))||0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null;
+const audio=new Soundscape();audio.setEnabled(prefs.audio);
+const keys=new Set(),touch={steer:0,brake:false,tuck:false,jump:false},input={jump:false};
+let pointer=null,padJump=false;
+const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=['Whispering Pines','Alpine Meadows','Glacial Basin'],weatherNames=['Golden morning','Open snowfields','Glacial light'];
+const newSeed=()=>Math.floor(Math.random()*2147483646)+1;
+function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');audio.setEnabled(prefs.audio);renderer?.settings(prefs);write('endless-slope.settings',prefs)}
+function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if(state==='home'&&run)run.gear=gear;write('endless-slope.settings',prefs)}
+function clearInput(){keys.clear();touch.steer=0;touch.brake=false;touch.tuck=false;touch.jump=false;input.jump=false;pointer=null;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
+function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.pause.hidden=next!=='playing';clearInput();
+ if(focus){const id={home:'start',paused:'resume',results:'retry',settings:'quality'}[next];if(id)$(id).focus({preventScroll:true})}
+}
+function resetRun(newMode,newWorld=true){mode=newMode;if(newWorld)seed=newSeed();run=new Run(seed,gear,mode);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
+function start(newMode=mode){audio.unlock();resetRun(newMode);show('playing')}
+function toHome(){resetRun('zen');run.gear=gear;show('home',true);$('home-best').textContent=record?format(record)+' m':'—'}
+function pause(){if(state==='playing'){show('paused',true);audio.update(run,false)}else if(state==='paused'){show('playing');el.canvas.focus?.()}}
+function finish(){const distance=Math.round(run.distance),isRecord=mode==='endless'&&distance>record;
+ if(isRecord){record=distance;write('endless-slope.best',record)}
+ $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);
+ show('results',true);audio.update(run,false)
+}
+function openSettings(){if(state==='loading'||state==='settings')return;previousState=state;settingsReturnFocus=document.activeElement;show('settings',true);audio.update(run,false)}
+function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
+function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=weatherNames[b];$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s]}
+function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');toastUntil=performance.now()+1450}
+function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20')}}
+const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){if(state==='settings'){e.preventDefault();closeSettings()}else if(state==='playing'||state==='paused'){e.preventDefault();pause()}return}
+ if(state!=='playing'||!keyActions.has(e.code))return;e.preventDefault();if(e.code==='Space'&&!e.repeat)input.jump=true;keys.add(e.code)
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>{clearInput();if(state==='playing')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+el.canvas.addEventListener('pointerdown',e=>{if(state!=='playing')return;if(e.pointerType==='mouse'&&e.button!==0)return;pointer={id:e.pointerId,x:e.clientX};el.canvas.setPointerCapture(e.pointerId);touch.steer=0});
+el.canvas.addEventListener('pointermove',e=>{if(pointer?.id===e.pointerId)touch.steer=clamp((e.clientX-pointer.x)/Math.min(100,innerWidth*.20),-1,1)});
+function stopPointer(e){if(pointer?.id===e.pointerId){pointer=null;touch.steer=0}}el.canvas.addEventListener('pointerup',stopPointer);el.canvas.addEventListener('pointercancel',stopPointer);el.canvas.addEventListener('lostpointercapture',stopPointer);
+for(const b of document.querySelectorAll('[data-touch]')){const action=b.dataset.touch;b.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='playing')return;b.setPointerCapture(e.pointerId);b.classList.add('held');if(action==='jump')input.jump=true;else touch[action]=true});const up=()=>{b.classList.remove('held');touch[action]=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('click',e=>{if(e.detail===0&&action==='jump')input.jump=true})}
+function controls(){const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');let steer=Number(right)-Number(left),brake=keys.has('KeyS')||keys.has('ArrowDown')||touch.brake,tuck=keys.has('KeyW')||keys.has('ArrowUp')||touch.tuck;
+ let p;try{p=[...navigator.getGamepads()].find(x=>x?.connected)}catch{}if(p){let axis=p.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;brake||=!!p.buttons[6]?.pressed;tuck||=!!p.buttons[7]?.pressed;const j=!!p.buttons[0]?.pressed;if(j&&!padJump)input.jump=true;padJump=j}
+ return {steer:Math.abs(touch.steer)>.03?touch.steer:steer,brake,tuck,jump:input.jump}
+}
+for(const b of document.querySelectorAll('[data-gear]'))b.addEventListener('click',()=>selectGear(b.dataset.gear));
+$('start').onclick=()=>start('endless');$('zen').onclick=()=>start('zen');$('pause').onclick=pause;$('resume').onclick=pause;$('restart').onclick=()=>start(mode);$('retry').onclick=()=>start(mode);$('quit').onclick=toHome;$('result-home').onclick=toHome;$('settings').onclick=openSettings;$('close-settings').onclick=closeSettings;$('done-settings').onclick=closeSettings;
+$('sound').onclick=()=>{prefs.audio=!prefs.audio;applyPrefs();if(prefs.audio)audio.unlock()};
+$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced'])$(id).onchange=e=>{prefs[id]=e.target.checked;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
+function fail(err){if(shownError)return;shownError=true;console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine could not start. Try enabling hardware acceleration or using a recent WebGL 2 browser, then refresh. '+(err?.message||'');document.body.dataset.ready='error'}
+el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Graphics context lost; refresh to restart.'))});
+function frame(now){if(shownError)return;try{
+ const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const active=state==='playing'||state==='home',ev=[];
+ if(active){acc=Math.min(acc+dt,.20);const c=state==='home'?{steer:clamp((route(run.z+13,run.seed)-run.x)*.13,-.72,.72),brake:run.speed>9.5}:controls();let first=true;
+ while(acc>=STEP){run.tick(STEP,{...c,jump:first&&c.jump});if(first&&state==='playing')input.jump=false;first=false;ev.push(...run.drain());acc-=STEP;if(run.crashed)break}
+ if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish()}
+ }else acc=0;
+ renderer.render(run,active?dt:0,active,ev);
+ if(state==='playing'){hudClock+=dt;if(hudClock>.075){updateHUD();hudClock=0}}
+ if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
+ audio.update(run,state==='playing');requestAnimationFrame(frame)
+ }catch(e){fail(e)}}
+async function boot(){try{renderer=new Renderer(el.canvas,prefs);run=new Run(seed,gear,'zen');renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
+requestAnimationFrame(boot);
