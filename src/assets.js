@@ -1,4 +1,5 @@
 import {hash} from './world.js';
+import {spruce,boulder,fallenLog,stump} from './voxel-art.js';
 export const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
 const palette={snow:'e4e8df',snowLight:'f5f0df',snowBlue:'c0d1d2',pine:'384e42',pineLight:'536b53',pineDark:'293c35',bark:'735c48',barkDark:'4e4437',granite:'777c76',rockDark:'626c68',wood:'98755a',woodDark:'6c5242',cream:'e9dac1',rust:'ba6c52',charcoal:'394b49',gold:'d9aa65'};
 const faces=[
@@ -21,36 +22,6 @@ export class Builder{
  }
  finish(){return new Float32Array(this.data)}
 }
-function pine(v){
- const b=new Builder(),r=(i)=>hash(v*13,i,49);
- const h=4.7+v*.32;
- b.box(0,0,0,.34,h*.85,.34,'barkDark').box(0,.05,0,.25,h*.75,.25,'bark');
- for(let j=0;j<6;j++){
-  const y=.65+j*h*.137,w=(1-j/6)*(2.4+r(j)*.48)+.18,dep=w*(.86+r(j+16)*.25),dx=(r(j+22)-.5)*.22,dz=(r(j+33)-.5)*.22;
-  b.box(dx,y,dz,w*.70,.66,dep*.75,j%2?'pine':'pineDark');
-  b.box(dx,y+.09,dz,w,.30,dep*.39,'pine').box(dx,y+.12,dz,w*.36,.30,dep,'pineLight');
-  b.box(dx-.12*w,y+.42,dz,w*.70,.13,dep*.67,'snowBlue');
-  b.box(dx-.06*w,y+.53,dz,w*.65,.12,dep*.59,'snow');
-  b.box(dx+w*.33,y+.34,dz,w*.27,.12,dep*.31,'snowLight');
-  b.box(dx,y+.33,dz-dep*.32,w*.36,.13,dep*.29,'snow');
-  if(j<4){b.box(dx-w*.38,y+.21,dz+.15*dep,w*.27,.19,dep*.30,'pineLight');b.box(dx-w*.38,y+.40,dz+.15*dep,w*.24,.10,dep*.26,'snow')}
- }
- b.box(0,h-.12,0,.34,.48,.36,'pine').box(-.025,h+.26,0,.21,.15,.23,'snowLight');
- return b.finish();
-}
-function pineLOD(v){
- const b=new Builder(),h=4.7+v*.32;
- b.box(0,0,0,.29,h*.85,.29,'barkDark');
- for(let j=0;j<5;j++){
-  const y=.65+j*h*.166,w=(1-j/5)*2.64+.18,d=w*.87;
-  b.box(0,y,0,w*.74,.67,d*.77,'pineDark');
-  b.box(0,y+.06,0,w,.28,d*.52,'pine');
-  b.box(0,y+.12,0,w*.48,.28,d,'pineLight');
-  b.box(-w*.04,y+.60,0,w*.73,.14,d*.73,'snow');
- }
- b.box(0,h-.08,0,.28,.46,.30,'pine').box(0,h+.35,0,.16,.10,.18,'snowLight');return b.finish();
-}
-function rock(v){const b=new Builder();b.box(0,0,0,1.7,.46,1.5,'rockDark').box(-.15,.35,.07,1.25,.52,1.23,'granite').box(.12,.78,.02,.75,.25,.84,'granite').box(-.16,.84,.05,1.2,.13,1.15,'snowBlue').box(.05,1.02,0,.72,.13,.79,'snow').box(.66,.43,-.1,.41,.19,.49,'snow');if(v)b.box(-.52,.12,.65,.48,.12,.36,'snow');return b.finish()}
 function tuft(v){const b=new Builder();for(let j=0;j<7;j++){const x=(hash(j,v,12)-.5)*.85,z=(hash(j,v,13)-.5)*.85;const h=.16+hash(j,v,14)*.35;b.box(x,0,z,.065,h,.065,j%2?'8d8b68':'756d51');if(j%3===0)b.box(x,h-.04,z,.12,.07,.12,'snow')}return b.finish()}
 function cabin(){
  const b=new Builder();b.box(0,0,0,4.8,.35,4.2,'rockDark');b.box(0,.34,0,4.35,2.45,3.7,'woodDark');
@@ -72,4 +43,4 @@ function rider(gear){
  b.box(0,1.33,.03,.43,.43,.43,'pineDark').box(0,1.62,.02,.40,.16,.40,'rust').box(0,1.74,.02,.25,.09,.25,'cream').box(0,1.44,.255,.39,.16,.09,'charcoal').box(.06,1.49,.308,.23,.06,.025,'a5c0c2').box(-.24,1.24,-.26,.16,.12,.47,'cream');
  return b.finish();
 }
-export function createModels(){const map=new Map();for(let i=0;i<4;i++){map.set('tree'+i,pine(i));map.set('treeLOD'+i,pineLOD(i))}for(let i=0;i<2;i++)map.set('rock'+i,rock(i));for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}
+export function createModels(){const map=new Map();for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}

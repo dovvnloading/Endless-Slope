@@ -1,4 +1,4 @@
-import {Run,STEP,route,clamp,biome,surface} from './world.js';
+import {Run,STEP,route,clamp,biome,surface,REGIONS} from './world.js';
 import {Renderer} from './renderer.js';
 import {Soundscape} from './audio.js';
 const $=id=>document.getElementById(id);
@@ -11,7 +11,7 @@ let record=Number(read('endless-slope.best',0))||0,gear=prefs.gear,mode='endless
 const audio=new Soundscape();audio.setEnabled(prefs.audio);
 const keys=new Set(),touch={steer:0,brake:false,tuck:false,jump:false},input={jump:false};
 let pointer=null,padJump=false,lastIdleRender=0;
-const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=['Whispering Pines','Alpine Meadows','Glacial Basin'],weatherNames=['Golden morning','Open snowfields','Glacial light'];
+const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=REGIONS,weatherNames=['Golden morning','Open snowfields','Glacial light','High alpine','Timberline'];
 const newSeed=()=>Math.floor(Math.random()*2147483646)+1;
 function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');audio.setEnabled(prefs.audio);renderer?.settings(prefs);write('endless-slope.settings',prefs)}
 function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if(state==='home'&&run)run.gear=gear;write('endless-slope.settings',prefs)}
@@ -32,7 +32,7 @@ function openSettings(){if(state==='loading'||state==='settings')return;previous
 function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
 function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=weatherNames[b];$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s]}
 function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');toastUntil=performance.now()+1450}
-function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20')}}
+function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20');else if(e==='trick')toast('Air style +'+(20+run.lastTrick));else if(e==='near')toast('Close call +45')}}
 const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
 window.addEventListener('keydown',e=>{
  if(e.code==='Tab'&&['paused','settings','results'].includes(state)){const panel=state==='paused'?el.paused:state==='settings'?el.settings:el.results,focusable=[...panel.querySelectorAll('button:not([disabled]),input,select')];if(focusable.length){const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}

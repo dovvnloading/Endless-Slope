@@ -6,33 +6,62 @@ export function mix(a,b,t){return a+(b-a)*t}
 
 export function hash(x,z,s=1){let n=Math.imul(x|0,374761393)^Math.imul(z|0,668265263)^Math.imul(s|0,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 
-export function route(z,seed=1){let p=seed%999*.017;return Math.sin(z*.012+p)*15+Math.sin(z*.027+p*.7)*5}
-
-export function height(x,z,seed=1){const d=x-route(z,seed),p=seed%91*.1;return -z*.155+Math.sin(z*.042+p)*1.35+Math.sin(x*.12+z*.038+p)*.75+Math.cos(x*.058-z*.053)*.6+Math.min(4,d*d*.00085)+Math.sin(x*.35+z*.24)*.075+Math.sin(x*.21+z*.28+Math.sin(z*.026)*2)*.16}
-
-export function biome(z){return Math.floor(Math.max(z,0)/850)%3}
-
-export function surface(x,z,seed){const v=Math.sin(z*.038+x*.065+seed%13)+Math.cos(x*.09-z*.018);return v>1.48?'ice':v<-.65?'powder':'packed'}
-
+export const REGIONS=['Whispering Pines','Alpine Meadows','Glacial Basin','Granite Pass','The Outskirts'];
+export function route(z,seed=1){let p=seed%999*.017;return Math.sin(z*.014+p)*13+Math.sin(z*.029+p*.7)*5+Math.sin(z*.0062-p)*4}
+export function smooth(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+export function noise(x,z,seed=1){const ix=Math.floor(x),iz=Math.floor(z),u=smooth(0,1,x-ix),v=smooth(0,1,z-iz);return mix(mix(hash(ix,iz,seed),hash(ix+1,iz,seed),u),mix(hash(ix,iz+1,seed),hash(ix+1,iz+1,seed),u),v)}
+export function biome(z){return Math.floor(Math.max(z,0)/650)%REGIONS.length}
+export function biomeBlend(z){const f=Math.max(z,0)/650,i=Math.floor(f),t=smooth(.77,1,f-i);return {a:i%REGIONS.length,b:(i+1)%REGIONS.length,t}}
+function regional(z,values){const {a,b,t}=biomeBlend(z);return mix(values[a],values[b],t)}
+export function corridor(z,seed=1){return 9.3+2.7*noise(z*.035,seed%29,seed+91)+1.8*Math.sin(z*.047+seed%11)}
+export function height(x,z,seed=1){
+ const d=x-route(z,seed),p=seed%91*.1,edge=smooth(9,34,Math.abs(d));
+ const slope=-z*.164+Math.sin(z*.039+p)*1.32+Math.sin(x*.098+z*.032+p)*.69+Math.cos(x*.047-z*.039)*.64;
+ const ridge=regional(z,[1.7,1.0,2.5,4.1,1.4])*(noise(x*.046,z*.044,seed+81)-.38);
+ const bank=Math.min(5,d*d*.0011)+edge*(ridge+Math.sin(x*.15-z*.087)*.64);
+ const drift=.15*Math.sin(x*.26+z*.31+Math.sin(z*.022)*2)+.06*Math.sin(x*.64-z*.38);
+ return slope+bank+drift;
+}
+export function surface(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const ice=regional(z,[.86,.91,.57,.81,.88]);
+ return p*.82+q*.18>ice?'ice':(Math.abs(d)>8&&p<.50)||p<.29?'powder':'packed';
+}
 export function generateChunk(index,seed){
-  const z0=index*CHUNK,items=[];let serial=0;
-  const put=(type,x,z,scale,variant=0)=>{items.push({id:index+':'+serial++,type,x,z,y:height(x,z,seed),scale,variant,rot:hash(Math.floor(x*100),Math.floor(z*100),seed)*Math.PI*2,radius:(type==='tree'?.72:type==='rock'?.76:type==='cabin'?2.65:0)*scale})};
-  for(let iz=0;iz<12;iz++)for(let ix=0;ix<48;ix++){
-    let a=ix+index*57,b=iz+index*17;let x=-HALF+ix*4+hash(a,b,seed)*3.4,z=z0+iz*4+hash(a,b,seed+7)*3.4;
-    const dist=Math.abs(x-route(z,seed)),r=hash(a,b,seed+17),density=biome(z)===1?.46:biome(z)===2?.57:.83;
-    // The continuous 24m-wide corridor is deliberately free of blocking geometry.
-    if(dist<12.5) {if(dist>10.3&&r<.20)put('tree',x,z,.64+hash(a,b,seed+27)*.26,ix%4);else if(r>.88&&dist>6.8)put('tuft',x,z,.55+hash(a,b,seed+34)*.6,ix%3);continue}
-    const cluster=.68+.27*Math.sin(x*.12+z*.08)*Math.cos(z*.1);
-    if(r<density*cluster){let scale=.65+hash(a,b,seed+27)*1.05;put('tree',x,z,scale,Math.floor(hash(a,b,seed+31)*4))}
-    else if(r>.94)put('rock',x,z,.45+hash(a,b,seed+21)*1.25,ix%2)
-    else if(r>.81)put('tuft',x,z,.55+hash(a,b,seed+38)*.65,ix%3)
+ const z0=index*CHUNK,items=[];let serial=0;
+ const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:0)*scale;
+  if(radius&&Math.abs(x-route(z,seed))-radius<=8.05)return false;
+  items.push({id:index+':'+serial++,type,x,z,y:height(x,z,seed),scale,variant,rot:rotation??hash(Math.floor(x*100),Math.floor(z*100),seed)*Math.PI*2,radius});return true};
+ const density=regional(z0+24,[.79,.35,.47,.44,.56]);
+ for(let iz=0;iz<12;iz++)for(let ix=0;ix<48;ix++){
+  const a=ix+index*57,b=iz+index*17,x=-HALF+ix*4+hash(a,b,seed)*3.8,z=z0+iz*4+hash(a,b,seed+7)*3.8;
+  const dist=Math.abs(x-route(z,seed)),r=hash(a,b,seed+17),width=Math.max(9.6,corridor(z,seed));
+  const cluster=.24+.89*noise(x*.055,z*.065,seed+41),gap=noise(x*.021,z*.024,seed+23);
+  if(dist<width){
+   if(dist>9.2&&r<.16&&gap>.45)put('tree',x,z,.48+hash(a,b,seed+27)*.35,ix%6);
+   else if(dist>5.8&&r>.85)put('tuft',x,z,.48+hash(a,b,seed+34)*.72,ix%3);continue;
   }
-  if(index%7===3){const z=z0+24,x=route(z,seed)+((index%2)?-1:1)*24; // remove vegetation around cabin
-    for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-x,items[i].z-z)<6)items.splice(i,1);
-    put('cabin',x,z,1,0);
-  }
-  for(let j=0;j<3;j++){let z=z0+10+j*14,x=route(z,seed)+Math.sin(z*.05+seed)*7;put('marker',x,z,1.2,j)}
-  return {index,z0,items};
+  if(r<density*cluster){const scale=.58+Math.pow(hash(a,b,seed+27),1.8)*1.26;put('tree',x,z,scale,Math.floor(hash(a,b,seed+31)*6))}
+  else if(r>.925){const scale=.42+hash(a,b,seed+21)*1.38;put('rock',x,z,scale,ix%4)}
+  else if(r>.89&&gap>.42)put('stump',x,z,.70+hash(a,b,seed+21)*.45,ix%2);
+  else if(r>.85&&gap>.51)put('log',x,z,.59+hash(a,b,seed+29)*.36,ix%2);
+  else if(r>.70)put('tuft',x,z,.43+hash(a,b,seed+38)*.83,ix%3);
+ }
+ // Scenic clearings: the starting chunk always has a refuge, later ones follow the seed.
+ const refuge=index===0||index%7===3||(biome(z0)===4&&index%3===1);
+ if(refuge){
+  const z=z0+22,x=route(z,seed)+(index===0?-1:index%2?-1:1)*(17.5+hash(index,seed,9)*3.5);
+  for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-x,items[i].z-z)<7.5)items.splice(i,1);
+  put('cabin',x,z,1.05,0,.20+(index%2)*.35);
+  put('log',x-4,z+3,.72,1,1.45);put('stump',x-4.5,z+.8,.85,0);
+  put('rock',x+4.7,z-3,.88,2);
+  for(let k=0;k<5;k++){const angle=k*1.26,tx=x+Math.cos(angle)*6.6,tz=z+Math.sin(angle)*6.6;put('tuft',tx,tz,.72,k%3)}
+ }
+ // Curated groups of stones and small growth at the forest edge.
+ if(index%3===1){
+  const z=z0+15,x=route(z,seed)+(index%2?1:-1)*13.7;
+  for(let j=0;j<4;j++){const dx=(hash(index,j,seed+6)-.5)*3.5,dz=(hash(index,j,seed+9)-.5)*4;put('rock',x+dx,z+dz,.58+hash(index,j,seed+11)*.50,j)}
+ }
+ for(let j=0;j<3;j++){const z=z0+11+j*14,x=route(z,seed)+Math.sin(z*.065+seed%111)*6.6;put('marker',x,z,1.2,j)}
+ return {index,z0,items};
 }
 
 export class World{
@@ -42,19 +71,19 @@ export class World{
 }
 
 export class Run{
- constructor(seed=1,gear='board',mode='endless'){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.events=[];this.world.ensure(0)}
+ constructor(seed=1,gear='board',mode='endless'){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
  tick(dt,input={}){
   if(this.crashed)return;
   const steer=clamp(input.steer||0,-1,1),s=surface(this.x,this.z,this.seed),ice=s==='ice',powder=s==='powder',ski=this.gear==='ski';
-  this.time+=dt;this.land=Math.max(0,this.land-dt*3);this.turn=mix(this.turn,steer,1-Math.exp(-dt*9));
+  this.time+=dt;this.land=Math.max(0,this.land-dt*3);this.turn=mix(this.turn,steer,1-Math.exp(-dt*9));this.tuck=mix(this.tuck,input.tuck?1:0,1-Math.exp(-dt*7));this.edge=mix(this.edge,input.brake?Math.sign(steer||this.heading)*.9:steer,1-Math.exp(-dt*8));
   const grip=(ice?.63:powder?.86:1)*(ski?1.2:1);
   const target=steer*(ski?1.03:1.15)*(input.brake?.9:1);
   this.heading=mix(this.heading,target,1-Math.exp(-dt*(this.air>0?1.1:grip*3.1)));
   const max=input.tuck?29:23,drag=powder?1.0:ice?.19:.48;
   const gradient=(height(this.x,this.z-.35,this.seed)-height(this.x,this.z+.35,this.seed))/.7;
   this.speed=clamp(this.speed+(2.5+Math.max(-.6,gradient)*8.2-drag-this.speed*.12-Math.abs(steer)*1.25-(input.brake?7.2:0)+(input.tuck?2.5:0))*dt,4.2,max);
-  if(input.jump&&this.air===0&&this.vy===0){this.vy=5.4;this.air=.01;this.events.push('jump')}
-  if(this.air>0){this.vy-=11.5*dt;this.air+=this.vy*dt;if(this.air<=0){this.air=0;this.vy=0;this.land=1;this.score+=20;this.events.push('land')}}
+  if(input.jump&&this.air===0&&this.vy===0){this.vy=5.4;this.air=.01;this.spin=0;this.events.push('jump')}
+  if(this.air>0){this.spin+=steer*dt*5.1;this.vy-=11.5*dt;this.air+=this.vy*dt;if(this.air<=0){this.air=0;this.vy=0;this.land=1;const turns=Math.floor(Math.abs(this.spin)/Math.PI+.15);this.lastTrick=turns*65;this.score+=20+this.lastTrick;this.events.push(this.lastTrick?'trick':'land');this.spin=0}}
   const ox=this.x,oz=this.z;
   this.x=clamp(this.x+Math.sin(this.heading)*this.speed*dt,-HALF+6,HALF-6);this.z+=Math.cos(this.heading)*this.speed*dt;
   this.distance+=Math.hypot(this.x-ox,this.z-oz);
@@ -64,14 +93,15 @@ export class Run{
   for(const o of this.world.nearby(this.x,this.z,3)){
    let d=Math.hypot(o.x-this.x,o.z-this.z);
    if(o.type==='marker'&&d<1.5&&!this.collected.has(o.id)){this.collected.add(o.id);this.score+=125;this.events.push('collect')}
-   else if(o.radius&&d<o.radius+.36&&(this.air<(o.type==='rock'?.95:3))){
+   else if(o.radius&&d<o.radius+.36&&(this.air<(['rock','log','stump'].includes(o.type)?.95:3))){
     if(this.mode==='zen'){this.speed=Math.max(5,this.speed*.9);this.x=clamp(this.x+(this.x>=o.x?1:-1)*.6,-HALF+6,HALF-6)}
     else{this.crashed=true;this.events.push('crash');break}
-   }
+   }else if(o.radius&&d<o.radius+1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
   }
   if(this.collected.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.collected)if(Number(id.split(':')[0])<min)this.collected.delete(id)}
+  if(this.nearMisses.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.nearMisses)if(Number(id.split(':')[0])<min)this.nearMisses.delete(id)}
   this.trackClock+=dt;
-  if(this.trackClock>=.037){this.trackClock=0;this.tracks.push({x:this.x,z:this.z,h:this.heading,air:this.air>0});if(this.tracks.length>720)this.tracks.shift()}
+  if(this.trackClock>=.037){this.trackClock=0;this.tracks.push({x:this.x,z:this.z,h:this.heading,air:this.air>0,edge:Math.abs(this.edge),surface:s,gear:this.gear});if(this.tracks.length>720)this.tracks.shift()}
  }
  drain(){return this.events.splice(0)}
 }
