@@ -21,3 +21,12 @@ test('world regions, landscape bounds and model references',async()=>{
  }
 });
 test('air tricks award additional score',()=>{const r=new Run(18,'board','zen');r.tick(STEP,{jump:true,steer:1});let trick=false;for(let i=0;i<240;i++){r.tick(STEP,{steer:1});if(r.drain().includes('trick'))trick=true}assert.ok(trick);assert.ok(r.lastTrick>0)});
+
+test('articulated rig and snow stamp strips remain finite',async()=>{
+ const {createRiderParts,poseRider}=await import('../src/rider.js');
+ const {trackVertices}=await import('../src/tracks.js');const parts=createRiderParts();
+ for(const gear of ['ski','board']){
+  const r=new Run(45,gear,'zen');for(let i=0;i<240;i++){r.tick(STEP,{steer:Math.sin(i*.05),tuck:i%100<50,jump:i===100});for(const part of poseRider(r)){assert.ok(parts.has(part.key));assert.equal(part.matrix.length,9);assert.ok([...part.matrix,...part.offset].every(Number.isFinite))}}
+  const verts=trackVertices(r.tracks,gear,[r.x-39,r.z-39]);assert.ok(verts.length>0&&verts.length%24===0);assert.ok(verts.every(Number.isFinite));
+ }
+});

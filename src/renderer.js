@@ -1,10 +1,12 @@
 import {CHUNK,HALF,clamp,hash,route,height,biome,surface} from './world.js';
 import {Builder,createModels,rgb} from './assets.js';
+import {createRiderParts,poseRider,IDENTITY3} from './rider.js';
+import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm} from './math.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
 const SUN=norm([-.83,.68,-.42]);
-const QUALITY={low:{h:270,shadow:768,particles:350},medium:{h:360,shadow:1024,particles:850},high:{h:540,shadow:1536,particles:1800},ultra:{h:720,shadow:2048,particles:3000}};
+const QUALITY={low:{h:270,shadow:768,particles:450,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,track:1280,lod:34}};
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
 class Mesh{
@@ -38,12 +40,12 @@ function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();
 export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
-  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackMesh=new Mesh(g,new Float32Array(0),ID,true);this.trackStamp=null;this.trackGear=null;this.riderMeshes={board:new Mesh(g,this.modelData.get('board')),ski:new Mesh(g,this.modelData.get('ski'))};
+  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.quality=options.quality||'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
- settings(opts){this.fx=opts.fx!==false;const q=QUALITY[opts.quality]?opts.quality:'high';if(q!==this.quality){this.quality=q;this.resize(true)}}
+ settings(opts){this.fx=opts.fx!==false;const q=QUALITY[opts.quality]?opts.quality:'high';if(q!==this.quality){this.quality=q;this.trackAtlas.resize(QUALITY[q].track);this.resize(true)}}
  clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.camX=null;this.camZ=null;this.signature=''}
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -65,17 +67,9 @@ export class Renderer{
   const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
   if(signature===this.signature)return;this.signature=signature;
   const groups=new Map();
-  for(const k of active)for(const o of run.world.chunks.get(k).items){if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;const far=Math.hypot(o.x-bx,o.z-bz-10)>35||this.quality==='low';const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o))}
+  for(const k of active)for(const o of run.world.chunks.get(k).items){if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;const far=Math.hypot(o.x-bx,o.z-bz-8)>QUALITY[this.quality].lod;const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o))}
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
- }
- trackData(run){
-  const b=new Builder(),t=run.tracks,offsets=run.gear==='ski'?[-.21,.21]:[0],w=run.gear==='ski'?.065:.145;
-  const pos=(p,off)=>{const x=p.x+Math.cos(p.h)*off,z=p.z-Math.sin(p.h)*off;return [x,height(x,z,run.seed)+.095,z]};
-  for(let i=Math.max(1,t.length-560);i<t.length;i++){let a=t[i-1],c=t[i];if(a.air||c.air)continue;const fade=clamp((t.length-i)/560,0,1),col=[.66+fade*.19,.74+fade*.12,.76+fade*.10],rim=[.93,.94,.91];
-   for(const o of offsets){b.quad(pos(a,o-w),pos(a,o+w),pos(c,o+w),pos(c,o-w),[0,1,0],col);b.quad(pos(a,o+w),pos(a,o+w+.055),pos(c,o+w+.055),pos(c,o+w),[0,1,0],rim)}
-  }
-  this.trackMesh.vertices(b.finish());
  }
  particlesStep(run,dt,active,events){
   let cap=(QUALITY[this.quality]||QUALITY.high).particles,ps=this.particles;
@@ -89,28 +83,29 @@ export class Renderer{
   for(let i=ps.length-1;i>=0;i--){let p=ps[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.kind==='powder'){p.vy-=dt*5.2;p.vx*=Math.exp(-dt*1.9);p.vz*=Math.exp(-dt*1.9)}if(p.life<=0||p.y<height(p.x,p.z,run.seed)+.04){ps[i]=ps[ps.length-1];ps.pop()}}
  }
  render(run,dt=0,active=true,events=[]){
-  const g=this.gl;this.resize();this.syncWorld(run);if(this.trackStamp!==run.tracks[run.tracks.length-1]||this.trackGear!==run.gear){this.trackData(run);this.trackStamp=run.tracks[run.tracks.length-1];this.trackGear=run.gear}this.particlesStep(run,dt,active,events);
+  const g=this.gl;this.resize();this.syncWorld(run);this.trackAtlas.update(run);this.particlesStep(run,dt,active,events);
   if(this.camX===null){this.camX=run.x;this.camZ=run.z}
   const a=1-Math.exp(-Math.max(dt,.001)*5.0);this.camX+=(run.x-this.camX)*a;this.camZ+=(run.z-this.camZ)*a;
   const aspect=this.w/this.h,vh=aspect<1?52:43;const lookZ=this.camZ+8.8,cy=height(this.camX,lookZ,run.seed);
   const target=[this.camX,cy,lookZ],eye=[this.camX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
+  // Quantize camera projection translation to the internal pixel grid.
+  vp[12]=Math.round(vp[12]*this.w*.5)/(this.w*.5);vp[13]=Math.round(vp[13]*this.h*.5)/(this.h*.5);
   const center=[this.camX,cy,lookZ],le=center.map((v,i)=>v+SUN[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
-  const rider=this.riderMeshes[run.gear]||this.riderMeshes.board;
-  rider.instances(new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.37,Math.cos(run.heading),Math.sin(run.heading),1,0]));
-  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time)};
+  const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
+  for(const m of this.riderMeshes.values())m.instances(riderInstance);
+  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time);g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
   const drawScene=(prog,shadow=false)=>{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
-   if(!shadow){g.uniform1f(prog.u.uKind,2);this.trackMesh.draw()}
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
-   if(prog.u.uLean)g.uniform1f(prog.u.uLean,-run.turn*.21);rider.draw();if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);
+   for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw()}
   };
   // Unbind the previous frame's shadow sampler before writing to its framebuffer.
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);g.viewport(0,0,this.shadowSize,this.shadowSize);g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.2,1.4);setup(this.depth,lvp);drawScene(this.depth,true);g.disable(g.POLYGON_OFFSET_FILL);
   g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(.76,.81,.8,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);setup(this.scene,vp);
-  const u=this.scene.u;g.uniform3fv(u.uSun,SUN);g.uniform3fv(u.uCamera,eye);g.uniform1f(u.uBiome,biome(run.z));g.uniform1f(u.uAtmosphere,this.fx?(this.quality==='ultra'?1.2:this.quality==='high'?1:0):0);g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);drawScene(this.scene);
+  const u=this.scene.u;g.uniform3fv(u.uSun,SUN);g.uniform3fv(u.uCamera,eye);g.uniform1f(u.uBiome,biome(run.z));g.uniform1f(u.uAtmosphere,this.fx?(this.quality==='ultra'?1.2:this.quality==='high'?1:0):0);g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);g.activeTexture(g.TEXTURE0);drawScene(this.scene);
   if(this.particles.length){const pts=new Float32Array(this.particles.length*8);let k=0;for(const p of this.particles){let alpha=clamp(p.life/p.max,0,1)*(p.kind==='snow'?.65:.92);pts.set([p.x,p.y,p.z,p.size,1.0,.984,.93,alpha],k);k+=8}
    g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.drawArrays(g.POINTS,0,this.particles.length);g.depthMask(true);g.disable(g.BLEND)}
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,this.canvasWidth,this.canvasHeight);g.disable(g.DEPTH_TEST);g.useProgram(this.screen.p);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneTex);g.uniform1i(this.screen.u.uScene,0);g.uniform2f(this.screen.u.uSize,this.w,this.h);g.uniform1f(this.screen.u.uFX,this.fx?1:0);g.bindVertexArray(this.emptyVAO);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);this.frame++;
  }
- reset(){this.clearWorld();this.signature='';this.lastSeed=null;this.trackStamp=null;this.trackGear=null;this.trackMesh.vertices(new Float32Array(0))}
+ reset(){this.clearWorld();this.signature='';this.lastSeed=null;this.trackAtlas.reset()}
 }
