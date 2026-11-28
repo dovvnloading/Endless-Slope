@@ -8,7 +8,7 @@ A living alpine diorama — an endless, top-down ski and snowboard game. Built w
 npm start
 ```
 
-Open http://localhost:4173. Node.js 20+ is required only for the development server. No runtime libraries or remote assets are required.
+Open http://localhost:4173. Node.js 22+ is required only for the development server. No runtime libraries or remote assets are required.
 
 ```sh
 npm test
@@ -38,3 +38,7 @@ Endless and Zen modes, ski and snowboard equipment, local records, graphics sett
 This is a first playable vertical slice, not a finished AAA release. Lighting, terrain, physical movement and procedural assets are stylized approximations. Future work includes authored environment assets, worker-based chunk streaming, true volumetric scattering, GPU snow displacement, replay/leaderboard infrastructure, comprehensive device profiling and expanded content.
 
 Source: AGPL-3.0. See LICENSE. No third-party art assets are bundled.
+
+## Browser verification
+
+GitHub Actions runs deterministic simulation tests, JavaScript syntax checks and a Chromium WebGL smoke test (including screenshot artifacts). For a local browser check, install Playwright with `npm install --no-save --package-lock=false playwright@1.56.1`, run `npx playwright install chromium`, then `node tests/browser-smoke.mjs`. The browser test uses software WebGL, so it is a correctness check, not an FPS benchmark.

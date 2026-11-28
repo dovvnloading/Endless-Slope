@@ -80,7 +80,7 @@
    <div class="touch-controls"><div class="touch-hint">Drag to carve</div><button data-touch="brake" aria-label="Brake"><svg><use href="#i-brake"/></svg></button><button data-touch="tuck" aria-label="Tuck"><svg><use href="#i-tuck"/></svg></button><button data-touch="jump" aria-label="Jump"><svg><use href="#i-jump"/></svg></button></div>
   </section>
 
-  <section id="pause-panel" class="overlay" hidden aria-labelledby="pause-title">
+  <section id="pause-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="pause-title">
    <div class="modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p>The mountain isn't going anywhere.</p>
     <button id="resume" class="primary"><span><strong>Continue descent</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
     <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
@@ -88,7 +88,7 @@
    </div>
   </section>
 
-  <section id="results" class="overlay" hidden aria-labelledby="result-title">
+  <section id="results" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="result-title">
    <div class="modal result-modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p>Every line leaves a story.</p>
     <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE SCORE</small><strong id="result-score">0</strong></div><div><small>TIME ON SLOPE</small><strong id="result-time">0:00</strong></div><div><small>TRAIL MARKERS</small><strong id="result-markers">0</strong></div></div>
     <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
@@ -96,7 +96,7 @@
    </div>
   </section>
 
-  <section id="settings-panel" class="overlay" hidden aria-labelledby="settings-title">
+  <section id="settings-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="settings-title">
    <div class="modal settings-modal"><div class="modal-head"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-title">Preferences<span>.</span></h2></div><button class="small-icon" id="close-settings" aria-label="Close settings"><svg><use href="#i-x"/></svg></button></div>
     <label class="setting-label" for="quality">Visual fidelity <small>Pixel density and shadow resolution</small></label>
     <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — fine detail</option></select>

@@ -10,7 +10,7 @@ if(!['low','medium','high','ultra'].includes(prefs.quality))prefs.quality='high'
 let record=Number(read('endless-slope.best',0))||0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null;
 const audio=new Soundscape();audio.setEnabled(prefs.audio);
 const keys=new Set(),touch={steer:0,brake:false,tuck:false,jump:false},input={jump:false};
-let pointer=null,padJump=false;
+let pointer=null,padJump=false,lastIdleRender=0;
 const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=['Whispering Pines','Alpine Meadows','Glacial Basin'],weatherNames=['Golden morning','Open snowfields','Glacial light'];
 const newSeed=()=>Math.floor(Math.random()*2147483646)+1;
 function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');audio.setEnabled(prefs.audio);renderer?.settings(prefs);write('endless-slope.settings',prefs)}
@@ -26,7 +26,7 @@ function pause(){if(state==='playing'){show('paused',true);audio.update(run,fals
 function finish(){const distance=Math.round(run.distance),isRecord=mode==='endless'&&distance>record;
  if(isRecord){record=distance;write('endless-slope.best',record)}
  $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);
- show('results',true);audio.update(run,false)
+ updateHUD();show('results',true);audio.update(run,false)
 }
 function openSettings(){if(state==='loading'||state==='settings')return;previousState=state;settingsReturnFocus=document.activeElement;show('settings',true);audio.update(run,false)}
 function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
@@ -35,6 +35,7 @@ function toast(text){$('toast').textContent=text;$('toast').classList.add('visib
 function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20')}}
 const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
 window.addEventListener('keydown',e=>{
+ if(e.code==='Tab'&&['paused','settings','results'].includes(state)){const panel=state==='paused'?el.paused:state==='settings'?el.settings:el.results,focusable=[...panel.querySelectorAll('button:not([disabled]),input,select')];if(focusable.length){const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
  if(e.code==='Escape'){if(state==='settings'){e.preventDefault();closeSettings()}else if(state==='playing'||state==='paused'){e.preventDefault();pause()}return}
  if(state!=='playing'||!keyActions.has(e.code))return;e.preventDefault();if(e.code==='Space'&&!e.repeat)input.jump=true;keys.add(e.code)
 });
@@ -59,9 +60,9 @@ function frame(now){if(shownError)return;try{
  const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const active=state==='playing'||state==='home',ev=[];
  if(active){acc=Math.min(acc+dt,.20);const c=state==='home'?{steer:clamp((route(run.z+13,run.seed)-run.x)*.13,-.72,.72),brake:run.speed>9.5}:controls();let first=true;
  while(acc>=STEP){run.tick(STEP,{...c,jump:first&&c.jump});if(first&&state==='playing')input.jump=false;first=false;ev.push(...run.drain());acc-=STEP;if(run.crashed)break}
- if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish()}
+ if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish();requestAnimationFrame(frame);return}
  }else acc=0;
- renderer.render(run,active?dt:0,active,ev);
+ if(active||now-lastIdleRender>150){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now}
  if(state==='playing'){hudClock+=dt;if(hudClock>.075){updateHUD();hudClock=0}}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
  audio.update(run,state==='playing');requestAnimationFrame(frame)

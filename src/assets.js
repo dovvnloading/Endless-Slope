@@ -38,6 +38,18 @@ function pine(v){
  b.box(0,h-.12,0,.34,.48,.36,'pine').box(-.025,h+.26,0,.21,.15,.23,'snowLight');
  return b.finish();
 }
+function pineLOD(v){
+ const b=new Builder(),h=4.7+v*.32;
+ b.box(0,0,0,.29,h*.85,.29,'barkDark');
+ for(let j=0;j<5;j++){
+  const y=.65+j*h*.166,w=(1-j/5)*2.64+.18,d=w*.87;
+  b.box(0,y,0,w*.74,.67,d*.77,'pineDark');
+  b.box(0,y+.06,0,w,.28,d*.52,'pine');
+  b.box(0,y+.12,0,w*.48,.28,d,'pineLight');
+  b.box(-w*.04,y+.60,0,w*.73,.14,d*.73,'snow');
+ }
+ b.box(0,h-.08,0,.28,.46,.30,'pine').box(0,h+.35,0,.16,.10,.18,'snowLight');return b.finish();
+}
 function rock(v){const b=new Builder();b.box(0,0,0,1.7,.46,1.5,'rockDark').box(-.15,.35,.07,1.25,.52,1.23,'granite').box(.12,.78,.02,.75,.25,.84,'granite').box(-.16,.84,.05,1.2,.13,1.15,'snowBlue').box(.05,1.02,0,.72,.13,.79,'snow').box(.66,.43,-.1,.41,.19,.49,'snow');if(v)b.box(-.52,.12,.65,.48,.12,.36,'snow');return b.finish()}
 function tuft(v){const b=new Builder();for(let j=0;j<7;j++){const x=(hash(j,v,12)-.5)*.85,z=(hash(j,v,13)-.5)*.85;const h=.16+hash(j,v,14)*.35;b.box(x,0,z,.065,h,.065,j%2?'8d8b68':'756d51');if(j%3===0)b.box(x,h-.04,z,.12,.07,.12,'snow')}return b.finish()}
 function cabin(){
@@ -60,4 +72,4 @@ function rider(gear){
  b.box(0,1.33,.03,.43,.43,.43,'cream').box(0,1.70,.02,.31,.12,.31,'cream').box(0,1.44,.255,.39,.16,.09,'charcoal').box(.06,1.49,.308,.23,.06,.025,'a5c0c2').box(-.24,1.24,-.26,.16,.12,.47,'cream');
  return b.finish();
 }
-export function createModels(){const map=new Map();for(let i=0;i<4;i++)map.set('tree'+i,pine(i));for(let i=0;i<2;i++)map.set('rock'+i,rock(i));for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}
+export function createModels(){const map=new Map();for(let i=0;i<4;i++){map.set('tree'+i,pine(i));map.set('treeLOD'+i,pineLOD(i))}for(let i=0;i<2;i++)map.set('rock'+i,rock(i));for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}

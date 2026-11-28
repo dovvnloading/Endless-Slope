@@ -38,13 +38,13 @@ function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();
 export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
-  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackMesh=new Mesh(g,new Float32Array(0),ID,true);this.riderMeshes={board:new Mesh(g,this.modelData.get('board')),ski:new Mesh(g,this.modelData.get('ski'))};
+  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackMesh=new Mesh(g,new Float32Array(0),ID,true);this.trackStamp=null;this.trackGear=null;this.riderMeshes={board:new Mesh(g,this.modelData.get('board')),ski:new Mesh(g,this.modelData.get('ski'))};
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.quality=options.quality||'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
  settings(opts){this.fx=opts.fx!==false;const q=QUALITY[opts.quality]?opts.quality:'high';if(q!==this.quality){this.quality=q;this.resize(true)}}
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.camX=null;this.camZ=null}
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.camX=null;this.camZ=null;this.signature=''}
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
@@ -61,10 +61,11 @@ export class Renderer{
   for(const k of active)if(!this.chunkMeshes.has(k))this.chunkMeshes.set(k,new Mesh(this.gl,terrain(k,run.seed)));
   for(const [k,m] of this.chunkMeshes)if(!active.includes(k)){m.dispose();this.chunkMeshes.delete(k)}
   // Rebuild instance lists only when chunks change or a marker is collected.
-  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed;
+  const bx=Math.floor(run.x/10)*10+5,bz=Math.floor(run.z/10)*10+5,aspect=this.w/this.h,viewWidth=Math.max(30,(aspect<1?62:55)*aspect*.5+24);
+  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
   if(signature===this.signature)return;this.signature=signature;
   const groups=new Map();
-  for(const k of active)for(const o of run.world.chunks.get(k).items){if(o.type==='marker'&&run.collected.has(o.id))continue;const key=o.type+o.variant;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o))}
+  for(const k of active)for(const o of run.world.chunks.get(k).items){if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;const far=Math.hypot(o.x-bx,o.z-bz-10)>35||this.quality==='low';const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o))}
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
  }
@@ -88,7 +89,7 @@ export class Renderer{
   for(let i=ps.length-1;i>=0;i--){let p=ps[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.kind==='powder'){p.vy-=dt*5.2;p.vx*=Math.exp(-dt*1.9);p.vz*=Math.exp(-dt*1.9)}if(p.life<=0||p.y<height(p.x,p.z,run.seed)+.04){ps[i]=ps[ps.length-1];ps.pop()}}
  }
  render(run,dt=0,active=true,events=[]){
-  const g=this.gl;this.resize();this.syncWorld(run);this.trackData(run);this.particlesStep(run,dt,active,events);
+  const g=this.gl;this.resize();this.syncWorld(run);if(this.trackStamp!==run.tracks[run.tracks.length-1]||this.trackGear!==run.gear){this.trackData(run);this.trackStamp=run.tracks[run.tracks.length-1];this.trackGear=run.gear}this.particlesStep(run,dt,active,events);
   if(this.camX===null){this.camX=run.x;this.camZ=run.z}
   const a=1-Math.exp(-Math.max(dt,.001)*5.0);this.camX+=(run.x-this.camX)*a;this.camZ+=(run.z-this.camZ)*a;
   const aspect=this.w/this.h,vh=aspect<1?62:55;const lookZ=this.camZ+11.5,cy=height(this.camX,lookZ,run.seed);
@@ -111,5 +112,5 @@ export class Renderer{
    g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.drawArrays(g.POINTS,0,this.particles.length);g.depthMask(true);g.disable(g.BLEND)}
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,this.canvasWidth,this.canvasHeight);g.disable(g.DEPTH_TEST);g.useProgram(this.screen.p);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneTex);g.uniform1i(this.screen.u.uScene,0);g.uniform2f(this.screen.u.uSize,this.w,this.h);g.uniform1f(this.screen.u.uFX,this.fx?1:0);g.bindVertexArray(this.emptyVAO);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);this.frame++;
  }
- reset(){this.clearWorld();this.signature='';this.lastSeed=null}
+ reset(){this.clearWorld();this.signature='';this.lastSeed=null;this.trackStamp=null;this.trackGear=null;this.trackMesh.vertices(new Float32Array(0))}
 }
