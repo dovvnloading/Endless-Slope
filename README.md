@@ -24,7 +24,7 @@ npm test
 - Touch: drag to steer; use the on-screen action buttons
 - Gamepad: left stick to steer, triggers to brake/tuck, south button to jump
 
-Endless and Zen modes, ski and snowboard equipment, local records, graphics settings and seeded terrain are part of the vertical slice.
+Endless, Zen and Daily Mountain modes, ski and snowboard equipment, local records, graphics settings and seeded terrain are part of the vertical slice.
 
 ## Architecture
 
@@ -35,7 +35,7 @@ Endless and Zen modes, ski and snowboard equipment, local records, graphics sett
 
 ## Scope
 
-This is a first playable vertical slice, not a finished AAA release. Lighting, terrain, physical movement and procedural assets are stylized approximations. Future work includes authored environment assets, worker-based chunk streaming, true volumetric scattering, GPU snow displacement, replay/leaderboard infrastructure, comprehensive device profiling and expanded content.
+This is a first playable vertical slice, not a finished AAA release. Lighting, terrain, physical movement and procedural assets are stylized approximations. Future work includes authored environment assets, higher-fidelity snow displacement and volumetric scattering, replay/leaderboard infrastructure, comprehensive device profiling and expanded content.
 
 Source: AGPL-3.0. See LICENSE. No third-party art assets are bundled.
 
@@ -54,5 +54,11 @@ Terrain geometry and deterministic object batches are now prepared in a dedicate
 
 - Daily Mountain uses a versioned UTC date seed, with a personal daily record stored on the device. There is no online leaderboard yet.
 - Press **P** or the camera button during a run, or open Photo Studio from pause. Change zoom, exposure, weather and framing, then save an interface-free PNG. Photo Studio does not advance the run.
-- Share a specific world with \`?seed=1234\` (use an integer between 1 and 2147483646). Daily Mountain ignores the shared seed.
+- Share a specific world with `?seed=1234` (use an integer between 1 and 2147483646). Daily Mountain ignores the shared seed.
 - On HTTPS or localhost, the service worker caches the static game and its worker for subsequent offline visits. A first online visit is required.
+
+## Local development and release updates
+
+The development server binds to `127.0.0.1` by default and serves only runtime assets. Set `HOST=0.0.0.0 npm start` explicitly when testing on your own LAN. Use a static web host for deployment rather than the development server.
+
+The offline shell uses a complete versioned cache. Bump the cache name in `sw.js` whenever changing runtime assets for a release, and deploy all files together. Existing tabs keep their old revision until closed; a new version activates when those tabs are closed. Do not use network-first per-module caching, which can mix incompatible versions.

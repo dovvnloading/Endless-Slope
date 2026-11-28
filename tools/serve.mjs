@@ -1,14 +1,38 @@
+// Local development only. Expose the runtime application, never the entire checkout.
 import http from 'node:http';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,realpath,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-const root=resolve(import.meta.dirname,'..');
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
-http.createServer(async(req,res)=>{
- try{
- const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
- let file=resolve(root,'.'+p); if(file!==root&&!file.startsWith(root+sep))throw Error('forbidden');
- if((await stat(file)).isDirectory())file=resolve(file,'index.html');
- const data=await readFile(file);
- res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(data);
- }catch{res.writeHead(404);res.end('Not found')}
-}).listen(Number(process.env.PORT||4173),'0.0.0.0',()=>console.log('Endless Slope: http://localhost:'+ (process.env.PORT||4173)));
+import {pathToFileURL} from 'node:url';
+
+const ROOT=resolve(import.meta.dirname,'..');
+const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js']);
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+export function runtimePath(pathname){
+ const path=decodeURIComponent(pathname);
+ if(path==='/')return '/index.html';
+ return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)?path:null;
+}
+export async function createDevServer(root=ROOT){
+ const rootPath=await realpath(root);
+ return http.createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Cache-Control','no-store');
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});res.end();return}
+  try{
+   const p=runtimePath(new URL(req.url,'http://localhost').pathname);
+   if(!p)throw Error('not found');
+   const file=await realpath(resolve(rootPath,'.'+p));
+   if(!file.startsWith(rootPath+sep)||!(await stat(file)).isFile())throw Error('not found');
+   // No symlink aliases: only the named public file is served.
+   if(file!==resolve(rootPath,'.'+p))throw Error('not found');
+   const data=await readFile(file);
+   res.writeHead(200,{'Content-Type':MIME[extname(file)]||'application/octet-stream','Content-Length':data.length});
+   res.end(req.method==='HEAD'?undefined:data);
+  }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(req.method==='HEAD'?undefined:'Not found')}
+ });
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+ const server=await createDevServer();
+ const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173);
+ server.listen(port,host,()=>console.log('Endless Slope: http://'+host+':'+port));
+}
