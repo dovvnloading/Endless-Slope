@@ -43,13 +43,13 @@ export function spruce(variant,lod=false){
   for(let k=0;k<n;k++){
    const angle=phase+k*TAU/n+(hash(j,k,seed+2)-.5)*.34;
    const r=reach*(.78+hash(j,k,seed+4)*.34);
-   branches.push({y:y+(hash(j,k,seed+5)-.5)*.25,r,dx:Math.cos(angle),dz:Math.sin(angle),width:(.27+.19*(1-t))*(.85+hash(j,k,seed+6)*.3),droop:.22+.13*(1-t)});
+   branches.push({y:y+(hash(j,k,seed+5)-.5)*.25,r,dx:Math.cos(angle),dz:Math.sin(angle),width:(.30+.25*(1-t))*(.88+hash(j,k,seed+6)*.25),droop:.22+.13*(1-t)});
   }
  }
  vol.each((ix,iy,iz,x,y,z)=>{
   let d=Math.hypot(x,z),bend=.10*Math.sin(y*.79+variant),trunk=Math.max(.065,.16*(1-y/h));let mat=0;
   if(y<h+.18&&Math.hypot(x-bend,z)<trunk+step*.3)mat=hash(ix+iz,iy,seed)>.65?11:10;
-  if(y>.52&&y<h+.25&&d<Math.max(.13,.29*(1-y/h)))mat=2;
+  if(y>.52&&y<h+.25&&d<Math.max(.16,.44*(1-y/h)))mat=2;
   let best=-1;
   for(const b of branches){
    const along=x*b.dx+z*b.dz,across=-x*b.dz+z*b.dx;
@@ -67,9 +67,9 @@ export function spruce(variant,lod=false){
  vol.each((ix,iy,iz,x,y,z)=>{
   const c=vol.get(ix,iy,iz);if(c<1||c>4||vol.get(ix,iy+1,iz))return;
   // Snow collects unevenly on the branch top, not the entire tree.
-  const n=hash(Math.floor(x*5)+variant*9,Math.floor(z*5)+iy,seed+14);
-  const pack=.66+.18*Math.sin(x*2+z*3+variant);
-  if(n<pack){snow.push([ix,iy+1,iz,n<.13?6:n<.49?7:8]);if(!lod&&n<.33&&!vol.get(ix,iy+2,iz))snow.push([ix,iy+2,iz,9])}
+  const n=.65*hash(Math.floor(x*3.0)+variant*9,Math.floor(z*3.0)+Math.floor(iy/3),seed+14)+.35*hash(ix,iz+iy,seed+15);
+  const pack=.74+.14*Math.sin(x*2+z*3+variant);
+  if(n<pack){snow.push([ix,iy+1,iz,n<.15?6:n<.42?7:8]);if(!lod&&n<.36&&!vol.get(ix,iy+2,iz))snow.push([ix,iy+2,iz,9])}
  });
  for(const [x,y,z,c] of snow)if(!vol.get(x,y,z))vol.set(x,y,z,c);
  return vol.mesh();

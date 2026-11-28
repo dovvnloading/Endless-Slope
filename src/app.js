@@ -1,6 +1,7 @@
 import {Run,STEP,route,clamp,biome,surface,REGIONS} from './world.js';
 import {Renderer} from './renderer.js';
 import {Soundscape} from './audio.js';
+import {weatherAt} from './weather.js';
 const $=id=>document.getElementById(id);
 const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel')};
 const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
@@ -30,7 +31,7 @@ function finish(){const distance=Math.round(run.distance),isRecord=mode==='endle
 }
 function openSettings(){if(state==='loading'||state==='settings')return;previousState=state;settingsReturnFocus=document.activeElement;show('settings',true);audio.update(run,false)}
 function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
-function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=weatherNames[b];$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s]}
+function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=weatherAt(run.z,run.seed).label;$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s]}
 function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');toastUntil=performance.now()+1450}
 function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20');else if(e==='trick')toast('Air style +'+(20+run.lastTrick));else if(e==='near')toast('Close call +45')}}
 const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);

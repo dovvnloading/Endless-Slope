@@ -42,3 +42,7 @@ Source: AGPL-3.0. See LICENSE. No third-party art assets are bundled.
 ## Browser verification
 
 GitHub Actions runs deterministic simulation tests, JavaScript syntax checks and a Chromium WebGL smoke test (including screenshot artifacts). For a local browser check, install Playwright with `npm install --no-save --package-lock=false playwright@1.56.1`, run `npx playwright install chromium`, then `node tests/browser-smoke.mjs`. The browser test uses software WebGL, so it is a correctness check, not an FPS benchmark.
+
+## Build 0.2 — the living mountain
+
+The second vertical slice adds branch-level greedy-meshed conifer geometry, a new terrain material field, scenic clearings, five blended regions, weather-dependent sun and atmospheric conditions, a multi-pass optical compositor with depth-aware contact occlusion and peripheral focus, a terrain-space snow-track texture, layered powder spray, drifting snowfall and cabin smoke, articulated rider poses, air tricks and near-miss scoring. These are real-time stylized approximations, not physically simulated snow volumes or path-traced lighting.

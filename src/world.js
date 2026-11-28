@@ -20,11 +20,17 @@ export function height(x,z,seed=1){
  const ridge=regional(z,[1.7,1.0,2.5,4.1,1.4])*(noise(x*.046,z*.044,seed+81)-.38);
  const bank=Math.min(5,d*d*.0011)+edge*(ridge+Math.sin(x*.15-z*.087)*.64);
  const drift=.15*Math.sin(x*.26+z*.31+Math.sin(z*.022)*2)+.06*Math.sin(x*.64-z*.38);
- return slope+bank+drift;
+ const creek=(1-smooth(1.0,3.8,creekDistance(x,z,seed)))*.65;
+ return slope+bank+drift-creek;
 }
-export function surface(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const ice=regional(z,[.86,.91,.57,.81,.88]);
- return p*.82+q*.18>ice?'ice':(Math.abs(d)>8&&p<.50)||p<.29?'powder':'packed';
+export function creekDistance(x,z,seed){const center=route(z,seed)+17.3+5.2*Math.sin(z*.024+seed%39)+2.7*Math.sin(z*.063+seed%7);return Math.abs(x-center)}
+export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const threshold=regional(z,[.84,.90,.55,.79,.86]);
+ const creek=(1-smooth(1.1,2.6,creekDistance(x,z,seed)))*regional(z,[.94,.48,1.0,.65,.84])*(.80+.20*Math.sin(z*.055+seed%8));
+ const ice=Math.max(smooth(threshold-.06,threshold+.07,p*.82+q*.18),creek);
+ const powder=(1-smooth(.26,.48,p))*(.60+.40*smooth(5,11,Math.abs(d)))*(1-ice);
+ return {ice,powder};
 }
+export function surface(x,z,seed){const m=surfaceWeights(x,z,seed);return m.ice>.55?'ice':m.powder>.48?'powder':'packed'}
 export function generateChunk(index,seed){
  const z0=index*CHUNK,items=[];let serial=0;
  const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:0)*scale;
@@ -35,6 +41,7 @@ export function generateChunk(index,seed){
   const a=ix+index*57,b=iz+index*17,x=-HALF+ix*4+hash(a,b,seed)*3.8,z=z0+iz*4+hash(a,b,seed+7)*3.8;
   const dist=Math.abs(x-route(z,seed)),r=hash(a,b,seed+17),width=Math.max(9.6,corridor(z,seed));
   const cluster=.24+.89*noise(x*.055,z*.065,seed+41),gap=noise(x*.021,z*.024,seed+23);
+  if(creekDistance(x,z,seed)<2.0&&dist>10)continue;
   if(dist<width){
    if(dist>9.2&&r<.16&&gap>.45)put('tree',x,z,.48+hash(a,b,seed+27)*.35,ix%6);
    else if(dist>5.8&&r>.85)put('tuft',x,z,.48+hash(a,b,seed+34)*.72,ix%3);continue;
