@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Endless Slope — The Living Mountain",
+  "short_name": "Endless Slope",
+  "description": "An endless, cinematic alpine wilderness.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9ede0",
+  "theme_color": "#35483e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -27,7 +27,7 @@ export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
   const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
-  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.quality=options.quality||'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
+  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=options.quality||'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
@@ -90,11 +90,11 @@ export class Renderer{
   const g=this.gl;this.resize();this.syncWorld(run);this.trackAtlas.update(run);const weather=weatherAt(run.z,run.seed,this.atmosphere),sun=norm(weather.sun);this.particlesStep(run,dt,active,events,weather);
   if(this.camX===null){this.camX=run.x;this.camZ=run.z}
   const a=1-Math.exp(-Math.max(dt,.001)*5.0);this.camX+=(run.x-this.camX)*a;this.camZ+=(run.z-this.camZ)*a;
-  const aspect=this.w/this.h,vh=aspect<1?52:43;const lookZ=this.camZ+8.8,cy=height(this.camX,lookZ,run.seed);
-  const target=[this.camX,cy,lookZ],eye=[this.camX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
+  const photo=this.photo,aspect=this.w/this.h,vh=(aspect<1?52:43)/(photo?.zoom||1);const lookX=this.camX+(photo?.panX||0),lookZ=this.camZ+8.8+(photo?.panZ||0),cy=height(lookX,lookZ,run.seed);
+  const target=[lookX,cy,lookZ],eye=[lookX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
   // Quantize camera projection translation to the internal pixel grid.
   vp[12]=Math.round(vp[12]*this.w*.5)/(this.w*.5);vp[13]=Math.round(vp[13]*this.h*.5)/(this.h*.5);
-  const center=[this.camX,cy,lookZ],le=center.map((v,i)=>v+sun[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
+  const center=[lookX,cy,lookZ],le=center.map((v,i)=>v+sun[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
   const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
   for(const m of this.riderMeshes.values())m.instances(riderInstance);
   const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time);g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
@@ -120,7 +120,7 @@ export class Renderer{
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.bloomTargets[1].tex);g.uniform1i(post.uBloom,3);
   g.uniform2f(post.uSize,this.w,this.h);g.uniform1f(post.uFX,this.fx?1:0);g.uniform1f(post.uLens,this.fx&&!this.reduced&&(this.quality==='high'||this.quality==='ultra')?1:0);
   const ry=height(run.x,run.z,run.seed)+run.air+1.0,focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])*.5+.5;
-  g.uniform1f(post.uFocus,focus);g.uniform1f(post.uSunStrength,weather.light);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;
+  g.uniform1f(post.uFocus,focus);g.uniform1f(post.uExposure,this.photo?.exposure||0);g.uniform1f(post.uSunStrength,weather.light);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;
  }
  reset(){this.clearWorld();this.signature='';this.lastSeed=null;this.trackAtlas.reset()}
 }

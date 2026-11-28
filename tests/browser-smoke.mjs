@@ -13,7 +13,7 @@ try {
  page.setDefaultTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'})));
- await page.goto(url,{waitUntil:'domcontentloaded'});
+ await page.goto(url+'/?seed=1234',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
  assert.equal(await page.locator('body').getAttribute('data-state'),'home');
@@ -44,9 +44,28 @@ try {
  await page.locator('#done-settings').click();
  await page.screenshot({path:'artifacts/home-high.png'});
  await page.locator('#zen').click();
- await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
+ await page.keyboard.down('KeyD');await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>12);await page.keyboard.up('KeyD');
  await page.screenshot({path:'artifacts/descent-high.png'});
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
+ await page.locator('#photo').click();await page.waitForFunction(()=>document.body.dataset.state==='photo');
+ const distance=await page.locator('#distance').getAttribute('data-meters');
+ await page.locator('#photo-atmosphere').selectOption('4');
+ await page.locator('#photo-exposure').evaluate(e=>{e.value='.10';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.screenshot({path:'artifacts/photo-studio.png'});
+ const downloadPromise=page.waitForEvent('download');await page.locator('#photo-save').click();const download=await downloadPromise;await download.saveAs('artifacts/postcard.png');
+ assert.equal(await page.locator('#distance').getAttribute('data-meters'),distance);
+ await page.locator('#photo-exit').click();assert.equal(await page.locator('body').getAttribute('data-state'),'paused');
+ await page.locator('#quit').click();await page.locator('#daily').click();await page.waitForFunction(()=>document.querySelector('#mode-label').textContent==='DAILY');
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
+ await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await page.locator('body').getAttribute('data-state'),'results');
+ assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('endless-slope.daily'))).length>0));
+ await page.locator('#result-home').click();
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
+ await page.evaluate(()=>navigator.serviceWorker.ready);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.context().setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true','offline boot failed');await page.context().setOffline(false);
  assert.deepEqual(errors,[],'Browser errors: '+errors.join('; '));
  console.log('Chromium smoke passed: WebGL context, home, gear, moving descent, pause, settings, persistence.');
 } finally {await browser?.close();server.kill()}

@@ -7,6 +7,7 @@
  <meta name="description" content="A quiet, endless alpine descent. A living pixel-art wilderness.">
  <title>Endless Slope — A little further.</title>
  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+ <link rel="manifest" href="./manifest.webmanifest">
  <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-state="loading">
@@ -26,6 +27,8 @@
   <symbol id="i-jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7M12 4v16"/></symbol>
   <symbol id="i-brake" viewBox="0 0 24 24"><path d="M5 6v12m14-12v12M9 9l6 6m0-6-6 6"/></symbol>
   <symbol id="i-tuck" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-7l1-8Z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h2m3 0h2m3 0h1"/></symbol>
   <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 15 2-6 4-2-2 6-4 2Z"/></symbol>
  </svg>
  <main id="game" aria-label="Endless Slope">
@@ -36,6 +39,7 @@
    <div class="top-actions">
     <button class="icon-button" id="sound" aria-label="Mute sound" title="Sound"><svg><use href="#i-sound"/></svg></button>
     <button class="icon-button" id="settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
+    <button class="icon-button" id="photo" aria-label="Open photo mode" title="Photo mode (P)" hidden><svg><use href="#i-camera"/></svg></button>
     <button class="icon-button" id="pause" aria-label="Pause descent" title="Pause" hidden><svg><use href="#i-pause"/></svg></button>
    </div>
   </header>
@@ -58,11 +62,12 @@
     </div>
     <button class="primary" id="start"><span><strong>Begin descent</strong><small>Endless ride · find your flow</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
     <button class="secondary" id="zen"><svg><use href="#i-leaf"/></svg><span>Zen descent<small>Just you and the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    <button class="daily-card" id="daily"><span class="daily-icon"><svg><use href="#i-calendar"/></svg></span><span><strong>Daily mountain</strong><small id="daily-best">One mountain. A new day.</small></span><span class="daily-date" id="daily-date">TODAY</span></button>
     <div class="hero-footer"><span><svg><use href="#i-compass"/></svg> PROCEDURALLY ENDLESS</span><span>NO ACCOUNT NEEDED</span></div>
    </div>
    <div class="postcard">
-    <div class="postcard-head"><span><svg><use href="#i-sun"/></svg> GOLDEN MORNING</span><span>ALPINE REGION / 01</span></div>
-    <h2>Whispering Pines</h2><p>Fresh snowfall. Soft light. Untouched trails.</p>
+    <div class="postcard-head"><span><svg><use href="#i-sun"/></svg> <span id="postcard-weather">GOLDEN MORNING</span></span><span id="postcard-region-number">ALPINE REGION / 01</span></div>
+    <h2 id="postcard-region">Whispering Pines</h2><p>Fresh snowfall. Soft light. Untouched trails.</p>
     <div class="postcard-rule"></div>
     <div class="postcard-stat"><span>PERSONAL BEST</span><strong id="home-best">—</strong></div>
    </div>
@@ -83,13 +88,14 @@
   <section id="pause-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="pause-title">
    <div class="modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p>The mountain isn't going anywhere.</p>
     <button id="resume" class="primary"><span><strong>Continue descent</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
+    <button class="secondary" id="pause-photo"><svg><use href="#i-camera"/></svg><span>Photo studio<small>Capture the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
     <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <button class="text-button" id="quit">Return to base camp</button>
+    <div class="pause-links"><button class="text-button" id="end-run">End &amp; save run</button><button class="text-button" id="quit">Return to base camp</button></div>
    </div>
   </section>
 
   <section id="results" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="result-title">
-   <div class="modal result-modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p>Every line leaves a story.</p>
+   <div class="modal result-modal"><span class="modal-emblem"><svg><use href="#i-mountain"/></svg></span><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p id="result-note">Every line leaves a story.</p>
     <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE SCORE</small><strong id="result-score">0</strong></div><div><small>TIME ON SLOPE</small><strong id="result-time">0:00</strong></div><div><small>TRAIL MARKERS</small><strong id="result-markers">0</strong></div></div>
     <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
     <button class="text-button" id="result-home">Return to base camp</button>
@@ -107,7 +113,26 @@
     <button class="primary" id="done-settings"><span><strong>Back to the mountain</strong></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
    </div>
   </section>
-  <footer class="footer"><span>FIELD NOTES <span class="footer-divider">/</span> A QUIET PLACE TO PLAY.</span><span class="version">BUILD 0.1 · ALPINE STUDY</span></footer>
+  <section id="photo-panel" class="photo-mode" hidden aria-labelledby="photo-title">
+   <header class="photo-header">
+    <div class="photo-brand"><span class="mark"><svg><use href="#i-camera"/></svg></span><span><strong>PHOTO STUDIO</strong><small id="photo-seed">A moment in the alpine</small></span></div>
+    <div class="photo-actions"><button id="photo-preview" class="photo-light" aria-pressed="false">Hide tools</button><button id="photo-exit" class="photo-light" aria-label="Exit photo studio"><svg><use href="#i-x"/></svg> Exit</button></div>
+   </header>
+   <div class="photo-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+   <aside class="photo-tools">
+    <div class="eyebrow"><span class="dot"></span> FIELD PHOTOGRAPHY</div>
+    <h2 id="photo-title">Keep the light<span>.</span></h2><p id="photo-location">Whispering Pines · 0 m</p>
+    <div class="photo-range"><label for="photo-zoom">Framing <output id="photo-zoom-value">1.00×</output></label><input type="range" id="photo-zoom" min=".82" max="1.65" step=".01" value="1"></div>
+    <div class="photo-range"><label for="photo-exposure">Exposure <output id="photo-exposure-value">0.00 EV</output></label><input type="range" id="photo-exposure" min="-.7" max=".7" step=".05" value="0"></div>
+    <label class="setting-label" for="photo-atmosphere">Light &amp; atmosphere</label>
+    <select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option></select>
+    <div class="photo-tip"><svg><use href="#i-compass"/></svg><span>Drag the mountain to compose your frame.</span></div>
+    <button id="photo-save" class="primary"><span><strong>Save photograph</strong><small>Full canvas · PNG · no interface</small></span><span class="round-arrow"><svg><use href="#i-camera"/></svg></span></button>
+    <button id="photo-reset" class="text-button">Reset framing &amp; light</button>
+    <div id="photo-status" role="status" aria-live="polite"></div>
+   </aside>
+  </section>
+  <footer class="footer"><span>FIELD NOTES <span class="footer-divider">/</span> A QUIET PLACE TO PLAY.</span><span class="version">BUILD 0.2 · THE LIVING MOUNTAIN</span></footer>
  </main>
  <script type="module" src="./src/app.js"></script>
 </body>

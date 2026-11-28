@@ -41,3 +41,9 @@ test('worker prefetch ignores stale generation messages and stays bounded',async
  const old=sent[0];s.reset(6);s.prepare(0,new Map());s.receive({...old,chunk:{index:old.index},mesh:new Float32Array(9)});assert.equal(s.ready.size,0);
  const current=sent.find(x=>x.seed===6);s.receive({...current,chunk:{index:current.index},mesh:new Float32Array(9)});assert.equal(s.ready.size,1);assert.ok(s.take(current.index).mesh);assert.equal(s.hits,1);
 });
+
+test('daily seed is reproducible and records preserve best runs',async()=>{
+ const {dailyKey,seedForDay,challengeRecord,parseSharedSeed}=await import('../src/challenge.js');
+ const day=dailyKey(new Date('2026-11-28T23:59:59Z'));assert.equal(day,'2026-11-28');assert.equal(seedForDay(day),seedForDay(day));assert.notEqual(seedForDay(day),seedForDay('2026-11-29'));
+ const first=challengeRecord({},day,{distance:100,score:50,gear:'ski'});assert.ok(first.best);const second=challengeRecord(first.records,day,{distance:99,score:1000,gear:'board'});assert.equal(second.best,false);assert.equal(second.records[day].distance,100);assert.equal(parseSharedSeed('1234'),1234);assert.equal(parseSharedSeed('-2'),null);
+});

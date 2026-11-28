@@ -48,3 +48,11 @@ GitHub Actions runs deterministic simulation tests, JavaScript syntax checks and
 The second vertical slice adds branch-level greedy-meshed conifer geometry, a new terrain material field, scenic clearings, five blended regions, weather-dependent sun and atmospheric conditions, a multi-pass optical compositor with depth-aware contact occlusion and peripheral focus, a terrain-space snow-track texture, layered powder spray, drifting snowfall and cabin smoke, articulated rider poses, air tricks and near-miss scoring. These are real-time stylized approximations, not physically simulated snow volumes or path-traced lighting.
 
 Terrain geometry and deterministic object batches are now prepared in a dedicated module Web Worker. The main thread keeps a bounded lookahead cache and uses a synchronous deterministic fallback if the worker is unavailable or late. Terrain meshes share exact edge samples between chunks.
+
+
+## Daily mountain, photo studio and offline play
+
+- Daily Mountain uses a versioned UTC date seed, with a personal daily record stored on the device. There is no online leaderboard yet.
+- Press **P** or the camera button during a run, or open Photo Studio from pause. Change zoom, exposure, weather and framing, then save an interface-free PNG. Photo Studio does not advance the run.
+- Share a specific world with \`?seed=1234\` (use an integer between 1 and 2147483646). Daily Mountain ignores the shared seed.
+- On HTTPS or localhost, the service worker caches the static game and its worker for subsequent offline visits. A first online visit is required.
