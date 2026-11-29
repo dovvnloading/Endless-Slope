@@ -88,18 +88,16 @@ export function distantTrees(index,seed){
 export function distantPine(variant=2){
  const out=[],sides=7;
  const heightScale=(4.25+variant*.29)/5.24,radiusScale=(1.38+(variant%3)*.20)/1.52;
- // Each tier is one ring of triangles. Needles at the rim rise to a snow cap,
- // so the far forest matches the trees it turns into.
- const tri=(a,b,c,rim,cap)=>{
-  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
-  const n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]);
-  out.push(...a,...n,...rim,...b,...n,...cap,...c,...n,...rim);
- };
+ // Each tier is one ring of triangles with the smooth normals of a cone.
+ // Needles at the rim rise to a snow cap, so the far forest matches the trees
+ // it turns into.
  for(let tier=0;tier<4;tier++){
-  const y=.55+tier*.93,top=y+1.9,radius=1.52-tier*.29;
+  const y=(.55+tier*.93)*heightScale,top=(.55+tier*.93+1.9)*heightScale,radius=(1.52-tier*.29)*radiusScale,rise=top-y;
   for(let i=0;i<sides;i++){
-   const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2;
-   tri([Math.cos(a)*radius*radiusScale,y*heightScale,Math.sin(a)*radius*radiusScale],[0,top*heightScale,0],[Math.cos(b)*radius*radiusScale,y*heightScale,Math.sin(b)*radius*radiusScale],i%3===1?[.22,.36,.29]:[.13,.26,.21],i%3===2?[.80,.86,.90]:[.93,.95,.96]);
+   const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2,m=(a+b)/2,rim=i%3===1?[.22,.36,.29]:[.13,.26,.21],cap=i%3===2?[.80,.86,.90]:[.93,.95,.96];
+   out.push(Math.cos(a)*radius,y,Math.sin(a)*radius,...norm([Math.cos(a)*rise,radius,Math.sin(a)*rise]),...rim);
+   out.push(0,top,0,...norm([Math.cos(m)*rise,radius,Math.sin(m)*rise]),...cap);
+   out.push(Math.cos(b)*radius,y,Math.sin(b)*radius,...norm([Math.cos(b)*rise,radius,Math.sin(b)*rise]),...rim);
   }
  }
  return new Float32Array(out);

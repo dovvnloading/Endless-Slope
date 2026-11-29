@@ -1,90 +1,167 @@
+// Everything that stands on the slope besides trees and rock: the refuge
+// cabin, lanterns, trail markers, signs, cairns, grass and the odd snowman.
+// All of it is sculpted from soft rounded forms and built once at start-up.
 import {hash} from './world.js';
-import {spruce,boulder,fallenLog,stump} from './voxel-art.js';
-export const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
-const palette={snow:'e4e8df',snowLight:'f5f0df',snowBlue:'c0d1d2',pine:'384e42',pineLight:'536b53',pineDark:'293c35',bark:'735c48',barkDark:'4e4437',granite:'777c76',rockDark:'626c68',wood:'98755a',woodDark:'6c5242',cream:'e9dac1',rust:'ba6c52',charcoal:'394b49',gold:'d9aa65'};
-const faces=[
- [[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],
- [[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]],
- [[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],
- [[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],
- [[0,0,1],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]]],
- [[0,0,-1],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]
-];
-export class Builder{
- constructor(){this.data=[]}
- v(p,n,c){this.data.push(...p,...n,...c)}
- tri(a,b,c,n,col){this.v(a,n,col);this.v(b,n,col);this.v(c,n,col)}
- quad(a,b,c,d,n,col){this.tri(a,b,c,n,col);this.tri(a,c,d,n,col)}
- box(x,y,z,w,h,d,color){
- const col=Array.isArray(color)?color:rgb(palette[color]||color);
- for(const [n,vs] of faces){const p=vs.map(v=>[x+(v[0]-.5)*w,y+v[1]*h,z+(v[2]-.5)*d]);this.quad(...p,n,col)}
- return this
+import {Sculpt,blend,ease} from './sculpt.js';
+import {spruce,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
+
+const WOOD=[.60,.44,.31],WOOD_DARK=[.40,.29,.22],TIMBER=[[.58,.42,.30],[.52,.37,.26],[.63,.46,.33]],PLANK=[.31,.24,.21];
+const STONE=[.56,.56,.57],STONE_DARK=[.40,.41,.44],PINE=[.20,.42,.30],CHERRY=[.80,.27,.22],CREAM=[.95,.88,.74],BRASS=[.86,.66,.36],COAL=[.13,.13,.15];
+const WINDOW=[2.2,1.25,.5],EMBER=[1.8,.95,.30],ICE=[.80,.90,.97];
+const pebble=p=>blend(STONE_DARK,STONE,.5+.5*Math.sin(p[0]*4.1+p[1]*5.3+p[2]*3.7));
+
+// Dry grass standing through the snow, with one small drift at its foot.
+function tuft(v){
+ const s=new Sculpt();
+ for(let j=0;j<6;j++){
+  const x=(hash(j,v,12)-.5)*.7,z=(hash(j,v,13)-.5)*.7,h=.20+hash(j,v,14)*.34,lean=(hash(j,v,15)-.5)*.22;
+  s.lathe([[0,0],[.028,0],[.020,h*.6],[0,h]],null,{base:[x,0,z],axis:[lean,1,(hash(j,v,16)-.5)*.2],around:5,paint:(p,t)=>blend([.50,.46,.32],[.74,.68,.46],t)});
  }
- finish(){return new Float32Array(this.data)}
+ s.ball([0,.02,0],[.30,.07,.26],SNOW,{around:8,up:4});
+ return s.finish();
 }
-function tuft(v){const b=new Builder();for(let j=0;j<7;j++){const x=(hash(j,v,12)-.5)*.85,z=(hash(j,v,13)-.5)*.85;const h=.16+hash(j,v,14)*.35;b.box(x,0,z,.065,h,.065,j%2?'8d8b68':'756d51');if(j%3===0)b.box(x,h-.04,z,.12,.07,.12,'snow')}return b.finish()}
+
+// The refuge: round logs, glowing windows, a wreath on the door, and a roof
+// buried under a thick, soft blanket of snow. The footprint, door side and
+// chimney position match the collision shape and the smoke that rises from it.
 function cabin(){
- const b=new Builder();b.box(0,0,0,4.8,.35,4.2,'rockDark');b.box(0,.34,0,4.35,2.45,3.7,'woodDark');
- for(let j=0;j<9;j++){b.box(0,.37+j*.26,0,4.47,.15,3.79,j%2?'wood':'8c6b50')}
- // Timber gables and a continuous pitched roof, with a thick irregular snow
- // blanket. The footprint and chimney location remain unchanged.
- for(const side of [-1,1]){
-  const front=side*1.86;
-  b.tri([-2.18,2.77,front],[2.18,2.77,front],[0,4.20,front],[0,0,side],rgb('805e46'));
+ const s=new Sculpt(),pitch=x=>4.30-.56*Math.sqrt(x*x+.03);
+ s.block([0,.17,0],[4.78,.42,4.16],null,{soft:.30,paint:pebble});
+ s.block([0,1.60,0],[4.02,2.6,3.40],WOOD_DARK,{soft:.16,around:12,up:6});
+ for(let i=0;i<8;i++){
+  const y=.52+i*.30;
+  for(const z of [-1.78,1.78])s.limb([-2.42,y,z],[2.42,y,z],.166,.166,TIMBER[i%3],{around:8});
+  for(const x of [-2.10,2.10])s.limb([x,y+.15,-2.10],[x,y+.15,2.10],.166,.166,TIMBER[(i+1)%3],{around:8});
  }
- for(const side of [-1,1]){
-  const x=side*2.70,peak=4.29,eave=2.78,n=[side*.488,.873,0];
-  b.quad([0,peak,-2.42],[x,eave,-2.42],[x,eave,2.42],[0,peak,2.42],n,rgb('4b4540'));
-  b.quad([x,eave-.13,-2.42],[x,eave,-2.42],[x,eave,2.42],[x,eave-.13,2.42],[side,0,0],rgb('624d3e'));
-  for(let j=0;j<12;j++){
-   const z0=-2.50+j*5/12,z1=z0+5/12;
-   const edge=z=>side*(2.72+.05*Math.sin(z*8+side));
-   const rim=z=>eave+.085+.035*Math.cos(z*8+side);
-   const ridge=peak+.15;
-   const col=rgb(j%3===0?'e4edf0':'f1f3ed');
-   b.quad([0,ridge,z0],[edge(z0),rim(z0),z0],[edge(z1),rim(z1),z1],[0,ridge,z1],n,col);
-   b.quad([edge(z0),rim(z0),z0],[edge(z0),eave-.035,z0],[edge(z1),eave-.035,z1],[edge(z1),rim(z1),z1],[side,0,0],rgb('cfdee0'));
-  }
-  for(const end of [-1,1]){
-   const z=end*2.42;
-   b.quad([0,peak-.14,z],[x,eave-.14,z],[x,eave+.02,z],[0,peak+.02,z],[0,0,end],rgb('59483b'));
-  }
+ for(let k=0;k<5;k++){const y=2.92+k*.29,half=1.98-k*.43;for(const z of [-1.78,1.78])s.limb([-half,y,z],[half,y,z],.16,.16,TIMBER[k%3],{around:8})}
+ // Roof boards, then the snow that hides most of them.
+ s.block([0,0,0],[5.46,.12,4.98],PLANK,{soft:.3,around:20,up:6,warp:p=>[p[0],pitch(p[0])-.10+p[1],p[2]]});
+ s.block([0,0,0],[5.76,.46,5.30],null,{soft:.42,around:28,up:10,
+  warp:p=>[p[0],pitch(p[0])+.17+p[1]*(p[1]>0?1:.45)-.11*Math.pow(Math.abs(p[0])/2.88,6)+.035*Math.sin(p[2]*2.3+p[0]*1.1),p[2]],
+  paint:p=>blend(SNOW_SHADE,SNOW,ease(2.5,4.2,p[1]))});
+ for(const side of [-1,1])for(let k=0;k<9;k++){
+  const z=-2.3+k*.575+.12*Math.sin(k*2.7+side),length=.16+hash(k,31,909+side)*.30;
+  s.lathe([[0,-length],[.048,0]],ICE,{base:[side*2.80,pitch(2.80)-.02,z],around:6});
  }
- b.box(0,4.25,0,.15,.14,4.98,'snowLight');
- b.box(1.12,3.25,-.77,.52,1.62,.52,'granite').box(1.12,4.83,-.77,.73,.17,.73,'snow');
- for(const x of [-1.35,1.35]){b.box(x,1.18,1.91,.91,.91,.10,'woodDark').box(x,1.24,1.98,.66,.69,.08,[2.2,1.25,.5]).box(x,1.25,2.04,.065,.68,.07,'woodDark');b.box(x,1.54,2.04,.69,.065,.07,'woodDark').box(x,1.13,2.07,1.0,.13,.26,'wood').box(x,1.24,2.11,1.03,.10,.29,'snowLight');}
- b.box(0,.38,1.97,.82,1.51,.13,'barkDark').box(.25,1.03,2.05,.07,.08,.07,'gold').box(0,.12,2.34,1.4,.17,.65,'wood').box(0,.29,2.18,1.3,.12,.44,'snow');
- // Hand-built details remain one instanced mesh: corner joinery, frosted gable,
- // shutters, tucked firewood, and irregular eave snow rather than new draws.
- for(const x of [-2.08,2.08])for(let j=0;j<8;j++)b.box(x,.39+j*.29,1.87,.30,.20,.22,j%2?'barkDark':'wood');
- b.box(0,2.95,1.89,.63,.61,.10,'woodDark').box(0,3.03,1.95,.43,.42,.04,[1.8,.95,.30]).box(0,3.0,1.99,.055,.47,.04,'barkDark').box(0,3.22,1.99,.45,.055,.04,'barkDark');
- for(const x of [-1.35,1.35])for(const side of [-1,1])b.box(x+side*.55,1.23,1.98,.20,.76,.10,'pineDark').box(x+side*.55,1.39,2.04,.21,.055,.035,'pineLight');
- for(const side of [-1,1])for(let j=0;j<11;j++){const z=-2.28+j*.45,h=.07+hash(j,31,909+side)*.26;b.box(side*2.67,2.76-h,z,.045,h,.055,'c7dce0')}
- for(let j=0;j<7;j++){const x=-1.84+(j%3)*.27,y=.37+Math.floor(j/3)*.23;b.box(x,y,-1.91,.22,.20,.62,'barkDark').box(x,y+.025,-2.23,.17,.15,.025,j%2?'cream':'wood')}
- b.box(-1.55,1.02,-1.91,1.15,.16,.69,'snow').box(1.12,4.69,-.77,.79,.09,.79,'charcoal');
- b.box(.69,1.74,2.08,.075,.28,.09,'charcoal').box(.69,1.61,2.11,.17,.20,.15,[2.2,1.25,.5]).box(.69,1.82,2.11,.24,.055,.20,'barkDark');
- return b.finish();
+ // Chimney of rounded stones under its own cap of snow.
+ for(let k=0;k<4;k++)s.block([1.12,3.36+k*.41,-.77],[.68-.03*k,.47,.68-.03*k],null,{soft:.5,around:10,up:6,paint:pebble});
+ s.ball([1.12,4.96,-.77],[.42,.15,.42],SNOW,{around:10,up:5});
+ // An arched door with a small round window, a wreath and a brass knob.
+ s.block([0,1.06,1.92],[1.04,1.84,.18],WOOD_DARK,{soft:.28,around:12,up:8});
+ s.ball([0,1.94,1.92],[.52,.36,.09],WOOD_DARK,{around:12,up:6});
+ s.block([0,1.06,1.97],[.84,1.66,.12],WOOD,{soft:.3,around:12,up:8});
+ s.ball([0,1.90,1.97],[.42,.30,.06],WOOD,{around:12,up:6});
+ s.ball([0,1.56,2.02],[.15,.15,.035],WINDOW,{around:10,up:5});
+ s.ring([0,1.56,2.05],.235,.06,PINE,{axis:[0,0,1],around:16,across:6});
+ for(const x of [-.07,.07])s.ball([x,1.33,2.10],[.06,.045,.035],CHERRY,{around:6,up:4});
+ s.ball([.30,1.02,2.05],.055,BRASS,{around:8,up:5});
+ s.block([0,.15,2.38],[1.56,.26,.70],WOOD,{soft:.42,around:12,up:6});
+ s.ball([0,.31,2.42],[.64,.10,.27],SNOW,{around:10,up:5});
+ // Windows: a warm pane behind a cross, green shutters, and snow on the sill.
+ for(const x of [-1.37,1.37]){
+  s.block([x,1.60,1.91],[1.00,1.00,.16],WOOD_DARK,{soft:.32,around:12,up:8});
+  s.block([x,1.60,1.97],[.74,.74,.10],WINDOW,{soft:.36,around:12,up:6});
+  s.limb([x,1.26,2.02],[x,1.94,2.02],.024,.024,WOOD_DARK,{around:5});s.limb([x-.34,1.60,2.02],[x+.34,1.60,2.02],.024,.024,WOOD_DARK,{around:5});
+  for(const side of [-1,1])s.block([x+side*.64,1.60,1.96],[.23,.88,.09],PINE,{soft:.36,around:10,up:6});
+  s.block([x,1.06,2.07],[1.08,.19,.30],WOOD,{soft:.42,around:12,up:6});
+  s.ball([x,1.19,2.09],[.50,.10,.15],SNOW,{around:10,up:5});
+ }
+ s.ball([0,3.32,1.88],[.25,.25,.07],EMBER,{around:10,up:5});
+ s.ring([0,3.32,1.92],.265,.045,WOOD_DARK,{axis:[0,0,1],around:14,across:6});
+ // A string of small lights under the front eave.
+ for(let k=0;k<9;k++)s.ball([-1.80+k*.45,2.72-.06*Math.sin(k*1.9),2.03],.052,k%2?[2.2,1.4,.6]:[2.3,.62,.42],{around:6,up:4});
+ // Firewood against the back wall and drifts banked into the corners.
+ for(let k=0;k<7;k++){
+  const x=-1.72+(k%4)*.27+(k>3?.13:0),y=.50+(k>3?.24:0);
+  s.lathe([[0,0],[.105,0],[.12,.03],[.12,.60],[.105,.63],[0,.63]],null,{base:[x,y,-2.62],axis:[0,0,1],around:8,paint:(p,v,a,row)=>row<2||row>3?CREAM:blend(WOOD_DARK,WOOD,.5+.5*Math.sin(a*3))});
+ }
+ for(const [x,z,r] of [[-2.35,2.05,.62],[2.38,1.95,.55],[-2.3,-2.05,.58],[2.3,-2.1,.66]])s.ball([x,.22,z],[r,.26,r*.8],SNOW,{around:10,up:5});
+ return s.finish();
 }
-function marker(){const b=new Builder();b.box(0,.02,0,.12,1.08,.12,'barkDark').box(0,.69,0,.14,.38,.14,'cream').box(.20,1.0,0,.55,.30,.16,'rust').box(.20,1.24,0,.52,.055,.18,'gold').box(0,1.32,0,.18,.12,.18,[1.8,.95,.30]).box(0,1.44,0,.22,.065,.22,'snowLight');return b.finish()}
+
+// A trail marker: a candy-striped pole, a small pennant and a warm light on top.
+function marker(){
+ const s=new Sculpt();
+ s.lathe([[0,0],[.075,0],[.062,.06],[.052,1.30],[0,1.33]],null,{around:8,paint:p=>Math.floor(p[1]/.16)%2?CHERRY:CREAM});
+ s.surface(6,4,(u,v)=>{const x=.05+u*.52,sag=.03*Math.sin(u*Math.PI*1.6),half=.15*(1-u*.82);return {p:[x,1.08+(v-.5)*2*half+sag,.03*Math.sin(u*4)],out:[0,0,1],c:blend(CHERRY,[.93,.45,.30],u)}},{wrap:false});
+ s.ball([0,1.42,0],.115,EMBER,{around:10,up:6});
+ s.ball([0,1.535,0],[.10,.045,.10],SNOW,{around:8,up:4});
+ s.ball([0,.03,0],[.22,.07,.22],SNOW,{around:8,up:4});
+ return s.finish();
+}
+
+// A trail lantern: a rounded post, a glowing globe and a little snow hat.
 function lantern(){
- const b=new Builder();b.box(0,0,0,.40,.16,.38,'rockDark').box(0,.14,0,.14,1.22,.14,'woodDark').box(0,1.31,0,.44,.09,.38,'charcoal').box(0,1.40,0,.30,.29,.26,[2.2,1.25,.5]);
- for(const x of [-.17,.17])for(const z of [-.15,.15])b.box(x,1.39,z,.045,.35,.045,'charcoal');
- b.box(0,1.73,0,.46,.09,.40,'charcoal').box(0,1.82,0,.31,.07,.29,'barkDark').box(0,1.89,0,.37,.09,.34,'snowLight').box(0,.05,0,.54,.10,.51,'snow');return b.finish();
+ const s=new Sculpt();
+ s.ball([0,.07,0],[.26,.12,.25],null,{around:10,up:5,paint:pebble});
+ s.lathe([[0,.08],[.085,.08],[.065,.30],[.055,1.24],[.11,1.32],[0,1.34]],WOOD_DARK,{around:8});
+ s.ball([0,1.50,0],[.19,.20,.19],WINDOW,{around:12,up:8});
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+.785;s.limb([Math.cos(a)*.17,1.33,Math.sin(a)*.17],[Math.cos(a)*.15,1.69,Math.sin(a)*.15],.018,.018,COAL,{around:5})}
+ s.lathe([[0,1.66],[.25,1.68],[.20,1.76],[.07,1.86],[0,1.88]],COAL,{around:10});
+ s.ball([0,1.89,0],[.20,.075,.20],SNOW,{around:10,up:5});
+ s.ball([.05,.06,.04],[.34,.07,.32],SNOW,{around:10,up:4});
+ return s.finish();
 }
+
+// A wooden waymark with an arrow and a rounded ridge of snow.
 function sign(){
- const b=new Builder();b.box(0,0,0,.18,1.63,.18,'woodDark').box(0,1.22,0,1.22,.38,.18,'wood').box(0,1.27,.10,1.05,.24,.03,'cream').box(.31,1.34,.125,.32,.07,.04,'pineDark').box(.43,1.28,.125,.08,.19,.04,'pineDark').box(0,1.60,0,1.27,.10,.23,'snowLight').box(-.20,.76,0,.68,.27,.18,'rust').box(-.20,1.02,0,.71,.07,.22,'snow');return b.finish();
+ const s=new Sculpt();
+ s.limb([0,0,0],[0,1.58,0],.085,.07,WOOD_DARK,{around:8});
+ s.block([0,1.40,.02],[1.24,.42,.16],WOOD,{soft:.34,around:14,up:6});
+ s.block([-.05,1.40,.105],[.62,.085,.03],CREAM,{soft:.4,around:10,up:4});
+ for(const side of [-1,1])s.limb([.26,1.40,.105],[.12,1.40+side*.12,.105],.035,.03,CREAM,{around:5});
+ s.block([-.20,.80,.02],[.70,.30,.15],CHERRY,{soft:.36,around:12,up:6});
+ s.ball([0,1.63,.02],[.62,.085,.12],SNOW,{around:12,up:5});
+ s.ball([-.20,.965,.02],[.36,.055,.10],SNOW,{around:10,up:4});
+ return s.finish();
 }
+
+// Balanced stones left by other riders.
 function cairn(){
- const b=new Builder();b.box(0,0,0,.88,.19,.72,'rockDark').box(-.08,.18,.03,.62,.18,.57,'granite').box(.06,.35,-.02,.45,.18,.43,'969c8d').box(.02,.53,.01,.26,.18,.25,'granite').box(.02,.70,.01,.28,.075,.27,'snowLight').box(-.29,.16,.18,.31,.07,.22,'snow');return b.finish();
+ const s=new Sculpt();
+ for(const [y,rx,ry,rz,dx] of [[.11,.44,.12,.36,0],[.31,.33,.11,.29,-.05],[.49,.24,.10,.21,.04],[.65,.15,.085,.14,.01]])s.ball([dx,y,0],[rx,ry,rz],null,{around:10,up:6,paint:pebble});
+ s.ball([.01,.74,0],[.11,.04,.10],SNOW,{around:8,up:4});
+ s.ball([-.26,.05,.16],[.26,.06,.2],SNOW,{around:8,up:4});
+ return s.finish();
 }
-function rider(gear){
- const b=new Builder();
- if(gear==='ski'){for(const x of [-.21,.21]){b.box(x,.035,0,.13,.085,1.69,'woodDark').box(x,.12,0,.105,.035,1.62,'cream').box(x,.15,-.49,.11,.025,.24,'rust')}}
- else{b.box(0,.025,0,.48,.11,1.74,'woodDark').box(0,.135,0,.45,.035,1.65,'rust').box(0,.16,-.45,.41,.025,.35,'cream').box(0,.16,.45,.41,.025,.2,'pine')}
- for(const x of [-.19,.19]){b.box(x,.17,.04,.27,.27,.40,'charcoal').box(x,.42,0,.23,.44,.25,'pineDark')}
- b.box(0,.79,-.05,.66,.59,.39,'rust').box(0,.92,-.25,.53,.35,.12,'9a523e').box(0,1.19,.01,.53,.16,.42,'cream');
- for(const x of [-.43,.43]){b.box(x,.87,.015,.19,.38,.22,'rust').box(x,.73,.14,.20,.19,.23,'charcoal');if(gear==='ski')b.box(x,.10,.30,.047,.71,.047,'barkDark')}
- b.box(0,1.33,.03,.43,.43,.43,'pineDark').box(0,1.62,.02,.40,.16,.40,'rust').box(0,1.74,.02,.25,.09,.25,'cream').box(0,1.44,.255,.39,.16,.09,'charcoal').box(.06,1.49,.308,.23,.06,.025,'a5c0c2').box(-.24,1.24,-.26,.16,.12,.47,'cream');
- return b.finish();
+
+// A flat stepping stone, swept half clear, for the path to a cabin door.
+function paver(v){
+ const s=new Sculpt(),rx=.50+v*.07,rz=.40-v*.04;
+ s.block([0,.012,0],[rx*2,.05,rz*2],null,{soft:.5,around:12,up:4,warp:(p,d)=>[p[0]*(1+.12*Math.sin(d[2]*4+v)),p[1],p[2]*(1+.10*Math.cos(d[0]*5+v*2))],
+  paint:p=>blend(blend([.30,.29,.31],[.46,.44,.44],.5+.5*Math.sin(p[0]*9+p[2]*7+v)),SNOW,ease(.55,.95,.5+.5*Math.sin(p[0]*5+v*3)*Math.cos(p[2]*6+v)))});
+ return s.finish();
 }
-export function createModels(){const map=new Map();for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}
+
+// Somebody built a snowman by the cabin.
+function snowman(){
+ const s=new Sculpt(),snow=p=>blend(SNOW_SHADE,SNOW,ease(0,1.6,p[1]));
+ s.ball([0,.42,0],[.50,.46,.50],null,{around:14,up:9,paint:snow});
+ s.ball([0,1.04,0],[.36,.33,.36],null,{around:14,up:9,paint:snow});
+ s.ball([0,1.52,0],.255,null,{around:14,up:9,paint:snow});
+ for(const x of [-.09,.09])s.ball([x,1.58,.225],.032,COAL,{around:6,up:4});
+ for(let k=0;k<5;k++){const a=-.5+k*.25;s.ball([Math.sin(a)*.13,1.455-Math.cos(a)*.045,.228],.019,COAL,{around:5,up:3})}
+ s.lathe([[0,0],[.045,0],[0,.24]],[.93,.50,.18],{base:[0,1.515,.235],axis:[0,-.08,1],around:6});
+ for(const y of [.92,1.06,1.20])s.ball([0,y,.345-Math.abs(y-1.06)*.22],.03,COAL,{around:6,up:4});
+ // A scarf, a pot for a hat, and two twig arms.
+ s.ring([0,1.30,0],.255,.065,CHERRY,{around:14,across:6,squash:.8});
+ s.rope([[.20,1.30,.17],[.26,1.12,.22],[.24,.92,.25]],.055,CHERRY,{around:6});
+ s.lathe([[0,1.70],[.25,1.70],[.25,1.73],[.17,1.75],[.165,1.97],[0,1.99]],COAL,{around:12});
+ s.ring([0,1.775,0],.172,.022,CHERRY,{around:12,across:5});
+ for(const side of [-1,1]){
+  s.limb([side*.30,1.10,0],[side*.74,1.36,.06],.026,.018,WOOD_DARK,{around:5});
+  s.limb([side*.62,1.29,.05],[side*.72,1.50,.02],.016,.010,WOOD_DARK,{around:5});
+ }
+ return s.finish();
+}
+
+export function createModels(){
+ const map=new Map();
+ for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}
+ for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));
+ for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}
+ for(let i=0;i<3;i++){map.set('tuft'+i,tuft(i));map.set('marker'+i,marker())}
+ map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());map.set('snowman0',snowman());
+ for(let i=0;i<3;i++)map.set('paver'+i,paver(i));
+ return map;
+}

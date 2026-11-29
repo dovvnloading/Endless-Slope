@@ -169,6 +169,46 @@ try{
  await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  assert.equal(await page.locator('#world').getAttribute('data-seed'),dailySeed);
  await page.keyboard.press('Escape');await page.locator('#quit').click();
+ // Ride to a refuge on this mountain, step inside, and come back out.
+ const door=await page.evaluate(async()=>{
+  const [{Run},{doorOf}]=await Promise.all([import('./src/world.js'),import('./src/lodge.js')]),ride=new Run(1234,'board','zen');ride.world.ensure(166);
+  return doorOf(ride.world.nearby(0,166,90).find(o=>o.type==='cabin'&&o.z>100));
+ });
+ await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.z)<40);
+ const held=new Set(),hold=async(key,on)=>{if(on&&!held.has(key)){held.add(key);await page.keyboard.down(key)}else if(!on&&held.has(key)){held.delete(key);await page.keyboard.up(key)}};
+ // The door is taken the moment it is offered: the rider is still moving.
+ for(const began=Date.now();;){
+  const now=await page.evaluate(()=>{
+   const w=document.querySelector('#world'),p=document.querySelector('#lodge-prompt'),b=p.getBoundingClientRect();
+   return {x:Number(w.dataset.x),z:Number(w.dataset.z),offered:!p.hidden,box:[b.x,b.y,b.width,b.height],clear:!p.hidden&&p.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),view:[innerWidth,innerHeight]};
+  });
+  if(now.offered){
+   const [x,y,width,height]=now.box;
+   assert.ok(width>=40&&height>=40&&x>=0&&y>=0&&x+width<=now.view[0]+1&&y+height<=now.view[1]+1&&now.clear,'The cabin door prompt must be a usable, uncovered target: '+JSON.stringify(now.box));
+   await page.keyboard.press('KeyE');
+   if(await state(page)==='lodge')break;
+  }
+  assert.ok(!(now.z>door.z+10),'The rider must be offered a cabin door before passing it; reached x '+now.x+', z '+now.z);
+  assert.ok(Date.now()-began<300000,'The rider took too long to reach a cabin; reached x '+now.x+', z '+now.z);
+  await hold('KeyD',now.x<door.x-1);await hold('KeyA',now.x>door.x+1);await hold('KeyS',now.z>door.z-45);
+  await page.waitForTimeout(50);
+ }
+ for(const key of [...held])await hold(key,false);
+ const visitDistance=await meters(page);
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'lodge-warm','Stepping inside must move focus into the cabin');
+ await page.waitForTimeout(300);await page.screenshot({path:'artifacts/lodge.png'});
+ await page.locator('#lodge-warm').click();assert.equal(await page.locator('#lodge-warm').isDisabled(),true);
+ assert.match(await page.locator('#lodge-status').textContent(),/toasty/i);
+ await page.locator('#lodge-cat').click();assert.match(await page.locator('#lodge-status').textContent(),/purr/i);
+ await page.locator('#lodge-gear').click();assert.match(await page.locator('#lodge-status').textContent(),/by the door/);
+ assert.equal(await meters(page),visitDistance,'The descent must wait outside the cabin');
+ await page.locator('#lodge-leave').focus();await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.querySelector('#lodge-panel').contains(document.activeElement)),true,'Cabin keyboard focus must wrap');
+ await page.keyboard.press('Escape');assert.equal(await state(page),'playing');
+ await page.waitForFunction(d=>Number(document.querySelector('#distance').dataset.meters)>d+3,visitDistance);
+ assert.equal(await page.locator('#lodge-prompt').isVisible(),false,'A cabin is visited once per descent');
+ await page.keyboard.press('Escape');await page.locator('#quit').click();
+ console.log('Cabin visit, hearth, cat, gear swap and return to the descent passed.');
  console.log('Endless, daily, records and sharing passed. Checking the offline shell.');
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);

@@ -6,11 +6,11 @@ import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
 const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js','/release.json','/LICENSE']);
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg'};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg','.woff2':'font/woff2'};
 export function runtimePath(pathname){
  const path=decodeURIComponent(pathname);
  if(path==='/')return '/index.html';
- return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)||/^\/assets\/icons\/[a-z0-9-]+\.png$/.test(path)||/^\/assets\/audio\/(?:music|sfx)\/[a-z0-9-]+\.mp3$/.test(path)?path:null;
+ return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)||/^\/assets\/icons\/[a-z0-9-]+\.png$/.test(path)||/^\/assets\/audio\/(?:music|sfx)\/[a-z0-9-]+\.mp3$/.test(path)||/^\/assets\/ui\/[a-z0-9-]+\.(?:png|woff2)$/.test(path)?path:null;
 }
 export async function createDevServer(root=ROOT,{basePath='/'}={}){
  if(!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))throw Error('basePath must be an absolute directory path ending in /');

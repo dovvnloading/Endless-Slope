@@ -1,25 +1,27 @@
 // The optical chain between the lit scene and the screen: ambient obscurance,
-// light shafts, bloom, the film develop, and a final antialias / sharpen.
-import {screenVert,occlusionFrag,shaftsFrag,smoothFrag,bloomDownFrag,bloomUpFrag,developFrag,presentFrag} from './shaders.js';
+// light shafts, bloom, the film develop, then the frame is set into pixel art.
+import {screenVert,occlusionFrag,shaftsFrag,smoothFrag,bloomDownFrag,bloomUpFrag,developFrag,pixelFrag,presentFrag} from './shaders.js';
 
 export class PostChain{
  constructor(gl,program,makeTexture,hdr){
   this.gl=gl;this.makeTexture=makeTexture;this.hdr=hdr;
   this.occlusion=program(gl,screenVert,occlusionFrag);this.shafts=program(gl,screenVert,shaftsFrag);this.smooth=program(gl,screenVert,smoothFrag);
-  this.down=program(gl,screenVert,bloomDownFrag);this.up=program(gl,screenVert,bloomUpFrag);this.develop=program(gl,screenVert,developFrag);this.present=program(gl,screenVert,presentFrag);
+  this.down=program(gl,screenVert,bloomDownFrag);this.up=program(gl,screenVert,bloomUpFrag);this.develop=program(gl,screenVert,developFrag);this.pixelate=program(gl,screenVert,pixelFrag);this.present=program(gl,screenVert,presentFrag);
   this.targets=[];
  }
- target(w,h,float){
-  const g=this.gl,wide=float&&this.hdr,fb=g.createFramebuffer(),tex=this.makeTexture(g,w,h,wide?g.RGBA16F:g.RGBA8,g.RGBA,wide?g.HALF_FLOAT:g.UNSIGNED_BYTE,g.LINEAR);
+ target(w,h,float,crisp=false){
+  const g=this.gl,wide=float&&this.hdr,fb=g.createFramebuffer(),tex=this.makeTexture(g,w,h,wide?g.RGBA16F:g.RGBA8,g.RGBA,wide?g.HALF_FLOAT:g.UNSIGNED_BYTE,crisp?g.NEAREST:g.LINEAR);
   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
   if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Optical framebuffer is incomplete');
   const t={fb,tex,w,h};this.targets.push(t);return t;
  }
- dispose(){const g=this.gl;for(const t of this.targets){g.deleteFramebuffer(t.fb);g.deleteTexture(t.tex)}this.targets=[];this.film=null;this.ao=null;this.air=null;this.pyramid=[]}
- resize(w,h,q){
+ dispose(){const g=this.gl;for(const t of this.targets){g.deleteFramebuffer(t.fb);g.deleteTexture(t.tex)}this.targets=[];this.film=null;this.art=null;this.ao=null;this.air=null;this.pyramid=[]}
+ // `art` is the frame at pixel-art resolution; everything before it works
+ // at the finer internal resolution that feeds each art pixel several samples.
+ resize(w,h,q,artWidth,artHeight){
   this.dispose();this.w=w;this.h=h;
   const half=n=>Math.max(2,n>>1);
-  this.film=this.target(w,h,false);
+  this.film=this.target(w,h,false,true);this.art=this.target(artWidth,artHeight,false,true);
   if(q.occlusion)this.ao=[this.target(half(w),half(h),false),this.target(half(w),half(h),false)];
   if(q.shafts){const sw=half(half(w)),sh=half(half(h));this.air=[this.target(sw,sh,true),this.target(sw,sh,true)]}
   let bw=half(w),bh=half(h);
@@ -50,7 +52,7 @@ export class PostChain{
   if(shafted){
    const u=this.bind(this.shafts,this.air[0]);this.depth(u,f);this.texture(4,f.shadowDepth,u.uShadowDepth0);
    g.uniformMatrix4fv(u.uLightVP0,false,f.lightVP);g.uniform3fv(u.uEye,f.camera.eye);g.uniform3fv(u.uViewDir,f.viewDir);g.uniform3fv(u.uSun,f.sun);
-   g.uniform3fv(u.uSunLight,f.sunLight);g.uniform3fv(u.uAmbient,f.ambient);g.uniform4fv(u.uGround,f.ground);g.uniform4f(u.uMist,f.mist,f.mistHeight,f.mistReach,f.mistRange);
+   g.uniform3fv(u.uSunLight,f.sunLight);g.uniform3fv(u.uAmbient,f.ambient);g.uniform4fv(u.uGround,f.ground);g.uniform4f(u.uMist,f.mist,f.mistHeight,f.mistReach,f.mistRange);g.uniform4fv(u.uBound,f.bound);g.uniform3fv(u.uBoundHalf,f.boundHalf);
    g.uniform1f(u.uSteps,f.quality.shafts);g.uniform1f(u.uTime,f.time);
    g.drawArrays(g.TRIANGLES,0,3);this.blur(this.air,f,f.perspective?.5:1.5);
   }
@@ -77,8 +79,11 @@ export class PostChain{
   g.uniform1f(u.uExposure,f.exposure);g.uniform1f(u.uNight,f.night);g.uniform1f(u.uFlare,f.flare);g.uniform1f(u.uUseOcclusion,occluded?1:0);g.uniform1f(u.uUseShafts,shafted?1:0);
   g.uniform1f(u.uGrain,f.grain);g.uniform2fv(u.uLightUV,f.lightUV);g.uniform3fv(u.uLightTint,f.lightTint);g.uniform3fv(u.uGrade,f.grade);g.uniform1f(u.uSaturation,f.saturation);
   g.drawArrays(g.TRIANGLES,0,3);
+  const a=this.bind(this.pixelate,this.art);
+  this.texture(0,this.film.tex,a.uSource);g.uniform1i(a.uSamples,f.samples);g.uniform1f(a.uLevels,f.levels);g.uniform2i(a.uPattern,f.pattern[0],f.pattern[1]);
+  g.drawArrays(g.TRIANGLES,0,3);
   const p=this.bind(this.present,null);g.viewport(0,0,f.width,f.height);
-  this.texture(0,this.film.tex,p.uSource);g.uniform2f(p.uTexel,1/this.w,1/this.h);g.uniform1f(p.uSmooth,f.smooth?1:0);g.uniform1f(p.uSharpen,f.sharpen);
+  this.texture(0,this.art.tex,p.uArt);g.uniform1f(p.uPixel,f.pixel);g.uniform2f(p.uScroll,f.scroll[0],f.scroll[1]);
   g.drawArrays(g.TRIANGLES,0,3);
   for(let unit=5;unit>=0;unit--){g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,null)}
   g.bindVertexArray(null);

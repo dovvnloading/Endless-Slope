@@ -1,6 +1,8 @@
 // Explicit, small articulated rig. Parts share one root transform; joints are
 // solved in rider-local coordinates so equipment, boots, knees and hands stay connected.
-import {Builder,rgb} from './assets.js';
+// Each part is sculpted soft and round: a small, bundled-up rider with a big
+// bobble hat. Limbs are modelled along +Y at their rest length.
+import {Sculpt,blend,ease} from './sculpt.js';
 import {norm,cross,sub} from './math.js';
 import {clamp} from './world.js';
 export const IDENTITY3=new Float32Array([1,0,0,0,1,0,0,0,1]);
@@ -15,60 +17,48 @@ function bone(a,b,rest,yawAngle=0){
  const f=norm(cross(right,up));
  return new Float32Array([...right,...mul(up,l/rest),...f])
 }
-// Tapered equipment with raised tips and separate base / edge materials.
-// The existing articulation, bindings and collision footprint are unchanged.
-function deck(b,x,rows,top){
- const edge=rgb('9aaeb4'),bottom=rgb('443d36'),c=rgb(top);
- for(let i=0;i<rows.length-1;i++){
-  const [z,w,y]=rows[i],[zz,ww,yy]=rows[i+1];
-  const a=[x-w/2,y,z],d=[x+w/2,y,z],e=[x+ww/2,yy,zz],f=[x-ww/2,yy,zz];
-  const n=norm([0,zz-z,y-yy]);
-  b.quad(a,f,e,d,n,c);
-  const low=p=>[p[0],p[1]-.065,p[2]],al=low(a),dl=low(d),el=low(e),fl=low(f);
-  b.quad(al,dl,el,fl,[0,-1,0],bottom);
-  b.quad(al,fl,f,a,[-1,0,0],edge);b.quad(d,e,el,dl,[1,0,0],edge);
-  if(i===0)b.quad(a,d,dl,al,[0,0,-1],edge);
-  if(i===rows.length-2)b.quad(f,fl,el,e,[0,0,1],edge);
- }
-}
-// The rounded helmet is smooth shaded so it catches a single broad highlight.
-function helmet(b){
- const center=[0,.285,0],r=[.223,.23,.218],c=rgb('3b514b'),s=16,rings=10;
- const vertex=(j,i)=>{const t=Math.PI*j/rings,a=2*Math.PI*i/s,v=[Math.sin(t)*Math.cos(a),Math.cos(t),Math.sin(t)*Math.sin(a)];
-  return [v.map((q,k)=>center[k]+q*r[k]),norm(v.map((q,k)=>q/r[k]))]};
- const put=(j,i)=>{const [p,n]=vertex(j,i);b.v(p,n,c)};
- for(let j=0;j<rings;j++)for(let i=0;i<s;i++){
-  if(j>0){put(j,i);put(j+1,i);put(j,i+1)}
-  if(j<rings-1){put(j,i+1);put(j+1,i);put(j+1,i+1)}
- }
-}
+const JACKET=[.87,.30,.23],JACKET_DEEP=[.70,.21,.17],PANTS=[.16,.39,.44],BOOT=[.17,.18,.21],MITTEN=[.96,.90,.78],SKIN=[.97,.79,.65],BLUSH=[.96,.60,.56];
+const HAT=[.95,.72,.26],CREAM=[.97,.92,.80],DECK=[.36,.74,.70],CORAL=[.95,.52,.40],BASE=[.20,.22,.26],STEEL=[.34,.35,.38],LENS=[.36,.63,.79],COAL=[.13,.13,.15];
 export function createRiderParts(){
- const map=new Map(),put=(key,fn)=>{const b=new Builder();fn(b);map.set(key,b.finish())};
- put('board',b=>{
-  deck(b,0,[[-.80,.03,.23],[-.74,.27,.18],[-.63,.44,.14],[-.30,.43,.13],[0,.38,.13],[.30,.43,.13],[.63,.44,.14],[.74,.27,.18],[.80,.03,.23]],'bd7058');
-  for(const z of [-.52,.52])b.box(0,.14,z,.37,.018,.16,'cream');
-  b.box(0,.17,0,.34,.025,.82,'pineDark');for(const z of [-.37,.37])b.box(0,.15,z,.38,.075,.23,'charcoal');
-  b.box(-.13,.151,-.45,.055,.015,.32,'gold').box(.12,.151,.44,.045,.015,.30,'gold');
+ const map=new Map(),put=(key,fn)=>{const s=new Sculpt();fn(s);map.set(key,s.finish())};
+ // A rounded deck with lifted tips and two bindings.
+ put('board',s=>{
+  s.block([0,.085,0],[.46,.075,1.68],null,{soft:.30,around:22,up:8,warp:p=>[p[0],p[1]+.13*Math.pow(Math.abs(p[2])/.84,3),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(DECK,CORAL,ease(.42,.80,Math.abs(p[2])))});
+  for(const z of [-.38,.38])s.block([0,.17,z],[.36,.10,.24],BOOT,{soft:.5,around:10,up:6});
  });
- put('skis',b=>{for(const x of [-.20,.20]){deck(b,x,[[-.84,.022,.18],[-.76,.11,.13],[-.59,.12,.12],[-.25,.092,.12],[0,.085,.12],[.35,.10,.12],[.65,.128,.13],[.78,.11,.18],[.84,.022,.23]],'e9dac1');b.box(x,.135,0,.145,.09,.33,'charcoal')}});
- put('boot',b=>{b.box(0,0,.04,.25,.13,.38,'barkDark').box(0,.115,.03,.23,.17,.34,'charcoal').box(0,.225,-.05,.21,.14,.22,'pineDark');b.box(0,.18,.13,.19,.045,.11,'cream')});
- put('shin',b=>{b.box(0,0,0,.22,.39,.23,'pineDark').box(0,.24,.06,.21,.12,.15,'46564b')});
- put('thigh',b=>{b.box(0,0,0,.25,.43,.26,'pineDark').box(0,.11,.12,.21,.23,.07,'46564b')});
- put('torso',b=>{
-  b.box(0,0,0,.58,.57,.38,'rust').box(0,.12,-.19,.48,.36,.075,'9c513f').box(0,.48,0,.66,.15,.42,'rust');
-  b.box(0,.55,0,.39,.105,.40,'cream').box(0,.18,.197,.046,.37,.025,'cream');
-  b.box(-.20,.19,.2,.15,.11,.04,'woodDark').box(.20,.19,.2,.15,.11,.04,'woodDark');
-  b.box(0,.24,-.238,.38,.33,.12,'woodDark').box(0,.27,-.31,.32,.27,.035,'wood').box(0,.42,-.31,.13,.04,.04,'cream');
+ put('skis',s=>{for(const x of [-.20,.20]){
+  s.block([x,.06,0],[.135,.05,1.72],null,{soft:.30,around:16,up:6,warp:p=>[p[0],p[1]+(p[2]>0?.20*Math.pow(p[2]/.86,4):.05*Math.pow(-p[2]/.86,4)),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(CREAM,CORAL,ease(.30,.86,p[2]))});
+  s.block([x,.12,0],[.15,.085,.32],BOOT,{soft:.5,around:8,up:5});
+ }});
+ put('boot',s=>{s.block([0,.14,.03],[.27,.29,.40],BOOT,{soft:.62,around:12,up:7});s.ring([0,.27,-.02],.10,.045,PANTS,{around:10,across:5,squash:.8})});
+ put('shin',s=>s.limb([0,0,0],[0,.39,0],.115,.125,PANTS));
+ put('thigh',s=>s.limb([0,0,0],[0,.43,0],.13,.15,PANTS));
+ // A puffy jacket with a knitted collar and a small pack.
+ put('torso',s=>{
+  s.ball([0,.30,0],[.345,.37,.275],null,{around:16,up:10,paint:p=>blend(JACKET_DEEP,JACKET,ease(-.02,.30,p[1]))});
+  s.ring([0,.555,.01],.165,.075,CREAM,{around:14,across:6,squash:.85});
+  s.limb([0,.10,.262],[0,.46,.235],.018,.018,CREAM,{around:5});
+  s.ball([0,.30,-.27],[.20,.22,.13],PANTS,{around:10,up:7});
  });
- put('upper-arm',b=>{b.box(0,0,0,.19,.31,.22,'rust').box(0,.03,0,.22,.10,.23,'9c513f')});
- put('forearm',b=>{b.box(0,0,0,.18,.25,.19,'rust').box(0,.18,0,.20,.095,.20,'cream').box(0,.25,0,.20,.16,.20,'charcoal')});
- put('head',b=>{
-  b.box(0,0,0,.27,.12,.29,'cream');helmet(b);b.box(0,.39,.11,.22,.025,.16,'rust');
-  b.box(0,.18,.19,.42,.17,.095,'charcoal').box(0,.205,.25,.33,.10,.042,'a5c0c2').box(.08,.25,.279,.13,.027,.015,'e7e4ce');
-  b.box(-.22,.18,0,.055,.12,.23,'cream').box(.22,.18,0,.055,.12,.23,'cream');
+ put('upper-arm',s=>s.limb([0,0,0],[0,.31,0],.105,.098,JACKET));
+ put('forearm',s=>{s.limb([0,0,0],[0,.25,0],.098,.092,JACKET);s.ring([0,.235,0],.088,.035,CREAM,{around:10,across:5});s.ball([0,.325,0],[.105,.118,.105],MITTEN,{around:10,up:7})});
+ // A big round head under a bobble hat, goggles pushed up, rosy cheeks.
+ put('head',s=>{
+  s.ball([0,.30,0],[.30,.29,.30],null,{around:18,up:12,paint:(p,d)=>d[1]>.10?HAT:SKIN});
+  s.ring([0,.335,0],.292,.052,CREAM,{around:18,across:6,squash:.9});
+  s.ball([0,.665,-.02],.108,CREAM,{around:10,up:7});
+  s.ring([0,.44,0],.288,.024,COAL,{around:18,across:5});
+  for(const x of [-.105,.105]){
+   s.ball([x,.455,.262],[.088,.062,.04],LENS,{around:8,up:5});
+   s.ball([x*.98,.255,.276],[.030,.040,.018],COAL,{around:6,up:4});
+   s.ball([x*1.62,.185,.238],[.052,.036,.02],BLUSH,{around:6,up:4});
+  }
  });
- put('scarf',b=>{b.box(0,0,-.16,.16,.09,.32,'cream').box(0,-.02,-.37,.14,.07,.20,'cream').box(0,-.045,-.49,.14,.05,.055,'rust')});
- put('pole',b=>{b.box(0,0,0,.04,.93,.04,'woodDark').box(0,.81,0,.085,.13,.085,'charcoal').box(0,.045,0,.14,.035,.14,'charcoal')});
+ put('scarf',s=>{
+  s.rope([[.02,0,-.02],[0,-.01,-.20],[-.02,-.035,-.38],[0,-.05,-.54]],t=>.062*(1-.25*t),null,{around:6,paint:t=>Math.floor(t*4.99)%2?CREAM:PANTS});
+  s.ball([0,-.05,-.57],[.07,.05,.05],CREAM,{around:6,up:4});
+ });
+ put('pole',s=>{s.limb([0,0,0],[0,.93,0],.016,.018,STEEL,{around:6});s.ring([0,.075,0],.062,.012,COAL,{around:10,across:4});s.limb([0,.80,0],[0,.93,0],.028,.03,COAL,{around:6})});
  return map;
 }
 export function poseRider(run){

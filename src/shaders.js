@@ -81,6 +81,7 @@ out vec3 vShadow0;
 out vec3 vShadow1;
 out float vEmission;
 out float vCanopy;
+out float vTree;
 vec3 rotateY(vec3 p){return vec3(p.x*aRotation.x+p.z*aRotation.y,p.y,-p.x*aRotation.y+p.z*aRotation.x);}
 void main(){
  vec3 p=uPoseMatrix*aPosition+uPoseOffset;
@@ -91,18 +92,12 @@ void main(){
  p.x+=(sway+flutter)*lift*.022;
  p.z+=(sway-flutter)*lift*.012;
  vWorld=rotateY(p*aInstance.w)+aInstance.xyz;
- vec3 face=normalize(uPoseMatrix*aNormal);
- // Canopies shade as one soft cone, keeping only a hint of their facets.
- float reach=length(p.xz);
- vec3 cone=normalize(vec3(p.x,reach*.62+.30,p.z));
- vec3 n=normalize(mix(face,cone,.36*aRotation.w*step(0.0,face.y+.35)));
- vNormal=rotateY(n);vFace=rotateY(face);
+ vNormal=rotateY(normalize(uPoseMatrix*aNormal));vFace=vNormal;
  vColor=aColor*aRotation.z;
  // Test the original material, before per-instance colour variation.
  vEmission=max(max(aColor.r,max(aColor.g,aColor.b))-1.05,0.0);
- // Inner boughs sit in their own shade; the outer tips and the crown catch the sky.
- float crown=clamp(p.y/5.2,0.0,1.0),open=max(smoothstep(.12,.85,reach/(1.55*(1.0-crown)+.14)),smoothstep(.50,.92,crown));
- vCanopy=mix(1.0,.40+.60*open,aRotation.w);
+ // The foot of a tree sits in the shade of its own boughs.
+ vCanopy=mix(1.0,.55+.45*smoothstep(.2,1.3,p.y),aRotation.w);vTree=aRotation.w;
  vec3 offset=vFace*(1.0-clamp(dot(vFace,uSun),0.0,1.0));
  vShadow0=(uLightVP0*vec4(vWorld+offset*uNormalOffset.x,1.0)).xyz*.5+.5;
  vShadow1=(uLightVP1*vec4(vWorld+offset*uNormalOffset.y,1.0)).xyz*.5+.5;
@@ -123,6 +118,7 @@ in vec3 vShadow0;
 in vec3 vShadow1;
 in float vEmission;
 in float vCanopy;
+in float vTree;
 uniform vec3 uCamera;
 uniform vec3 uViewDir;
 uniform float uOrtho;
@@ -135,7 +131,7 @@ uniform vec2 uLampPower;
 uniform float uRecovery;
 uniform vec4 uFog;
 uniform int uLampCount;
-uniform vec4 uLamps[4];
+uniform vec4 uLamps[16];
 uniform sampler2D uTracks;
 uniform vec2 uTrackOrigin;
 uniform float uTrackSpan;
@@ -155,7 +151,7 @@ float snowHeight(vec2 p,float f){
  float warp=soft(p,.05,f),swell=soft(p,.085,f),drift=soft(w*vec2(.40,.125)+warp*2.6,1.0,f);
  float h=swell*.70+drift*drift*.34;
 #if TIER>0
- h+=soft(w*vec2(1.45,.52)+warp,1.0,f)*.070+soft(p,5.3,f)*.016;
+ h+=soft(w*vec2(1.45,.52)+warp,1.0,f)*.085+soft(p,5.3,f)*.030+soft(p,11.0,f)*.012;
 #endif
  return h;
 }
@@ -281,7 +277,9 @@ void main(){
   n=normalize(n+vec3(-grad.x,0.0,-grad.y)*strength*mix(1.0,.12,ice)*max(snow,.25));
   if(ice>.01){
    float fade=1.0-smoothstep(.45,1.3,footprint*.42);
-   cracks=max(vein(p*.30),vein(p*.95+7.0)*.30)*fade;
+   // Cracks wander like pressure lines rather than tiling like a net.
+   vec2 bent=p+(vec2(fbm(p*.33),fbm(p*.33+vec2(9.1,3.7)))-.5)*5.0;
+   cracks=max(vein(bent*.36)*.55,vein(bent*1.15+7.0)*.24)*fade;
    float frost=smoothstep(.34,.64,fbm(p*.26)+soft(p,1.6,footprint)*.12);
    // Clear ice is deep turquoise; the wind leaves frost and old snow across it.
    vec3 glacier=mix(vec3(.15,.37,.47),vec3(.30,.55,.63),noise(p*.2));
@@ -291,12 +289,20 @@ void main(){
   }
  }
  if(uKind>.5&&uKind<1.5){
-  // Timber grain and stone strata, anchored to the world.
-  float detail=noise(vWorld.xz*6.0+vWorld.y*vec2(2.1,3.7)),strata=noise(vWorld.xz*.8+vec2(vWorld.y*1.8,vWorld.y*.35));
-  albedo*=mix(.86+detail*.16+strata*.12,1.0,snow);
-  // Evergreen needles: deeper and a little more saturated than their paint.
-  float green=clamp((tint.g-max(tint.r,tint.b))*9.0,0.0,1.0)*(1.0-snow);
-  albedo=mix(albedo,albedo*vec3(.95,1.50,1.02)+vec3(.003,.016,.007),green);
+  // Real surfaces: needles in sprays with dark gaps, grained timber, speckled
+  // stone and lumpy snow. All of it is anchored to the world, not the screen.
+  vec3 at=vWorld*vec3(1.0,1.3,1.0);
+  float fine=noise(at.xz*11.0+at.y*7.3),coarse=noise(at.xz*3.1+at.y*2.3+17.0),grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0));
+  float green=clamp((tint.g-max(tint.r,tint.b))*9.0,0.0,1.0)*(1.0-snow),warm=clamp((tint.r-tint.b)*5.0,0.0,1.0)*(1.0-snow)*(1.0-green),grey=(1.0-snow)*(1.0-green)*(1.0-warm);
+  albedo=mix(albedo,albedo*vec3(.90,1.12,1.0)*(.38+1.25*smoothstep(.18,.82,fine)*(.6+.4*coarse)),green);
+  // Snow settles wherever a bough faces the sky, in clumps that follow no
+  // polygon; some stands carry more of it than others.
+  float settle=green*vTree*smoothstep(.76,.86,n.y+(coarse-.5)*.30+(fine-.5)*.14+(noise(p*.06)-.5)*.12);
+  albedo=mix(albedo,vec3(.905,.932,.960)*(.93+.07*fine),settle);snow=max(snow,settle);green*=1.0-settle;
+  albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm);
+  albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey);
+  vec3 lump=vec3(noise(at.xz*9.0+at.y*5.0),noise(at.xz*9.0+at.y*5.0+31.0),noise(at.xz*9.0+at.y*5.0+67.0))-.5;
+  n=normalize(n+lump*(green*.9+snow*.30+grey*.45+warm*.25));
  }
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 
@@ -308,7 +314,8 @@ void main(){
  float nl=dot(n,uSun);
  // Powder scatters light: wrap the terminator and let cyan bleed into the
  // penumbra, where the red has already been absorbed by the snowpack.
- float wrapped=clamp((nl+.22*snow)/(1.0+.22*snow),0.0,1.0);
+ // Everything else is lit softly too, like painted wood and wool.
+ float wrap=mix(uKind>.5&&uKind<2.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
  vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(1.0,.74,.52)),snow);
  float occlusion=vCanopy*(1.0-groove*.30);
  vec3 dome=mix(uBounce,uAmbient,.5+.5*n.y)*occlusion;
@@ -324,6 +331,11 @@ void main(){
   float flash=glitter(p,n,halfway,footprint);
   lit+=uSunLight*flash*16.0*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(1.0,.5,float(uKind>.5));
 #endif
+ }
+ if(uKind>.5&&uKind<2.5&&vEmission<=0.0){
+  // A soft sheen and a rim of sky light give made things a toy-like finish.
+  lit+=uSunLight*pow(nh,36.0)*.045*sunlit*(1.0-snow);
+  lit+=albedo*uAmbient*pow(1.0-nv,3.0)*.55;
  }
  if(ice>.01){
   // Polished ice mirrors the sky at grazing angles and holds a hard sun glint.
@@ -346,8 +358,8 @@ void main(){
   float curtain=fbm(vec2(p.x*.018+uTime*.020,p.y*.006))*fbm(p*.030-vec2(uTime*.012,0.0));
   lit+=albedo*vec3(.07,.44,.30)*smoothstep(.17,.44,curtain)*uAurora*(.5+.5*n.y)*luma(uAmbient);
  }
- // Four bounded local lights turn windows and trail lanterns into warm pools.
- for(int i=0;i<4;i++){
+ // Bounded local lights turn windows and trail lanterns into warm pools.
+ for(int i=0;i<16;i++){
   if(i>=uLampCount)break;
   vec3 toLamp=uLamps[i].xyz-vWorld;
   float strength=uLamps[i].w,reach=length(toLamp),radius=7.0+strength*2.2;
@@ -541,9 +553,14 @@ void main(){
   // A four-point glint for crystals thrown into the light.
   vec2 a=abs(vCorner);float star=exp(-r*r*14.0)+.6*exp(-min(a.x,a.y)*26.0)*exp(-r*3.2);
   rgb*=uSunLight*3.2+uAmbient;alpha*=star;additive=1.0;
- }else{
+ }else if(kind<3.5){
   // Lamp halo: warm air around a flame, hidden behind anything in front of it.
-  rgb*=1.0;alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,.6,gap);additive=1.0;
+  alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,max(vShape.w,.04),gap);additive=1.0;
+ }else{
+  // A small heart, for the cat: solid, so it stays pink over firelight.
+  vec2 h=vec2(abs(vCorner.x)*.62,vCorner.y*.62+.52);
+  float d=h.x+h.y>1.0?length(h-vec2(.25,.75))-.3535534:sqrt(min(dot(h-vec2(0.0,1.0),h-vec2(0.0,1.0)),dot(h-.5*max(h.x+h.y,0.0),h-.5*max(h.x+h.y,0.0))))*sign(h.x-h.y);
+  alpha*=smoothstep(.035,-.035,d);
  }
  // Premultiplied output lets soft and additive sprites share one blend state.
  color=vec4(encodeHDR(rgb)*alpha,alpha*(1.0-additive));
@@ -604,6 +621,8 @@ uniform vec3 uSunLight;
 uniform vec3 uAmbient;
 uniform vec4 uGround;
 uniform vec4 uMist;
+uniform vec4 uBound;
+uniform vec3 uBoundHalf;
 uniform float uSteps;
 uniform float uTime;
 void main(){
@@ -621,6 +640,8 @@ void main(){
   float above=uDepthRange.z>.5?s.y-(uGround.x+(s.z-uGround.y)*uGround.z):s.y-end.y-(s.z-end.z)*uGround.z;
   float wisps=.55+.90*noise(s.xz*.043+vec2(uTime*.021,-uTime*.012));
   float density=uMist.x*wisps*exp(-max(above,0.0)/uMist.y)*smoothstep(-6.0,0.5,above);
+  // Indoors the air ends at the walls.
+  if(uBound.w>0.0){vec3 inside=abs(s-uBound.xyz)/uBoundHalf;density*=1.0-smoothstep(.90,1.0,max(inside.x,max(inside.y,inside.z)));}
   vec4 l=uLightVP0*vec4(s,1.0);vec3 q=l.xyz*.5+.5;
   float lit=1.0;
   if(q.x>0.002&&q.x<.998&&q.y>0.002&&q.y<.998&&q.z<1.0)lit=step(q.z-.0012,texture(uShadowDepth0,q.xy).r);
@@ -792,37 +813,35 @@ void main(){
  color=vec4(clamp(c,0.0,1.0),luma(c));
 }`;
 
-// Present: resolve remaining shader aliasing, then restore the fine detail a
-// scaled render target gives up.
-export const presentFrag=HEAD+`
-in vec2 vUV;
+// Pixel art from a realistic frame. Each art pixel is the average of the
+// samples beneath it, set onto a limited ladder of tones with an ordered
+// dither. The dither pattern travels with the world, so it never crawls.
+export const pixelFrag=HEAD+`
 out vec4 color;
 uniform sampler2D uSource;
-uniform vec2 uTexel;
-uniform float uSmooth;
-uniform float uSharpen;
-vec3 fxaa(vec2 uv){
- vec4 centre=texture(uSource,uv);
- float nw=texture(uSource,uv+vec2(-uTexel.x,-uTexel.y)).a,ne=texture(uSource,uv+vec2(uTexel.x,-uTexel.y)).a;
- float sw=texture(uSource,uv+vec2(-uTexel.x,uTexel.y)).a,se=texture(uSource,uv+vec2(uTexel.x,uTexel.y)).a;
- float low=min(centre.a,min(min(nw,ne),min(sw,se))),high=max(centre.a,max(max(nw,ne),max(sw,se)));
- if(high-low<max(.0312,high*.125))return centre.rgb;
- vec2 dir=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
- float reduce=max((nw+ne+sw+se)*.03125,.0078125);
- dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+reduce),vec2(-8.0),vec2(8.0))*uTexel;
- vec4 a=.5*(texture(uSource,uv+dir*(1.0/3.0-.5))+texture(uSource,uv+dir*(2.0/3.0-.5)));
- vec4 b=a*.5+.25*(texture(uSource,uv-dir*.5)+texture(uSource,uv+dir*.5));
- return (b.a<low||b.a>high)?a.rgb:b.rgb;
-}
+uniform int uSamples;
+uniform float uLevels;
+uniform ivec2 uPattern;
+const float BAYER[16]=float[16](0.0,8.0,2.0,10.0,12.0,4.0,14.0,6.0,3.0,11.0,1.0,9.0,15.0,7.0,13.0,5.0);
 void main(){
- vec3 c=uSmooth>.5?fxaa(vUV):texture(uSource,vUV).rgb;
- if(uSharpen>.001){
-  vec3 n=texture(uSource,vUV+vec2(0,-uTexel.y)).rgb,s=texture(uSource,vUV+vec2(0,uTexel.y)).rgb;
-  vec3 w=texture(uSource,vUV+vec2(-uTexel.x,0)).rgb,e=texture(uSource,vUV+vec2(uTexel.x,0)).rgb;
-  vec3 low=min(c,min(min(n,s),min(w,e))),high=max(c,max(max(n,s),max(w,e)));
-  // Contrast-adaptive: sharpen flat detail, leave already-hard edges alone.
-  vec3 amount=sqrt(clamp(min(low,1.0-high)/max(high,vec3(1e-3)),0.0,1.0))*uSharpen;
-  c=clamp((c+(n+s+w+e)*-amount*.25)/(1.0-amount),low,high);
+ ivec2 cell=ivec2(gl_FragCoord.xy),base=cell*uSamples;vec3 sum=vec3(0.0);
+ for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+  if(x>=uSamples||y>=uSamples)continue;
+  sum+=texelFetch(uSource,base+ivec2(x,y),0).rgb;
  }
+ vec3 c=sum/float(uSamples*uSamples);
+ ivec2 q=(cell+uPattern)&3;
+ c=floor(c*uLevels+(BAYER[q.x+q.y*4]+.5)/16.0)/uLevels;
  color=vec4(c,1.0);
+}`;
+
+// Present: each art pixel becomes a crisp square. The picture slides by the
+// fraction of a pixel the camera has moved, so scrolling stays smooth.
+export const presentFrag=HEAD+`
+out vec4 color;
+uniform sampler2D uArt;
+uniform float uPixel;
+uniform vec2 uScroll;
+void main(){
+ color=vec4(texelFetch(uArt,ivec2(floor((gl_FragCoord.xy+uScroll)/uPixel))+1,0).rgb,1.0);
 }`;

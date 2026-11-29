@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {spruce,boulder} from '../src/voxel-art.js';
+import {spruce,boulder} from '../src/scenery.js';
 import {createRiderParts} from '../src/rider.js';
 function validate(mesh){
  assert.ok(mesh instanceof Float32Array&&mesh.length>0&&mesh.length%27===0);

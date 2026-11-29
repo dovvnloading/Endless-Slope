@@ -6,10 +6,12 @@ import {invert,mul} from '../src/math.js';
 
 const REGION=650;
 
-test('the mountain follows a full day: one lap in daylight, the next from dusk to first light',()=>{
+test('the mountain follows a full day, beginning at dusk under the lanterns',()=>{
  assert.equal(ATMOSPHERES.length,10);
- const moods=ATMOSPHERES.map((_,i)=>weatherAt(i*REGION+100,7));
+ // Region 0 is dusk; listing the regions from there walks the palette in order.
+ const moods=ATMOSPHERES.map((_,i)=>weatherAt(((i+5)%10)*REGION+100,7));
  assert.deepEqual(moods.map(m=>m.label),ATMOSPHERES);
+ assert.equal(weatherAt(100,7).label,'Dusk in the pines');
  // Daylight for the first lap, real night in the second, and morning again after it.
  for(const m of moods.slice(0,4))assert.equal(m.night,0);
  assert.equal(moods[6].night,1);assert.equal(moods[7].night,1);assert.ok(moods[7].aurora>moods[6].aurora);
