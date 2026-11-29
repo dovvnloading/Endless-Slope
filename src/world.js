@@ -35,6 +35,9 @@ export function generateChunk(index,seed){
  const z0=index*CHUNK,items=[];let serial=0;
  const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:0)*scale;
   if(radius&&Math.abs(x-route(z,seed))-radius<=8.05)return false;
+  // A visible starter glade gives a new rider time to learn the controls. It is
+  // real cleared terrain: leaving it still uses the ordinary collision rules.
+  if(radius&&z>=-8&&z<85&&Math.abs(x-route(0,seed))-radius<=5.2)return false;
   items.push({id:index+':'+serial++,type,x,z,y:height(x,z,seed),scale,variant,rot:rotation??hash(Math.floor(x*100),Math.floor(z*100),seed)*Math.PI*2,radius});return true};
  const density=regional(z0+24,[.79,.35,.47,.44,.56]);
  for(let iz=0;iz<12;iz++)for(let ix=0;ix<48;ix++){
@@ -77,6 +80,31 @@ export class World{
  nearby(x,z,r){const list=[];for(let k=Math.floor((z-r)/CHUNK);k<=Math.floor((z+r)/CHUNK);k++){const c=this.chunks.get(k);if(c)for(const o of c.items)if(Math.abs(o.x-x)<r+o.radius&&Math.abs(o.z-z)<r+o.radius)list.push(o)}return list}
 }
 
+// Collision follows the solid footprint, rather than a log's large bounding
+// circle. The same Y rotation is used by the renderer. distance is signed and
+// nx/nz point toward the nearest safe position, also used for gentle Zen nudges.
+export function obstacleContact(o,x,z){
+ const scale=o.scale||1,c=Math.cos(o.rot||0),s=Math.sin(o.rot||0);
+ const dx=x-o.x,dz=z-o.z,lx=c*dx-s*dz,lz=s*dx+c*dz;
+ let nx=lx,nz=lz,distance,height;
+ if(o.type==='log'){
+  nz=lz-clamp(lz,-1.755*scale,1.755*scale);
+  distance=Math.hypot(nx,nz)-.325*scale;height=.78*scale;
+ }else if(o.type==='cabin'){
+  const hx=2.24*scale,hz=2.03*scale;
+  nx=lx-clamp(lx,-hx,hx);nz=lz-clamp(lz,-hz,hz);
+  if(nx||nz)distance=Math.hypot(nx,nz);
+  else if(hx-Math.abs(lx)<hz-Math.abs(lz)){distance=Math.abs(lx)-hx;nx=Math.sign(lx)||1;nz=0}
+  else{distance=Math.abs(lz)-hz;nx=0;nz=Math.sign(lz)||1}
+  height=5*scale;
+ }else{
+  distance=Math.hypot(lx,lz)-o.radius;
+  height=(o.type==='rock'?(o.variant%3===2?1.44:1.32):o.type==='stump'?.80:6.4)*scale;
+ }
+ const length=Math.hypot(nx,nz);if(length){nx/=length;nz/=length}else{nx=1;nz=0}
+ return {distance,nx:c*nx+s*nz,nz:-s*nx+c*nz,height};
+}
+
 export class Run{
  constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed,stream);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
  tick(dt,input={}){
@@ -88,7 +116,9 @@ export class Run{
   this.heading=mix(this.heading,target,1-Math.exp(-dt*(this.air>0?1.1:grip*3.1)));
   const max=input.tuck?29:23,drag=powder?1.0:ice?.19:.48;
   const gradient=(height(this.x,this.z-.35,this.seed)-height(this.x,this.z+.35,this.seed))/.7;
-  this.speed=clamp(this.speed+(2.5+Math.max(-.6,gradient)*8.2-drag-this.speed*.12-Math.abs(steer)*1.25-(input.brake?7.2:0)+(input.tuck?2.5:0))*dt,4.2,max);
+  // Releasing tuck should shed speed smoothly, not instantly clamp 29 to 23.
+  const excessDrag=Math.max(0,this.speed-max)*2.4;
+  this.speed=clamp(this.speed+(2.5+Math.max(-.6,gradient)*8.2-drag-this.speed*.12-excessDrag-Math.abs(steer)*1.25-(input.brake?7.2:0)+(input.tuck?2.5:0))*dt,4.2,29);
   if(input.jump&&this.air===0&&this.vy===0){this.vy=5.4;this.air=.01;this.spin=0;this.events.push('jump')}
   if(this.air>0){this.spin+=steer*dt*5.1;this.vy-=11.5*dt;this.air+=this.vy*dt;if(this.air<=0){this.air=0;this.vy=0;this.land=1;const turns=Math.floor(Math.abs(this.spin)/Math.PI+.15);this.lastTrick=turns*65;this.score+=20+this.lastTrick;this.events.push(this.lastTrick?'trick':'land');this.spin=0}}
   const ox=this.x,oz=this.z;
@@ -97,13 +127,19 @@ export class Run{
   this.world.ensure(this.z);
   this.score+=dt*this.speed*(.45+Math.abs(steer)*.35)*this.combo;
   this.combo=mix(this.combo,1+Math.abs(steer)*2.2,dt*1.2);
-  for(const o of this.world.nearby(this.x,this.z,3)){
-   let d=Math.hypot(o.x-this.x,o.z-this.z);
+  for(const o of this.world.nearby(this.x,this.z,4)){
+   const d=Math.hypot(o.x-this.x,o.z-this.z);
    if(o.type==='marker'&&d<1.5&&!this.collected.has(o.id)){this.collected.add(o.id);this.score+=125;this.events.push('collect')}
-   else if(o.radius&&d<o.radius+.36&&(this.air<(['rock','log','stump'].includes(o.type)?.95:3))){
-    if(this.mode==='zen'){this.speed=Math.max(5,this.speed*.9);this.x=clamp(this.x+(this.x>=o.x?1:-1)*.6,-HALF+6,HALF-6)}
-    else{this.crashed=true;this.events.push('crash');break}
-   }else if(o.radius&&d<o.radius+1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
+   else if(o.radius){
+    const contact=obstacleContact(o,this.x,this.z);
+    const above=height(this.x,this.z,this.seed)+this.air+.04>o.y+contact.height;
+    if(contact.distance<.36&&!above){
+     if(this.mode==='zen'){
+      this.speed=Math.max(5,this.speed*.9);const push=.37-contact.distance;
+      this.x=clamp(this.x+contact.nx*push,-HALF+6,HALF-6);this.z+=contact.nz*push;
+     }else{this.crashed=true;this.events.push('crash');break}
+    }else if(contact.distance<1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
+   }
   }
   if(this.collected.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.collected)if(Number(id.split(':')[0])<min)this.collected.delete(id)}
   if(this.nearMisses.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.nearMisses)if(Number(id.split(':')[0])<min)this.nearMisses.delete(id)}
