@@ -16,7 +16,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Carve | A / D or left / right arrows | Drag across the slope | Left stick |
+| Carve | A / D or left / right arrows | Hold left / right, or drag across the slope | Left stick |
 | Tuck | W or up arrow | Tuck button | Right trigger |
 | Brake | S or down arrow | Brake button | Left trigger |
 | Jump | Space | Jump button | South button |
@@ -25,11 +25,15 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change visual fidelity, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
 
+Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
+
 ## Photo Studio and shared mountains
 
 Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Adjust framing, exposure and atmosphere, drag to pan, then save a PNG without the interface.
 
 Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
+
+The **Share this mountain** action on the results screen copies a link to the same terrain. It shares the seed, not your local records.
 
 ## Offline play and updates
 

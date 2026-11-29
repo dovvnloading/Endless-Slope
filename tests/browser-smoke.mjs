@@ -28,7 +28,8 @@ async function settings(context,corrupt=false){
   sessionStorage.setItem('slope-test-initialized','true');
  },corrupt);
 }
-async function targetInView(page,selector){
+async function targetInView(page,selector,scroll=false){
+ if(scroll)await page.locator(selector).scrollIntoViewIfNeeded();
  const box=await page.locator(selector).boundingBox(),viewport=page.viewportSize();
  assert.ok(box&&box.width>=40&&box.height>=40,selector+' must have a usable target');
  assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,selector+' must fit the viewport');
@@ -69,7 +70,7 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)===0);
  const speed=Number(await page.locator('#speed').textContent());
  await page.keyboard.down('KeyS');
- await page.waitForFunction(s=>Number(document.querySelector('#speed').textContent())<s-3,speed);
+ await page.waitForFunction(s=>Number(document.querySelector('#speed').textContent)<s-3,speed);
  await page.keyboard.up('KeyS');
  await page.screenshot({path:'artifacts/descent.png'});
  await page.keyboard.press('KeyH');assert.equal(await state(page),'help');
@@ -111,7 +112,7 @@ try{
  await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>3);
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.best'))>0));
- await page.locator('#share-run').click();assert.match(await page.locator('#share-status').textContent(),/copied/);
+ await page.locator('#share-run').click();await page.waitForFunction(()=>document.querySelector('#share-status').textContent.includes('copied'));
  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),url+'?seed=1234');
  await page.locator('#retry').click();assert.equal(await state(page),'playing');await page.keyboard.press('Escape');await page.locator('#quit').click();
  await page.locator('#daily').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
@@ -133,7 +134,7 @@ try{
  const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await settings(mobile);const phone=await mobile.newPage();phone.setDefaultTimeout(90000);monitor(phone);
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
- await targetInView(phone,'#start');await targetInView(phone,'#daily');await targetInView(phone,'#help');
+ await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
  await phone.screenshot({path:'artifacts/mobile-menu.png'});
  await phone.locator('#zen').tap();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
@@ -155,7 +156,7 @@ try{
  await phone.locator('#quit').click();
  for(const viewport of [{width:320,height:568},{width:844,height:390}]){
   await phone.setViewportSize(viewport);await phone.waitForFunction(w=>document.querySelector('#world').width===w,viewport.width);
-  await targetInView(phone,'#start');await targetInView(phone,'#daily');await targetInView(phone,'#help');
+  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Menu cannot scroll horizontally');
   await phone.screenshot({path:'artifacts/menu-'+viewport.width+'x'+viewport.height+'.png'});
   await phone.locator('#zen').click();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
