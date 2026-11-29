@@ -112,6 +112,18 @@ export function generateChunk(index,seed){
   const cabinPlaced=put('cabin',x,z,1.05,0,rotation);
   // The refuge door faces local +Z. Its lantern shares the cabin rotation.
   if(cabinPlaced)put('lantern',x+Math.cos(rotation)*1.0+Math.sin(rotation)*2.8,z-Math.sin(rotation)*1.0+Math.cos(rotation)*2.8,1,0,rotation);
+  // A stepping-stone path runs from the door toward the trail, with a lantern
+  // every few stones. None of it can be collided with.
+  if(cabinPlaced){
+   const door=[x+Math.sin(rotation)*3.3,z+Math.cos(rotation)*3.3],side=Math.sign(x-route(z,seed))||1;
+   for(let k=0;k<10;k++){
+    const t=k/9,pz=door[1]+1.2+t*5.5,edge=route(pz,seed)+side*10.4,px=door[0]+(edge-door[0])*t*t+Math.sin(k*1.7+index)*.22;
+    put('paver',px,pz,.92+hash(index,k,seed+71)*.3,k%3,hash(index,k,seed+72)*6.283);
+    if(k%3===1)put('lantern',px+(k%2?1.15:-1.15)*(k%6===1?1:-1),pz+.2,.80,0,.08);
+   }
+  }
+  // Somebody always builds a snowman out front. It is only there to be liked.
+  if(cabinPlaced)put('snowman',x+Math.cos(rotation)*3.1+Math.sin(rotation)*3.7,z-Math.sin(rotation)*3.1+Math.cos(rotation)*3.7,.92+hash(index,seed,19)*.26,0,rotation-.35);
   put('log',x-4,z+3,.72,1,1.45);put('stump',x-4.5,z+.8,.85,0);
   put('rock',x+4.7,z-3,.88,2);
   for(let k=0;k<5;k++){const angle=k*1.26,tx=x+Math.cos(angle)*6.6,tz=z+Math.sin(angle)*6.6;put('tuft',tx,tz,.72,k%3)}
@@ -125,6 +137,8 @@ export function generateChunk(index,seed){
  // Small, noncolliding landmarks make a line legible after dusk.
  const edgeSide=hash(index,0,seed+177)>.5?1:-1,lanternZ=z0+33;
  put('lantern',route(lanternZ,seed)+edgeSide*(11.5+hash(index,1,seed+177)*2),lanternZ,.82,0,.08);
+ // A second lantern across the trail keeps the line lit from both sides.
+ put('lantern',route(z0+9,seed)-edgeSide*(11.2+hash(index,2,seed+177)*2),z0+9,.82,0,.08);
  if(index%4===1){const z=z0+6;put('sign',route(z,seed)-edgeSide*10.8,z,.9,0,.12)}
  for(let j=0;j<3;j++){const z=z0+11+j*14,x=route(z,seed)+Math.sin(z*.065+seed%111)*6.6;put('marker',x,z,1.2,j)}
  return {index,z0,items};

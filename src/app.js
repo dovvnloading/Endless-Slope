@@ -1,11 +1,12 @@
-import {Run,STEP,route,clamp,biome,surface,REGIONS} from './world.js';
+import {Run,STEP,clamp,biome,surface,REGIONS} from './world.js';
 import {Renderer} from './renderer.js';
 import {Soundscape} from './audio.js';
 import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
 import {ChunkStream} from './chunk-stream.js';
 import {dailyKey,seedForDay,challengeRecord,parseSharedSeed,normalizeRecords} from './challenge.js';
+import {nearestCabin,invited,doorOf,ROOM} from './lodge.js';
 const $=id=>document.getElementById(id);
-const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel'),photo:$('photo-panel'),help:$('help-panel')};
+const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel'),photo:$('photo-panel'),help:$('help-panel'),lodge:$('lodge-panel')};
 const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const saved=read('endless-slope.settings',{}),stored=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
@@ -17,6 +18,13 @@ const stream=new ChunkStream();
 const audio=new Soundscape();audio.setEnabled(prefs.audio);audio.setMix(prefs.musicVolume,prefs.sfxVolume);
 const keys=new Set(),touch={steer:0,left:false,right:false,brake:false,tuck:false},input={jump:false},touchPointers=new Map(),touchKeyboard=new Set();
 let pointer=null,padJump=false,padPause=false,lastIdleRender=0,lastControls={brake:false};
+// A visit to a refuge cabin: the descent waits outside while the rider warms up.
+let visit=null,lodgeNear=null,lodgeDwell=0,padLodge=false,pictured='base';const rested=new Set();
+// Base camp: the menus are laid over the lodge itself, by lantern light unless
+// the player has chosen an hour and a sky of their own.
+const base={id:'base',time:0,look:[0,0],gear,weather:null,hearts:[]};
+const baseWeather=()=>weatherAt(0,seed,null,{timeOfDay:prefs.timeOfDay==='auto'?'night':prefs.timeOfDay,weather:prefs.weather==='auto'?'clear':prefs.weather});
+const indoors=()=>state==='home'||(state==='settings'&&previousState==='home')||(state==='help'&&helpReturn==='home');
 const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=REGIONS;
 const weatherIcon=w=>w.night>.2?'#i-moon':w.snow>.7?'#i-snow':'#i-sun';
 const sharedSeed=parseSharedSeed(new URLSearchParams(location.search).get('seed'));
@@ -24,20 +32,23 @@ const newSeed=()=>sharedSeed||Math.floor(Math.random()*2147483646)+1;
 const freshPhoto=()=>({camera:'inherit',zoom:1,panX:0,panZ:0,exposure:0,atmosphere:null,timeOfDay:'inherit',weather:'inherit',lens:prefs.lens});
 let dailyDay=dailyKey(),dailyRecords=normalizeRecords(read('endless-slope.daily',{})),photoReturn='paused',photoDrag=null,photoDirty=false,photoOpts=freshPhoto(),lastRegion=-1;
 const updateDaily=()=>{const day=dailyKey(),r=dailyRecords[day];$('daily-date').textContent=new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).toUpperCase();$('daily-best').textContent=r?'Your best · '+format(r.distance)+' m':'One mountain. A new day.'};
-function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('camera').value=prefs.camera;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('time-of-day').value=prefs.timeOfDay;$('weather').value=prefs.weather;$('lens').value=String(Math.round(prefs.lens*100));$('lens-value').textContent=Math.round(prefs.lens*100)+'%';$('lens').disabled=!prefs.fx;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']]){$(id).value=String(Math.round(prefs[key]*100));$(id).disabled=!prefs.audio;$(id+'-value').textContent=Math.round(prefs[key]*100)+'%'}audio.setEnabled(prefs.audio);audio.setMix(prefs.musicVolume,prefs.sfxVolume);renderer?.settings(prefs);photoDirty=true;document.body.dataset.timeOfDay=prefs.timeOfDay;document.body.dataset.weather=prefs.weather;document.body.dataset.camera=prefs.camera;write('endless-slope.settings',prefs);if(run)updateHUD()}
-function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if(state==='home'&&run)run.gear=gear;write('endless-slope.settings',prefs)}
+function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('camera').value=prefs.camera;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('time-of-day').value=prefs.timeOfDay;$('weather').value=prefs.weather;$('lens').value=String(Math.round(prefs.lens*100));$('lens-value').textContent=Math.round(prefs.lens*100)+'%';$('lens').disabled=!prefs.fx;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']]){$(id).value=String(Math.round(prefs[key]*100));$(id).disabled=!prefs.audio;$(id+'-value').textContent=Math.round(prefs[key]*100)+'%'}audio.setEnabled(prefs.audio);audio.setMix(prefs.musicVolume,prefs.sfxVolume);renderer?.settings(prefs);photoDirty=true;document.body.dataset.timeOfDay=prefs.timeOfDay;document.body.dataset.weather=prefs.weather;document.body.dataset.camera=prefs.camera;base.weather=baseWeather();write('endless-slope.settings',prefs);if(run)updateHUD()}
+function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;write('endless-slope.settings',prefs)}
 function clearInput(){keys.clear();touchPointers.clear();touchKeyboard.clear();photoDrag=null;touch.steer=0;touch.left=false;touch.right=false;touch.brake=false;touch.tuck=false;input.jump=false;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
-function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
- el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
+function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.lodge.hidden=next!=='lodge';$('lodge-prompt').hidden=true;el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
+ el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo','lodge'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
  $('play-hint').hidden=next!=='playing';
+ // Stepping through a door: when the picture changes place, let it arrive.
+ const picture={home:'base',lodge:'room',playing:'slope',paused:'slope',results:'slope',photo:'slope'}[next];
+ if(picture&&picture!==pictured){pictured=picture;el.canvas.classList.remove('swap');void el.canvas.offsetWidth;el.canvas.classList.add('swap')}
  audio.setScene(sceneFor(next));
  $('recovery-banner').hidden=next!=='playing'||!(run?.recovery>0);
  if(next==='playing')el.canvas.focus({preventScroll:true});
- if(focus){const id={home:'start',paused:'resume',results:'retry',settings:'quality',photo:'photo-exit',help:'close-help'}[next];if(id)$(id).focus({preventScroll:true})}
+ if(focus){const id={home:'start',paused:'resume',results:'retry',settings:'quality',photo:'photo-exit',help:'close-help',lodge:'lodge-warm'}[next];if(id)$(id).focus({preventScroll:true})}
 }
 // The score follows the ride; menus opened during a descent keep its music, softened.
 function sceneFor(next){if(next==='playing')return mode;if(next==='results')return 'results';if(next==='paused'||(next==='photo'&&photoReturn!=='home')||(next==='settings'&&['playing','paused'].includes(previousState))||(next==='help'&&helpReturn==='paused'))return 'paused';return next==='loading'?'none':'home'}
-function resetRun(newMode,newWorld=true){mode=newMode;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
+function resetRun(newMode,newWorld=true){mode=newMode;rested.clear();lodgeNear=null;lodgeDwell=0;visit=null;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
 function start(newMode=mode,keepDaily=false){if(newMode==='daily'&&!keepDaily)dailyDay=dailyKey();audio.unlock();audio.ui('start');resetRun(newMode);$('play-hint').textContent=coarse?'Hold ◀ / ▶ to carve · Brake to slow · Jump over low obstacles':'A / D or ← / → to carve · S / ↓ to brake · Space to jump · Esc to pause';show('playing')}
 function toHome(){resetRun('zen');run.gear=gear;show('home',true);$('home-best').textContent=record?format(record)+' m':'—';updateDaily()}
 function pause(){if(state==='playing'){show('paused',true);audio.update(run,false)}else if(state==='paused'){show('playing');el.canvas.focus?.()}}
@@ -53,6 +64,39 @@ function openSettings(){if(state==='loading'||state==='settings')return;previous
 function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
 function openHelp(){if(!['home','playing','paused'].includes(state))return;helpReturn=state==='playing'?'paused':state;helpReturnFocus=document.activeElement;show('help',true);audio.update(run,false)}
 function closeHelp(){show(helpReturn,true);const panel=helpReturn==='home'?el.home:el.paused;if(helpReturnFocus instanceof HTMLElement&&panel.contains(helpReturnFocus)&&helpReturnFocus.offsetParent!==null)helpReturnFocus.focus({preventScroll:true})}
+// Stepping inside: the run is held exactly where it is, and the room takes its
+// light from the weather outside.
+function heart(x=ROOM.cat[0]+.2,y=ROOM.cat[1]+.62,z=ROOM.cat[2]+.12){const room=state==='lodge'&&visit?visit:base;room.hearts.push({time:room.time,x:x+(Math.random()-.5)*.4,y:y+(Math.random()-.5)*.16,z,seed:Math.random()});if(room.hearts.length>14)room.hearts.shift()}
+function lodgeLabels(){$('lodge-gear').querySelector('strong').textContent=gear==='ski'?'Take board':'Take skis';for(const use of $('lodge-gear').querySelectorAll('use'))use.setAttribute('href',(use.closest('svg').classList.contains('big')?'#b-':'#i-')+(gear==='ski'?'board':'ski'))}
+function enterLodge(cabin){
+ if(state!=='playing'||!cabin)return;
+ const weather=weatherAt(run.z,run.seed,null,prefs),whole=run.mode==='zen'||run.lives>=run.maxLives;
+ visit={id:cabin.id,cabin,time:0,look:base.look,gear,weather,hearts:[],warmed:false,cocoa:false,pets:0};lodgeNear=null;lodgeDwell=0;
+ $('lodge-place').textContent=REGIONS[biome(run.z)];
+ $('lodge-warm').querySelector('small').textContent=whole?'Thaw out. There is no hurry.':'Restores one chance';
+ $('lodge-warm').disabled=false;$('lodge-cocoa').disabled=false;$('lodge-status').textContent=whole?'':'The fire restores a chance.';lodgeLabels();
+ show('lodge',true);audio.update(run,false);heart();
+}
+function leaveLodge(){
+ if(state!=='lodge'||!visit)return;
+ // Back on the porch, pointed downhill at a gentle pace. One visit per cabin.
+ const door=doorOf(visit.cabin);rested.add(visit.cabin.id);visit=null;
+ run.x=clamp(door.x,-90,90);run.z=door.z+.8;run.heading=0;run.turn=0;run.edge=0;run.speed=7;run.air=0;run.vy=0;run.spin=0;run.contacts=new Set();run.world.ensure(run.z);
+ show('playing');toast('Back to the snow');updateHUD();
+}
+$('lodge-prompt').onclick=()=>{if(lodgeNear)enterLodge(lodgeNear.cabin)};$('lodge-leave').onclick=leaveLodge;
+$('lodge-warm').onclick=()=>{
+ if(!visit||visit.warmed)return;visit.warmed=true;$('lodge-warm').disabled=true;
+ const mend=run.mode!=='zen'&&run.lives<run.maxLives;if(mend){run.lives++;run.cleanDistance=0;updateHUD()}
+ $('lodge-status').textContent=mend?'Toasty. A chance restored.':'Toasty, right through to your toes.';heart(ROOM.fire[0]-1.1,1.3,ROOM.fire[2]+1.3);$('lodge-leave').focus({preventScroll:true});
+};
+$('lodge-cocoa').onclick=()=>{
+ if(!visit||visit.cocoa)return;visit.cocoa=true;$('lodge-cocoa').disabled=true;run.score+=60;
+ $('lodge-status').textContent='Cocoa with marshmallows. +60 style.';$('lodge-leave').focus({preventScroll:true});
+};
+$('lodge-cat').onclick=()=>{if(!visit)return;visit.pets++;heart();heart(ROOM.cat[0]-.16,ROOM.cat[1]+.74,ROOM.cat[2]);$('lodge-status').textContent=['Purrrr.','A slow, sleepy blink.','The cat leans into your hand.','Purrrrrr. You have a friend now.'][Math.min(visit.pets-1,3)]};
+$('lodge-gear').onclick=()=>{if(!visit)return;selectGear(gear==='ski'?'board':'ski');lodgeLabels();$('lodge-status').textContent=gear==='ski'?'Skis by the door, ready when you are.':'Snowboard by the door, ready when you are.'};
+window.addEventListener('pointermove',e=>{const look=[clamp(e.clientX/innerWidth*2-1,-1,1),clamp(e.clientY/innerHeight*2-1,-1,1)];base.look=look;if(visit)visit.look=look});
 $('help').onclick=openHelp;$('pause-help').onclick=openHelp;$('close-help').onclick=closeHelp;$('done-help').onclick=closeHelp;
 $('share-run').onclick=async()=>{const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('seed',String(run.seed));try{await navigator.clipboard.writeText(url.href);$('share-status').textContent='Mountain link copied. Anyone with it can ride this seed.'}catch{$('share-status').textContent='Share this mountain: '+url.href}};
 function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed),w=weatherAt(run.z,run.seed,null,prefs);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=w.label;document.querySelector('.weather-panel use').setAttribute('href',weatherIcon(w));$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s];
@@ -95,17 +139,18 @@ $('photo-time-of-day').onchange=e=>editPhoto({timeOfDay:e.target.value});$('phot
 $('photo-reset').onclick=()=>editPhoto(freshPhoto());
 const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
 window.addEventListener('keydown',e=>{
- if(e.code==='Tab'&&['paused','settings','results','help','photo'].includes(state)){const panel=state==='paused'?el.paused:state==='settings'?el.settings:state==='help'?el.help:state==='photo'?el.photo:el.results,focusable=[...panel.querySelectorAll('button:not([disabled]),input,select')].filter(n=>n.getClientRects().length&&!n.closest('[hidden]'));if(focusable.length){const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){e.preventDefault();first.focus()}}}
+ if(e.code==='Tab'&&['paused','settings','results','help','photo','lodge'].includes(state)){const panel=state==='lodge'?el.lodge:state==='paused'?el.paused:state==='settings'?el.settings:state==='help'?el.help:state==='photo'?el.photo:el.results,focusable=[...panel.querySelectorAll('button:not([disabled]),input,select')].filter(n=>n.getClientRects().length&&!n.closest('[hidden]'));if(focusable.length){const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){e.preventDefault();first.focus()}}}
  if(e.code==='KeyH'&&!e.repeat&&['home','playing','paused'].includes(state)){e.preventDefault();openHelp();return}
  if(e.code==='KeyP'&&!e.repeat&&['playing','paused','home'].includes(state)){e.preventDefault();openPhoto();return}
- if(e.code==='Escape'){if(state==='photo'){e.preventDefault();closePhoto()}else if(state==='help'){e.preventDefault();closeHelp()}else if(state==='settings'){e.preventDefault();closeSettings()}else if(state==='playing'||state==='paused'){e.preventDefault();pause()}return}
+ if(e.code==='KeyE'&&!e.repeat&&state==='playing'&&lodgeNear){e.preventDefault();enterLodge(lodgeNear.cabin);return}
+ if(e.code==='Escape'){if(state==='lodge'){e.preventDefault();leaveLodge()}else if(state==='photo'){e.preventDefault();closePhoto()}else if(state==='help'){e.preventDefault();closeHelp()}else if(state==='settings'){e.preventDefault();closeSettings()}else if(state==='playing'||state==='paused'){e.preventDefault();pause()}return}
  if(state!=='playing'||!keyActions.has(e.code))return;if(e.target instanceof Element&&e.target.closest('button,input,select,textarea,a,[contenteditable="true"]'))return;e.preventDefault();if(e.code==='Space'&&!e.repeat)input.jump=true;keys.add(e.code)
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>{clearInput();if(state==='playing')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audio.setHidden(document.hidden)});
 window.addEventListener('resize',()=>{photoDirty=true});
-el.canvas.addEventListener('pointerdown',e=>{if(state==='photo'){photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,panX:photoOpts.panX,panZ:photoOpts.panZ};el.canvas.setPointerCapture(e.pointerId);return}if(state!=='playing')return;if(e.pointerType==='mouse'&&e.button!==0)return;pointer={id:e.pointerId,x:e.clientX};el.canvas.setPointerCapture(e.pointerId);touch.steer=0});
+el.canvas.addEventListener('pointerdown',e=>{if(state==='home'||state==='lodge'){heart();heart(ROOM.cat[0]-.16,ROOM.cat[1]+.74,ROOM.cat[2]);return}if(state==='photo'){photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,panX:photoOpts.panX,panZ:photoOpts.panZ};el.canvas.setPointerCapture(e.pointerId);return}if(state!=='playing')return;if(e.pointerType==='mouse'&&e.button!==0)return;pointer={id:e.pointerId,x:e.clientX};el.canvas.setPointerCapture(e.pointerId);touch.steer=0});
 el.canvas.addEventListener('pointermove',e=>{if(state==='photo'&&photoDrag?.id===e.pointerId){const scale=43/(innerHeight*photoOpts.zoom);editPhoto({panX:clamp(photoDrag.panX-(e.clientX-photoDrag.x)*scale,-12,12),panZ:clamp(photoDrag.panZ-(e.clientY-photoDrag.y)*scale,-12,12)});return}if(pointer?.id===e.pointerId)touch.steer=clamp((e.clientX-pointer.x)/Math.min(100,innerWidth*.20),-1,1)});
 function stopPointer(e){if(photoDrag?.id===e.pointerId)photoDrag=null;if(pointer?.id===e.pointerId){pointer=null;touch.steer=0}}el.canvas.addEventListener('pointerup',stopPointer);el.canvas.addEventListener('pointercancel',stopPointer);el.canvas.addEventListener('lostpointercapture',stopPointer);
 for(const b of document.querySelectorAll('[data-touch]')){const action=b.dataset.touch;
@@ -136,22 +181,43 @@ for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']
 $('camera').onchange=e=>{prefs.camera=e.target.value;applyPrefs()};
 $('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced'])$(id).onchange=e=>{prefs[id]=e.target.checked;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
 $('time-of-day').onchange=e=>{prefs.timeOfDay=e.target.value;applyPrefs()};$('weather').onchange=e=>{prefs.weather=e.target.value;applyPrefs()};$('lens').oninput=e=>{prefs.lens=clamp(Number(e.target.value)/100,0,1);applyPrefs()};
+// The interface is drawn in art pixels. Scale it so one of them covers the
+// same whole number of screen pixels as a pixel of the picture, never fewer
+// than two CSS pixels, and never so large that the menus stop fitting.
+let fitted='';
+function fitInterface(){
+ const dpr=window.devicePixelRatio||1,width=el.canvas.clientWidth,height=el.canvas.clientHeight,key=[dpr,width,height,renderer?.pixel].join();
+ if(key===fitted||!width||!height)return;fitted=key;
+ const scene=(renderer?.pixel||2)*dpr/Math.min(dpr,2),art=Math.max(scene,Math.ceil(2*dpr-1e-6));
+ const zoom=clamp(Math.min(art/(2*dpr),width/320,height/480),1,3);
+ document.documentElement.style.setProperty('--zoom',String(Math.round(zoom*1000)/1000));
+}
 function fail(err){if(shownError)return;shownError=true;audio.update(run,false);console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine needs a fresh start. Retry with low graphics, or use a recent browser with hardware acceleration enabled.';$('reload-game').querySelector('strong').textContent='Retry with low graphics';$('reload-game').querySelector('small').textContent='A lighter view of the same mountain';$('reload-game').hidden=false;document.body.dataset.ready='error'}
 $('reload-game').onclick=()=>{prefs.quality='low';prefs.fx=false;write('endless-slope.settings',prefs);location.reload()};
 el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Graphics context lost; refresh to restart.'))});
 function frame(now){if(shownError)return;try{
- const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const pressed=!!gamepad()?.buttons[9]?.pressed;if(pressed&&!padPause&&['playing','paused'].includes(state))pause();padPause=pressed;const active=state==='playing'||state==='home',ev=[];
- if(active){acc=Math.min(acc+dt,.20);const c=state==='home'?{steer:clamp((route(run.z+13,run.seed)-run.x)*.13,-.72,.72),brake:run.speed>9.5}:controls();lastControls=c;let first=true;
+ const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const pressed=!!gamepad()?.buttons[9]?.pressed;if(pressed&&!padPause&&['playing','paused'].includes(state))pause();padPause=pressed;
+ const north=!!gamepad()?.buttons[3]?.pressed;if(north&&!padLodge){if(state==='lodge')leaveLodge();else if(state==='playing'&&lodgeNear)enterLodge(lodgeNear.cabin)}padLodge=north;const active=state==='playing',ev=[];
+ if(active){acc=Math.min(acc+dt,.20);const c=controls();lastControls=c;let first=true;
  while(acc>=STEP){run.tick(STEP,{...c,jump:first&&c.jump});if(first&&state==='playing')input.jump=false;first=false;ev.push(...run.drain());acc-=STEP;if(run.crashed)break}
  if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish();requestAnimationFrame(frame);return}
  }else acc=0;
- if(active||photoDirty||(state!=='photo'&&now-lastIdleRender>150)){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now;photoDirty=false}
- if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='playing'){const b=biome(run.z);if(lastRegion>=0&&b!==lastRegion){toast('Entering '+REGIONS[b]);audio.ui('region')}lastRegion=b;updateHUD()}else{const b=biome(run.z),w=weatherAt(run.z,run.seed,null,prefs);$('postcard-region').textContent=REGIONS[b];$('postcard-weather').textContent=w.label.toUpperCase();document.querySelector('.postcard-head use').setAttribute('href',weatherIcon(w));$('postcard-region-number').textContent='ALPINE REGION / '+String(b+1).padStart(2,'0')}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
- if(state==='playing'){$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0;el.canvas.dataset.x=run.x.toFixed(3);el.canvas.dataset.air=run.air.toFixed(3);el.canvas.dataset.seed=String(run.seed);if(run.recovery>0)$('toast').classList.remove('visible')}
+ if(state==='lodge'){visit.time+=dt;renderer.renderRoom(visit,dt);lastIdleRender=now}
+ else if(indoors()){base.time+=dt;renderer.renderRoom(base,dt);lastIdleRender=now}
+ else if(active||photoDirty||(state!=='photo'&&now-lastIdleRender>150)){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now;photoDirty=false}
+ if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='playing'){const b=biome(run.z);if(lastRegion>=0&&b!==lastRegion){toast('Entering '+REGIONS[b]);audio.ui('region')}lastRegion=b;updateHUD()}else{const w=base.weather;$('postcard-region').textContent=REGIONS[biome(run.z)];$('postcard-weather').textContent=w.label.toUpperCase();document.querySelector('.postcard-head use').setAttribute('href',weatherIcon(w))}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
+ if(state==='playing'){
+  // A cabin within reach offers its door; gliding gently onto the porch walks in.
+  const found=nearestCabin(run.world,run.x,run.z),open=found&&!rested.has(found.cabin.id)&&!run.crashed?found:null;
+  lodgeNear=open;$('lodge-prompt').hidden=!open;lodgeDwell=open&&invited(open,run.speed)?lodgeDwell+dt:0;
+  if(lodgeDwell>.3)enterLodge(open.cabin);
+ }
+ if(state==='playing'){$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0||!!lodgeNear;el.canvas.dataset.x=run.x.toFixed(3);el.canvas.dataset.z=run.z.toFixed(2);el.canvas.dataset.air=run.air.toFixed(3);el.canvas.dataset.seed=String(run.seed);if(run.recovery>0)$('toast').classList.remove('visible')}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
+ fitInterface();
  audio.update(run,state==='playing',{surface:run.tracks.at(-1)?.surface,brake:state==='playing'&&lastControls.brake});requestAnimationFrame(frame)
  }catch(e){fail(e)}}
-async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)seed=sharedSeed;await stream.prime(seed);run=new Run(seed,gear,'zen',stream);renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';updateDaily();show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
+async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)seed=sharedSeed;await stream.prime(seed);run=new Run(seed,gear,'zen',stream);renderer.render(run,0,false);fitInterface();applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';updateDaily();show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
 requestAnimationFrame(boot);
 
 if('serviceWorker' in navigator&&isSecureContext){

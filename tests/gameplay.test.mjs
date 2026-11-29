@@ -129,5 +129,5 @@ test('seeded lanterns, signs and cairns are cosmetic and remain beside the trail
   for(const o of decoration){assert.equal(o.radius,0);assert.equal(o.variant,0);assert.ok(Number.isFinite(o.y));assert.ok(Math.abs(o.x-route(o.z,seed))>8,'decorations must stay off the riding line')}
   lanterns+=decoration.filter(o=>o.type==='lantern').length;signs+=decoration.filter(o=>o.type==='sign').length;cairns+=decoration.filter(o=>o.type==='cairn').length;
  }
- assert.ok(lanterns>=45&&lanterns<=90);assert.ok(signs>0);assert.ok(cairns>0);
+ assert.ok(lanterns>=90&&lanterns<=220);assert.ok(signs>0);assert.ok(cairns>0);
 });

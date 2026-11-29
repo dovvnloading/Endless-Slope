@@ -1,6 +1,6 @@
 # Endless Slope
 
-An endless ski and snowboard game set among quiet alpine peaks, built with native WebGL 2. Pick a line, carve through the trees, and see how far the mountain takes you.
+An endless ski and snowboard game set among quiet alpine peaks, built with native WebGL 2 and drawn as richly lit pixel art. Start by the fire in a lantern-lit lodge, pick a line, carve through the trees, and see how far the mountain takes you.
 
 **[Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)**
 
@@ -21,11 +21,18 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Brake | S or down arrow | Brake button | Left trigger |
 | Jump | Space | Jump button | South button |
 | Pause | Escape or pause button | Pause button | Start / Menu button |
+| Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
-Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; lower visual fidelity if your device still struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
+
+### Come in from the cold
+
+Base camp is a lodge. The menus hang beside its rooms on log-framed boards, seen from above with the roof lifted away: a fire, two sofas, a supper table, a small tree with its lights on, and a cat. Select the picture to say hello to the cat. Outside, a cobbled path runs between lanterns to a footbridge over the creek.
+
+Refuge cabins stand beside the trail in every region, at the end of a path of stepping stones and lanterns. Ride near one and its door is offered: press **E**, select the prompt, or glide slowly onto the porch to walk in. The descent waits exactly where you left it. Inside you can warm up by the fire, which restores one missing chance, drink some cocoa for a little style, say hello to the cat, or swap between skis and snowboard. **Head back out** or **Escape** returns you to the porch, pointed downhill at a gentle pace. Each cabin can be visited once per descent.
 
 ### A little room to recover
 
@@ -39,9 +46,13 @@ The five regions now have distinct terrain: sheltered pine trails, broad powder 
 
 ### Light, snow, and the lens
 
-Open Preferences to choose the mountain's regional lighting, alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
+Left to its own rhythm, the mountain moves through a full day as you descend. A descent begins in the last rose light of dusk with the lanterns lit, and the first lap of the five regions rides on through moonlit meadows and an aurora over the glacial basin to a rose dawn and first light. The second runs from a golden morning through clear alpine light, a glacial afternoon and highland flurries to an amber sunset. The sun stays low, as it does in an alpine winter, so shadows are long and blue and the snow glitters.
 
-Lens character controls optical bloom, warm halation, subtle flare, peripheral depth of field, and the film treatment. Switch Optical effects off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
+The picture is pixel art. The scene is modelled, lit and shadowed in full detail, then set onto a grid of about 380 rows with a restrained ordered dither. The overhead camera moves in whole pixels, so trees and tracks hold still instead of shimmering as you ride.
+
+Open Preferences to stay in one moment instead: alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
+
+Lens character controls optical bloom, warm halation, subtle flare, soft focus at the edge of the frame, and the film treatment. Optical effects also include light shafts through valley mist and ambient shading where trunks and boulders meet the snow; switch them off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
 
 ### Sound and score
 
@@ -95,7 +106,7 @@ npm run build
 STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ npm run test:browser
 ```
 
-The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
+The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The main run plays every mode, rides to a refuge cabin, steps inside and returns to the descent. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
 
 The upgrade test exercises a release transition with a deliberately fresh HTTP cache. It checks that the old open client keeps its coherent shell while the new offline cache receives current files, and that saved data survives activation.
 
@@ -117,17 +128,27 @@ The workflow uses the existing Pages settings and respects environment protectio
 ## Architecture and scope
 
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
-- `src/renderer.js`: WebGL 2 renderer, sculpted procedural geometry, directional shadows, filtered render target, particles, and optical composite.
+- `src/renderer.js`: WebGL 2 renderer. Scene-referred lighting with exposure keyed to the snow, multisampled high-range targets with an eight-bit fallback, two stable shadow cascades with contact-hardening penumbrae, instanced sprites, and adaptive resolution.
+- `src/shaders.js`: snow, ice, granite and canopy shading, the analytic sky with its far ranges, stars and aurora, and the optical passes.
+- `src/post.js`: ambient obscurance, light shafts, bloom, the filmic develop, and the pixel-art stage: an area downsample, an ordered dither anchored to the world, and a whole-pixel presentation.
+- `src/weather.js`: the ten moods of the mountain's day, explicit light and weather, and their continuous blend.
 - `src/camera.js`: steady Alpine perspective and Classic orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
+- `src/sculpt.js`: a small modelling kit of smooth surfaces (balls, rounded blocks, lathes, limbs, rings, ropes) with normals taken from their own shape.
+- `src/scenery.js`, `src/assets.js` and `src/rider.js`: firs, boulders and deadfall; cabins, lanterns, markers and the snowman; the articulated rider and equipment.
+- `src/lodge.js`: the lodge at base camp and inside every refuge: its rooms and grounds, camera, lamps and sprites, and the rules for stepping in from the trail.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
 - `src/audio.js`: Web Audio mixer, crossfading music decks, speed- and surface-driven ambience loops, and varied one-shot sounds.
 - `src/app.js`: input, game states, sound scenes, persistence, and interface integration.
 - `assets/audio/`: the score (`music/`) and sound effects (`sfx/`), encoded as MP3.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
-- `styles.css`: responsive alpine interface.
+- `styles.css`: the lodge interface. It is laid out on its own canvas with container queries and scaled so one art pixel covers a whole number of screen pixels, the same size as a pixel of the picture.
+- `assets/ui/`: the interface art (frames, buttons, icons, decorations and the sign) and the Hearth pixel typeface. Frames and buttons are nine-slices whose edges repeat rather than stretch.
+- `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
-The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.7.0 — Alpenglow** rebuilds how the mountain is lit, modelled and drawn. Light is computed in a high dynamic range and developed through a filmic curve, with soft shadows that are crisp at the trunk, then the picture is set down as pixel art that holds still as the camera moves. Firs are tiers of narrow boughs with snow settled wherever they face the sky; cabins, lanterns, riders and stones are sculpted from smooth forms. Snow has wind-drifted relief, crystals that glitter, carved tracks, and cyan in its penumbrae; ice is glacial turquoise with wandering fractures; granite breaks into real outcrops. The sky gains far ranges, sunlit cloud, a Milky Way and an aurora, and automatic light follows a whole day, beginning in the rose light of dusk with the lanterns lit. Base camp is now a lodge seen from above with its roof lifted away, beside a creek and a lantern-lit path, and the refuge cabins along the trail can be entered to warm up, drink cocoa and meet the cat. The interface is the inside of that lodge, drawn in the same pixels as the picture: a hanging sign, log-framed parchment boards, brass and amber glass for the thing to press, carved wooden tiles, and an original pixel typeface. Rendering stays deterministic in Photo Studio, and the offline shell includes the new modules.
 
 **0.6.0 — Alpine Sound** adds an original score for base camp, the descent, and Zen, plus recorded wind, edge, and impact sounds that follow your speed, the snow surface, and every jump, landing, and marker. Preferences have separate music and effects volume. The offline shell now includes the audio, and the service worker answers byte-range requests so music streams offline.
 
@@ -136,6 +157,10 @@ The living mountain includes five blended regions, procedural conifers, clearing
 **0.5.0 — Into the Alps** added the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
 
 **0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation and personal ghosts.
+
+### Interface art
+
+The interface art in `assets/ui/` was painted with an image model from written descriptions and a style reference, then cut into true pixel sprites: each art pixel was measured, snapped to a grid and given a single palette colour, and the frames and buttons were rebuilt so their edges repeat without a seam. The Hearth typeface is original to this project and is drawn by hand as bitmaps in `tools/hearth/glyphs.py`.
 
 ## License
 
