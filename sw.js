@@ -12,7 +12,8 @@ const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
 // Install the entire revision before it can serve any file. Do not skip waiting:
 // an older open game must continue using its own immutable shell until closed.
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS)))});
+// Bypass fresh HTTP-cache entries so a new shell cannot freeze older release bytes.
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS.map(path=>new Request(new URL(path,scope),{cache:'reload'})))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('endless-slope-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Media elements stream music with byte-range requests; answer them from the cached file.
 async function partial(response,range){

@@ -63,7 +63,7 @@ The **Share this mountain** action on the results screen copies a link to the sa
 
 After a successful online visit, the service worker caches the complete app, including its terrain worker and about 10 MB of music and sound, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
 
-Each release uses a separate, complete cache. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
+Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
 
 ## Run locally
 
@@ -95,11 +95,13 @@ STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ npm run test:browser
 
 The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
 
+The upgrade test exercises a release transition with a deliberately fresh HTTP cache. It checks that the old open client keeps its coherent shell while the new offline cache receives current files, and that saved data survives activation.
+
 ## Publishing to GitHub Pages
 
 The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
-The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. Main deployments are serialized. No separate hosting service or application server is needed.
+The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. A fresh browser then checks the public release commit, displayed version, camera choices, Zen, and Photo Studio. Main deployments are serialized. No separate hosting service or application server is needed.
 
 For each runtime release:
 
@@ -126,6 +128,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
 **0.6.0 — Alpine Sound** adds an original score for base camp, the descent, and Zen, plus recorded wind, edge, and impact sounds that follow your speed, the snow surface, and every jump, landing, and marker. Preferences have separate music and effects volume. The offline shell now includes the audio, and the service worker answers byte-range requests so music streams offline.
+
+**0.5.1** ensures a new offline release fetches current files instead of copying an older revision from the browser's HTTP cache. It preserves open descents and saved data while the new shell waits to activate.
 
 **0.5.0 — Into the Alps** added the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
 
