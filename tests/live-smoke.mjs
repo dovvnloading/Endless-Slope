@@ -18,7 +18,7 @@ try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  const context=await browser.newContext({viewport:{width:1000,height:650},deviceScaleFactor:1,serviceWorkers:'block',extraHTTPHeaders:{'Cache-Control':'no-cache'}});
  context.setDefaultTimeout(60000);context.setDefaultNavigationTimeout(60000);
- // Omit camera deliberately: a fresh player must receive the Alpine default.
+ // Omit camera deliberately: a fresh player must receive the Classic default.
  await context.addInitScript(()=>localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'})));
 
  const deadline=Date.now()+90000;let release=null,last='No response',attempts=0;
@@ -49,7 +49,7 @@ try{
  report.footer=footer;
 
  await page.locator('#settings').click();assert.equal(await state(page),'settings');
- assert.equal(await page.locator('#camera').inputValue(),'alpine');
+ assert.equal(await page.locator('#camera').inputValue(),'classic');
  await page.locator('#camera').selectOption('classic');
  assert.equal(await page.locator('body').getAttribute('data-camera'),'classic');
  await page.locator('#done-settings').click();assert.equal(await state(page),'home');
@@ -58,7 +58,7 @@ try{
  await page.locator('#camera').selectOption('alpine');
  assert.equal(await page.locator('body').getAttribute('data-camera'),'alpine');
  await page.locator('#done-settings').click();assert.equal(await state(page),'home');
- report.stages.push('fresh Alpine default; Classic selection retained; Alpine restored');
+ report.stages.push('fresh Classic default; Classic selection retained; optional Alpine selected');
 
  await page.locator('#zen').click();assert.equal(await state(page),'playing');
  const before=await meters(page);

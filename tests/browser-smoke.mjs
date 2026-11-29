@@ -64,7 +64,7 @@ try{
  const page=await desktop.newPage();page.setDefaultTimeout(90000);monitor(page);
  await page.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(page);
  assert.equal(await state(page),'home');
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'alpine','Existing settings without a camera choice must adopt Alpine');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'classic','Existing settings without a camera choice must adopt Classic');
  assert.equal(await page.locator('#home-best').textContent(),'—','Invalid old records must recover');
  await page.screenshot({path:'artifacts/home.png'});
  await page.locator('#help').click();assert.equal(await state(page),'help');

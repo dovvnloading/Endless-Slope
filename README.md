@@ -33,7 +33,7 @@ Endless and Daily descents begin with **three chances**. A collision uses one ch
 
 ### A wider mountain
 
-**Alpine** is the default view: a low, steady perspective over the slope, with seeded granite ranges, distant pine forests, a real sky, and gentle speed framing. **Classic** keeps the familiar overhead composition. Choose either in Preferences. Both views use the same controls and collision rules. Reduced motion disables speed framing and softens drifting accents; neither camera rolls or bobs with jumps.
+**Classic** is the default view, preserving the original overhead composition. Existing saved camera settings from earlier releases return to Classic once on upgrade; all other preferences and records are preserved. **Alpine** is an optional low perspective with distant mountains and sky, available in Preferences or Photo Studio. Both views use the same controls and collision rules. Reduced motion disables speed framing and softens drifting accents; neither camera rolls or bobs with jumps.
 
 The five regions now have distinct terrain: sheltered pine trails, broad powder meadows, level frozen lakes in the glacial basin, exposed granite shoulders, and quiet cabin clearings. The protected central riding line stays gentle as the surrounding land rises. The panorama extends beyond the playable slope without adding collision obstacles or growing the simulation window.
 
