@@ -14,7 +14,27 @@ export function noise(x,z,seed=1){const ix=Math.floor(x),iz=Math.floor(z),u=smoo
 export function biome(z){return Math.floor(Math.max(z,0)/650)%REGIONS.length}
 export function biomeBlend(z){const f=Math.max(z,0)/650,i=Math.floor(f),t=smooth(.77,1,f-i);return {a:i%REGIONS.length,b:(i+1)%REGIONS.length,t}}
 function regional(z,values){const {a,b,t}=biomeBlend(z);return mix(values[a],values[b],t)}
-export function corridor(z,seed=1){return 9.3+2.7*noise(z*.035,seed%29,seed+91)+1.8*Math.sin(z*.047+seed%11)}
+export function corridor(z,seed=1){
+ // Forest trails open naturally into broad meadows and the glacial basin.
+ // The blend is continuous, including the transition back to the pine forest.
+ return (9.3+2.7*noise(z*.035,seed%29,seed+91)+1.8*Math.sin(z*.047+seed%11))*regional(z,[1,1.85,1.55,.98,1.20]);
+}
+export function alpineLake(z,seed=1){
+ // One small alpine lake in each glacial basin. Absolute world coordinates
+ // keep the shoreline identical in neighboring chunks and worker fallbacks.
+ const cycle=Math.floor(Math.max(z,0)/(650*REGIONS.length));
+ const cz=cycle*650*REGIONS.length+1545+hash(cycle,7,seed+311)*130;
+ const side=hash(cycle,11,seed+311)>.5?1:-1;
+ return {x:route(cz,seed)+side*(34+hash(cycle,13,seed+311)*5),z:cz,rx:19+hash(cycle,17,seed+311)*4,rz:54+hash(cycle,19,seed+311)*15};
+}
+export function lakeAt(x,z,seed=1){
+ const lake=alpineLake(z,seed),dz=(z-lake.z)/lake.rz;
+ if(Math.abs(dz)>1.12)return 0;
+ const dx=(x-lake.x)/lake.rx;if(Math.abs(dx)>1.12)return 0;
+ const shore=Math.hypot(dx,dz)+(noise(x*.07,z*.045,seed+317)-.5)*.12;
+ // The riding line is always continuous even when a seed curves beside a lake.
+ return (1-smooth(.62,1.04,shore))*smooth(12,18,Math.abs(x-route(z,seed)));
+}
 export function height(x,z,seed=1){
  const d=x-route(z,seed),p=seed%91*.1,edge=smooth(9,34,Math.abs(d));
  const slope=-z*.164+Math.sin(z*.039+p)*1.32+Math.sin(x*.098+z*.032+p)*.69+Math.cos(x*.047-z*.039)*.64;
@@ -22,35 +42,51 @@ export function height(x,z,seed=1){
  const bank=Math.min(5,d*d*.0011)+edge*(ridge+Math.sin(x*.15-z*.087)*.64);
  const drift=.15*Math.sin(x*.26+z*.31+Math.sin(z*.022)*2)+.06*Math.sin(x*.64-z*.38);
  const creek=(1-smooth(1.0,3.8,creekDistance(x,z,seed)))*.65;
- return slope+bank+drift-creek;
+ // Broad shoulders make a real valley, with the largest rock ribs in Granite
+ // Pass. Their envelope is zero near the trail, preserving its gentle grades.
+ const shoulder=smooth(14,66,Math.abs(d));
+ const relief=regional(z,[8,3.2,11,25,6]);
+ const ribs=.62+noise(x*.021,z*.015,seed+223)*.62+.19*Math.sin(z*.026+x*.031+p);
+ const side=1+Math.sign(d)*.13*Math.sin(z*.009+p);
+ const base=slope+bank+drift-creek+shoulder*relief*ribs*side;
+ const lake=lakeAt(x,z,seed);
+ if(!lake)return base;
+ // Ice has a level core, not a blue noise patch draped over the snow bumps.
+ // The snowbank transition is outside the safe corridor and entirely smooth.
+ const center=alpineLake(z,seed);
+ const water=-center.z*.164+Math.sin(center.z*.039+p)*1.32+1.0;
+ return mix(base,water,lake);
 }
 export function creekDistance(x,z,seed){const center=route(z,seed)+17.3+5.2*Math.sin(z*.024+seed%39)+2.7*Math.sin(z*.063+seed%7);return Math.abs(x-center)}
-export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const threshold=regional(z,[.84,.90,.55,.79,.86]);
+export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const threshold=regional(z,[.84,.90,.80,.83,.86]);
  const creek=(1-smooth(1.1,2.6,creekDistance(x,z,seed)))*regional(z,[.94,.48,1.0,.65,.84])*(.80+.20*Math.sin(z*.055+seed%8));
- const ice=Math.max(smooth(threshold-.06,threshold+.07,p*.82+q*.18),creek);
- const powder=(1-smooth(.26,.48,p))*(.60+.40*smooth(5,11,Math.abs(d)))*(1-ice);
+ const ice=Math.max(smooth(threshold-.06,threshold+.07,p*.82+q*.18),creek,lakeAt(x,z,seed));
+ const meadow=regional(z,[0,.68,.08,.06,.13])*smooth(3,12,Math.abs(d))*(.80+.20*q);
+ const powder=Math.max((1-smooth(.26,.48,p))*(.60+.40*smooth(5,11,Math.abs(d))),meadow)*(1-ice);
  return {ice,powder};
 }
 export function surface(x,z,seed){const m=surfaceWeights(x,z,seed);return m.ice>.55?'ice':m.powder>.48?'powder':'packed'}
 export function generateChunk(index,seed){
  const z0=index*CHUNK,items=[];let serial=0;
  const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:0)*scale;
+  if(lakeAt(x,z,seed)>.08)return false;
   if(radius&&Math.abs(x-route(z,seed))-radius<=8.05)return false;
   // A visible starter glade gives a new rider time to learn the controls. It is
   // real cleared terrain: leaving it still uses the ordinary collision rules.
   if(radius&&z>=-8&&z<85&&Math.abs(x-route(0,seed))-radius<=5.2)return false;
   items.push({id:index+':'+serial++,type,x,z,y:height(x,z,seed),scale,variant,rot:rotation??hash(Math.floor(x*100),Math.floor(z*100),seed)*Math.PI*2,radius});return true};
- const density=regional(z0+24,[.79,.35,.47,.44,.56]);
  for(let iz=0;iz<12;iz++)for(let ix=0;ix<48;ix++){
   const a=ix+index*57,b=iz+index*17,x=-HALF+ix*4+hash(a,b,seed)*3.8,z=z0+iz*4+hash(a,b,seed+7)*3.8;
   const dist=Math.abs(x-route(z,seed)),r=hash(a,b,seed+17),width=Math.max(9.6,corridor(z,seed));
   const cluster=.24+.89*noise(x*.055,z*.065,seed+41),gap=noise(x*.021,z*.024,seed+23);
+  const density=regional(z,[.79,.19,.29,.31,.56]);
   if(creekDistance(x,z,seed)<2.0&&dist>10)continue;
+  if(lakeAt(x,z,seed)>.08)continue;
   if(dist<width){
-   if(dist>9.2&&r<.16&&gap>.45)put('tree',x,z,.48+hash(a,b,seed+27)*.35,ix%6);
+   if(dist>Math.max(9.2,width*.87)&&r<.16&&gap>.45)put('tree',x,z,.48+hash(a,b,seed+27)*.35,ix%6);
    else if(dist>5.8&&r>.85)put('tuft',x,z,.48+hash(a,b,seed+34)*.72,ix%3);continue;
   }
-  if(r<density*cluster){const scale=.58+Math.pow(hash(a,b,seed+27),1.8)*1.26;put('tree',x,z,scale,Math.floor(hash(a,b,seed+31)*6))}
+  if(r<density*cluster){const scale=(.58+Math.pow(hash(a,b,seed+27),1.8)*1.26)*regional(z,[1.04,.86,.86,.74,1.02]);put('tree',x,z,scale,Math.floor(hash(a,b,seed+31)*6))}
   else if(r>.925){const scale=.42+hash(a,b,seed+21)*1.38;put('rock',x,z,scale,ix%4)}
   else if(r>.89&&gap>.42)put('stump',x,z,.70+hash(a,b,seed+21)*.45,ix%2);
   else if(r>.85&&gap>.51)put('log',x,z,.59+hash(a,b,seed+29)*.36,ix%2);

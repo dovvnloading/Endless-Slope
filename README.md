@@ -1,6 +1,6 @@
 # Endless Slope
 
-A living alpine diorama: an endless, top-down ski and snowboard game built with native WebGL 2. Pick a line, carve through the trees, and see how far the mountain takes you.
+An endless ski and snowboard game set among quiet alpine peaks, built with native WebGL 2. Pick a line, carve through the trees, and see how far the mountain takes you.
 
 **[Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)**
 
@@ -23,13 +23,19 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
-Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change visual fidelity, light, weather, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
 ### A little room to recover
 
 Endless and Daily descents begin with **three chances**. A collision uses one chance and slows your rider, with **2.6 seconds of protection** to find your line again. Keep your distance, score, and collected markers. Ride **300 clean metres** to restore one missing chance. The small meter beneath your distance shows your chances and recovery progress. A collision with your last chance ends the run; **Zen** remains an unlimited ride.
+
+### A wider mountain
+
+**Alpine** is the default view: a low, steady perspective over the slope, with seeded granite ranges, distant pine forests, a real sky, and gentle speed framing. **Classic** keeps the familiar overhead composition. Choose either in Preferences. Both views use the same controls and collision rules. Reduced motion disables speed framing and softens drifting accents; neither camera rolls or bobs with jumps.
+
+The five regions now have distinct terrain: sheltered pine trails, broad powder meadows, level frozen lakes in the glacial basin, exposed granite shoulders, and quiet cabin clearings. The protected central riding line stays gentle as the surrounding land rises. The panorama extends beyond the playable slope without adding collision obstacles or growing the simulation window.
 
 ### Light, snow, and the lens
 
@@ -39,7 +45,7 @@ Lens character controls optical bloom, warm halation, subtle flare, peripheral d
 
 ## Photo Studio and shared mountains
 
-Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving the studio restores your riding conditions.
+Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Choose an Alpine or Classic composition, adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving the studio restores your riding conditions.
 
 Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
 
@@ -76,10 +82,10 @@ For the same staged build and repository subpath used by GitHub Pages:
 npm install --no-save --package-lock=false playwright@1.56.1
 npx playwright install chromium
 npm run build
-STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ node tests/browser-smoke.mjs
+STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ npm run test:browser
 ```
 
-The browser test exercises the shipped files under `/Endless-Slope/` and saves screenshots in `artifacts/`. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
+The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
 
 ## Publishing to GitHub Pages
 
@@ -99,7 +105,9 @@ The workflow uses the existing Pages settings and respects environment protectio
 ## Architecture and scope
 
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
-- `src/renderer.js`: WebGL 2 renderer, orthographic camera, sculpted procedural geometry, directional shadows, filtered render target, particles, and optical composite.
+- `src/renderer.js`: WebGL 2 renderer, sculpted procedural geometry, directional shadows, filtered render target, particles, and optical composite.
+- `src/camera.js`: steady Alpine perspective and Classic orthographic views, responsive framing, and frozen photo composition.
+- `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
 - `src/app.js`: input, game states, audio, persistence, and interface integration.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
@@ -107,7 +115,9 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
-**0.4.0 — Alpine Reverie** introduces sculpted snow-laden spruce and granite, pitched cabin roofs, contoured equipment, filtered snow relief and ice highlights, softer shadows, and smoother high-resolution rendering. Existing seeded terrain, handling, collisions, and offline play are preserved. **0.3.0 — Into the Wilderness** added a richer mountain atmosphere and a more forgiving ride. The next milestone is **The Mountain Remembers**: recorded runs and personal ghosts, distinct route choices, and a broader physical-device performance pass before adding more effects.
+**0.5.0 — Into the Alps** adds the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
+
+**0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation, sound, and personal ghosts.
 
 ## License
 

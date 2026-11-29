@@ -1,0 +1,99 @@
+// The distant Alps are real, seeded geometry. They extend the same heightfield
+// beyond the riding area without adding collision or expanding world storage.
+import {CHUNK,HALF,hash,height,noise,smooth,mix,generateChunk} from './world.js';
+import {norm} from './math.js';
+import {terrainSample} from './terrain.js';
+
+export function mountainHeight(x,z,seed=1){
+ const outside=Math.max(0,Math.abs(x)-HALF);
+ const rise=smooth(0,180,outside);
+ const ridge=1-Math.abs(noise(x*.0032,z*.0028,seed+601)*2-1);
+ const massif=105+ridge*245+noise(x*.008,z*.007,seed+607)*55;
+ const folds=1-Math.abs(noise(x*.012,z*.010,seed+613)*2-1);
+ // A second range breaks the silhouette instead of repeating a single wall.
+ const crest=.55+.45*Math.sin(z*.0038+x*.0042+seed%73)**2;
+ return height(x,z,seed)+rise*(massif*crest+folds*33);
+}
+
+function sample(x,z,seed){
+ if(Math.abs(x)<=HALF)return terrainSample(x,z,seed);
+ const y=mountainHeight(x,z,seed),epsilon=Math.abs(x)>200?3:.5;
+ const n=norm([mountainHeight(x-epsilon,z,seed)-mountainHeight(x+epsilon,z,seed),epsilon*2,mountainHeight(x,z-epsilon,seed)-mountainHeight(x,z+epsilon,seed)]);
+ const outside=smooth(HALF,HALF+80,Math.abs(x));
+ const exposure=(1-smooth(.54,.88,n[1]))*outside;
+ const strata=noise(x*.034,z*.027,seed+619);
+ const snow=[.88,.918,.94],stone=[.34+strata*.12,.387+strata*.11,.43+strata*.10];
+ const color=snow.map((v,i)=>mix(v,stone[i],exposure));
+ return [x,y,z,...n,...color];
+}
+
+export function landscape(index,seed){
+ const origin=index*CHUNK,back=(index-2)*CHUNK,front=(index+4)*CHUNK;
+ const xs=[-1280,-1088,-896,-736,-608,-496,-400,-320,-256,-208,-176,-152,-128,-112,-104];
+ for(let x=-HALF;x<=HALF;x+=8)xs.push(x);
+ xs.push(104,112,128,152,176,208,256,320,400,496,608,736,896,1088,1280);
+ const zs=[];
+ // World-anchored sampling prevents distant summits from changing shape
+ // when the rider crosses a 48m chunk and the scenery window advances.
+ for(let z=Math.floor((origin-1536)/96)*96;z<origin-480;z+=96)zs.push(z);
+ for(let z=origin-480;z<back;z+=16)zs.push(z);
+ for(let z=back;z<=front;z+=8)zs.push(z);
+ zs.push(front+32,front+96,front+192,front+384);
+ const grid=zs.map(z=>xs.map(x=>sample(x,z,seed))),vertices=[];
+ for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){
+  // Leave an exact hole for the six physical chunks; neither z-fighting nor
+  // a second, conflicting surface can appear under the rider.
+  if(xs[i]>=-HALF&&xs[i+1]<=HALF&&zs[j]>=back&&zs[j+1]<=front)continue;
+  const a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];
+  const left=xs[i+1]===-HALF&&zs[j]>=back&&zs[j+1]<=front;
+  const right=xs[i]===HALF&&zs[j]>=back&&zs[j+1]<=front;
+  const rear=zs[j+1]===back&&xs[i]>=-HALF&&xs[i+1]<=HALF;
+  const ahead=zs[j]===front&&xs[i]>=-HALF&&xs[i+1]<=HALF;
+  if(left||right||rear||ahead){
+   // Stitch the coarse outer grid directly to every physical 2m edge vertex.
+   // A downward skirt alone cannot hide a coarse edge that sits above snow.
+   const ring=[a];
+   if(right)for(let z=zs[j]+2;z<zs[j+1];z+=2)ring.push(sample(xs[i],z,seed));
+   ring.push(d);
+   if(rear)for(let x=xs[i]+2;x<xs[i+1];x+=2)ring.push(sample(x,zs[j+1],seed));
+   ring.push(c);
+   if(left)for(let z=zs[j+1]-2;z>zs[j];z-=2)ring.push(sample(xs[i+1],z,seed));
+   ring.push(b);
+   if(ahead)for(let x=xs[i+1]-2;x>xs[i];x-=2)ring.push(sample(x,zs[j],seed));
+   const center=sample((xs[i]+xs[i+1])*.5,(zs[j]+zs[j+1])*.5,seed);
+   for(let k=0;k<ring.length;k++)for(const v of [center,ring[k],ring[(k+1)%ring.length]])vertices.push(...v);
+   continue;
+  }
+  for(const v of [a,d,c,a,c,b])vertices.push(...v);
+ }
+ return new Float32Array(vertices);
+}
+
+// Far trees use the very same chunk placements as the forest they join.
+// Only the silhouette mesh changes at distance, with a fixed upper budget.
+export function distantTrees(index,seed){
+ const instances=[];
+ for(let k=index-9;k<index-2;k++)for(const o of generateChunk(k,seed).items){
+  if(o.type!=='tree')continue;
+  const tint=.90+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16;
+  instances.push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),tint,0);
+ }
+ return new Float32Array(instances);
+}
+
+export function distantPine(){
+ const out=[],sides=7;
+ const tri=(a,b,c,col)=>{
+  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
+  const n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]);
+  for(const p of [a,b,c])out.push(...p,...n,...col);
+ };
+ for(let tier=0;tier<4;tier++){
+  const y=.55+tier*.93,top=y+1.9,radius=1.52-tier*.29;
+  for(let i=0;i<sides;i++){
+   const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2;
+   tri([Math.cos(a)*radius,y,Math.sin(a)*radius],[0,top,0],[Math.cos(b)*radius,y,Math.sin(b)*radius],i%3===1?[.65,.73,.75]:[.11,.23,.21]);
+  }
+ }
+ return new Float32Array(out);
+}

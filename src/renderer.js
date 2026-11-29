@@ -5,7 +5,10 @@ import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm} from './math.js';
 import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
 import {terrain} from './terrain.js';
-import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
+import {planCamera} from './camera.js';
+import {landscape,distantTrees,distantPine} from './landscape.js';
+export {planCamera} from './camera.js';
+import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag,skyFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
 const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:640,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:900,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
 const wrap=(value,span)=>((value%span)+span)%span;
@@ -31,18 +34,6 @@ export function snowField(run,weather,camera,quality='high',reduced=false){
  }
  return data;
 }
-export function planCamera(previous,target,dt,aspect,photo=null){
- const follow=1-Math.exp(-Math.max(0,dt)*5);
- const x=previous?previous.x+(target.x-previous.x)*follow:target.x;
- const z=previous?previous.z+(target.z-previous.z)*follow:target.z;
- // Keep the whole viewport over generated terrain, including ultrawide views.
- const vh=Math.min((aspect<1?52:43)/(photo?.zoom||1),(HALF*2-4)/aspect),halfWidth=vh*aspect*.5;
- const lookX=clamp(x+(photo?.panX||0),-HALF+halfWidth+1,HALF-halfWidth-1);
- // Snow uses the widest supported photo view for this viewport, independent
- // of the current zoom. Reframing a frozen shot must not reshuffle its flakes.
- const snowSpan=Math.max(82,Math.min((aspect<1?52:43)/.82,(HALF*2-4)/aspect)*aspect+30);
- return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth,snowSpan};
-}
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
 class Mesh{
@@ -61,20 +52,21 @@ function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();
 export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
-  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
-  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=QUALITY[options.quality]?options.quality:'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
+  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
+  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=QUALITY[options.quality]?options.quality:'high';this.cameraState=null;this.currentCamera=null;this.cameraMode=options.camera==='classic'?'classic':'alpine';this.landscapeIndex=null;this.landscapeMesh=null;this.forestMesh=null;this.canvasWidth=0;this.canvasHeight=0;
   this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
  settings(opts){
+  if(['alpine','classic'].includes(opts.camera)&&opts.camera!==this.cameraMode){this.cameraMode=opts.camera;this.cameraState=null;this.signature=''}
   if(opts.fx!==undefined)this.fx=opts.fx!==false;if(opts.reduced!==undefined)this.reduced=!!opts.reduced;
   if(TIME_OF_DAY.includes(opts.timeOfDay))this.timeOfDay=opts.timeOfDay;if(WEATHER.includes(opts.weather))this.weather=opts.weather;
   if(Number.isFinite(opts.lens))this.lens=clamp(opts.lens,0,1);
   const q=QUALITY[opts.quality]?opts.quality:this.quality;
   if(q!==this.quality){this.quality=q;this.trackAtlas.resize(QUALITY[q].track);this.resize(true)}
  }
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.activeLights=[];this.activeCabins=[];this.camX=null;this.camZ=null;this.signature=''}
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.activeLights=[];this.activeCabins=[];this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
@@ -88,16 +80,23 @@ export class Renderer{
   this.shadowSize=q.shadow;this.shadowFB=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);this.shadowTex=makeTexture(g,this.shadowSize,this.shadowSize,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.shadowTex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer is incomplete');g.bindFramebuffer(g.FRAMEBUFFER,null);
  }
  syncWorld(run,camera){
-  const center=Math.floor(run.z/CHUNK),active=[...run.world.chunks.keys()].filter(k=>k>=center-1&&k<=center+2);
+  const center=Math.floor(run.z/CHUNK),alpine=camera.projectionKind==='perspective',active=[...run.world.chunks.keys()].filter(k=>k>=center-(alpine?2:1)&&k<=center+(alpine?3:2));
+  if(alpine&&this.landscapeIndex!==center){
+   const prepared=run.world.stream?.takeLandscape(center);
+   const verts=prepared?.mesh||landscape(center,run.seed),trees=prepared?.trees||distantTrees(center,run.seed);
+   if(this.landscapeMesh)this.landscapeMesh.vertices(verts);else this.landscapeMesh=new Mesh(this.gl,verts);
+   if(this.forestMesh)this.forestMesh.instances(trees);else this.forestMesh=new Mesh(this.gl,distantPine(),trees);
+   this.landscapeIndex=center;
+  }
   for(const k of active)if(!this.chunkMeshes.has(k)){const c=run.world.chunks.get(k);const data=c.mesh||terrain(k,run.seed,2);this.chunkMeshes.set(k,new Mesh(this.gl,data));c.mesh=null}
   for(const [k,m] of this.chunkMeshes)if(!active.includes(k)){m.dispose();this.chunkMeshes.delete(k)}
   // Rebuild instance lists only when chunks change or a marker is collected.
-  const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=camera.halfWidth+24;
-  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
+  const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=alpine?Math.min(HALF*2,camera.halfWidth*2.8+12):camera.halfWidth+24;
+  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth)+'|'+camera.projectionKind;
   if(signature===this.signature)return;this.signature=signature;
   const groups=new Map();this.activeCabins=[];this.activeLights=[];
   for(const k of active)for(const o of run.world.chunks.get(k).items){
-   if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;
+   if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-(alpine?154:43)||o.z>bz+72)continue;
    const far=Math.hypot(o.x-bx,o.z-bz-8)>QUALITY[this.quality].lod;
    if(o.type==='cabin')this.activeCabins.push(o);
    if(o.type==='cabin'||o.type==='lantern'){
@@ -138,20 +137,24 @@ export class Renderer{
  }
  render(run,dt=0,active=true,events=[]){
   const g=this.gl;this.resize();if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
-  const camera=planCamera(this.camX===null?null:{x:this.camX,z:this.camZ},run,dt,this.w/this.h,this.photo);
-  this.camX=camera.x;this.camZ=camera.z;this.syncWorld(run,camera);this.trackAtlas.update(run);
+  const view=['alpine','classic'].includes(this.photo?.camera)?this.photo.camera:this.cameraMode;
+  const camera=planCamera(this.cameraState,run,dt,this.w/this.h,this.photo,{view,reduced:this.reduced});
+  if(!this.photo)this.cameraState=camera;this.currentCamera=camera;this.syncWorld(run,camera);this.trackAtlas.update(run);
   const condition=key=>this.photo?.[key]&&this.photo[key]!=='inherit'?this.photo[key]:this[key];
   const weather=weatherAt(run.z,run.seed,this.atmosphere,{timeOfDay:condition('timeOfDay'),weather:condition('weather')}),sun=norm(weather.sun);
   const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0;
   this.particlesStep(run,dt,active,events,weather);
-  const {lookX,lookZ,vh}=camera,aspect=this.w/this.h,cy=height(lookX,lookZ,run.seed);
-  const target=[lookX,cy,lookZ],eye=[lookX,cy+62,lookZ+29];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
+  const {lookX,lookZ,vh,eye,vp,groundY:cy}=camera,aspect=this.w/this.h;
   // Smooth sub-pixel camera motion replaces the old pixel-grid snapping.
   const center=[lookX,cy,lookZ],le=center.map((v,i)=>v+sun[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
   const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
   for(const m of this.riderMeshes.values())m.instances(riderInstance);
   const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time*(this.reduced?.23:1));if(prog.u.uWind)g.uniform1f(prog.u.uWind,(.55+weather.wind*.28)*(this.reduced?.30:1));g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
   const drawScene=(prog,shadow=false)=>{
+   if(!shadow&&camera.projectionKind==='perspective'){
+    g.uniform1f(prog.u.uKind,3);this.landscapeMesh?.draw();
+    g.uniform1f(prog.u.uKind,4);this.forestMesh?.draw();
+   }
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
@@ -159,7 +162,15 @@ export class Renderer{
   };
   // Unbind the previous frame's shadow sampler before writing to its framebuffer.
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);g.viewport(0,0,this.shadowSize,this.shadowSize);g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.2,1.4);setup(this.depth,lvp);drawScene(this.depth,true);g.disable(g.POLYGON_OFFSET_FILL);
-  g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(...weather.mist,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);setup(this.scene,vp);
+  g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(...weather.mist,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+  if(camera.projectionKind==='perspective'){
+   const p=this.sky,back=norm(camera.eyeOffset);g.disable(g.DEPTH_TEST);g.depthMask(false);g.bindVertexArray(this.emptyVAO);g.useProgram(p.p);
+   g.uniform3fv(p.u.uHorizon,weather.mist);g.uniform3fv(p.u.uSkyColor,weather.sky);g.uniform3fv(p.u.uSunColor,weather.key);g.uniform3fv(p.u.uSun,sun);
+   g.uniform3fv(p.u.uForward,back.map(v=>-v));g.uniform3f(p.u.uUp,0,back[2],-back[1]);g.uniform2f(p.u.uFrustum,aspect/camera.lensScale,1/camera.lensScale);
+   g.uniform1f(p.u.uNight,weather.night);g.uniform1f(p.u.uCloud,weather.cloud);g.uniform1f(p.u.uTime,run.time*(this.reduced?.23:1));
+   g.drawArrays(g.TRIANGLES,0,3);g.depthMask(true);g.enable(g.DEPTH_TEST);
+  }
+  setup(this.scene,vp);
   const u=this.scene.u;
   g.uniform3fv(u.uSun,sun);g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uSunColor,weather.key);g.uniform3fv(u.uAmbientColor,weather.sky);g.uniform3fv(u.uMistColor,weather.mist);
   g.uniform1f(u.uLightStrength,weather.light);g.uniform1f(u.uShadowStrength,weather.shadow);g.uniform1f(u.uNight,weather.night);g.uniform1f(u.uCloud,weather.cloud);
@@ -179,7 +190,7 @@ export class Renderer{
     pts.set([p.x,p.y,p.z,p.size,...tint,alpha],k);k+=8;
    }
    pts.set(snowfall,k);
-   g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);
+   g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h*.5*camera.lensScale*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);
    g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ZERO,g.ONE);g.depthMask(false);g.drawArrays(g.POINTS,0,pts.length/8);g.depthMask(true);g.disable(g.BLEND);
   }
   g.disable(g.DEPTH_TEST);g.bindVertexArray(this.emptyVAO);
@@ -192,8 +203,9 @@ export class Renderer{
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.sceneDepth);g.uniform1i(post.uDepth,2);
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.bloomTargets[1].tex);g.uniform1i(post.uBloom,3);
   g.uniform2f(post.uSize,this.w,this.h);g.uniform1f(post.uFX,this.fx?1:0);g.uniform1f(post.uLens,lens*(this.reduced?.55:1));g.uniform1f(post.uDOF,!this.reduced&&(this.quality==='high'||this.quality==='ultra')?lens:0);
-  const ry=height(run.x,run.z,run.seed)+run.air+1.0,focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])*.5+.5;
-  const cameraLength=Math.hypot(62,29),lightDirection=norm([sun[0],sun[1]*29/cameraLength-sun[2]*62/cameraLength,0]);
+  const ry=height(run.x,run.z,run.seed)+run.air+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
+  const back=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*back[2]-sun[2]*back[1],0]);
+  g.uniform3f(post.uDepthRange,camera.near,camera.far,camera.projectionKind==='perspective'?1:0);
   g.uniform2f(post.uLightUV,.5+lightDirection[0]*.68,.5+lightDirection[1]*.68);
   g.uniform3fv(post.uLightTint,weather.key);g.uniform3fv(post.uGrade,weather.grade);g.uniform1f(post.uSaturation,weather.saturation);g.uniform1f(post.uNight,weather.night);g.uniform1f(post.uFlare,weather.flare);
   g.uniform1f(post.uFocus,focus);g.uniform1f(post.uExposure,this.photo?.exposure||0);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;
