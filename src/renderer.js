@@ -8,6 +8,15 @@ import {terrain} from './terrain.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
 const QUALITY={low:{h:270,shadow:768,particles:450,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,track:1280,lod:34}};
+export function planCamera(previous,target,dt,aspect,photo=null){
+ const follow=1-Math.exp(-Math.max(0,dt)*5);
+ const x=previous?previous.x+(target.x-previous.x)*follow:target.x;
+ const z=previous?previous.z+(target.z-previous.z)*follow:target.z;
+ // Keep the whole viewport over generated terrain, including ultrawide views.
+ const vh=Math.min((aspect<1?52:43)/(photo?.zoom||1),(HALF*2-4)/aspect),halfWidth=vh*aspect*.5;
+ const lookX=clamp(x+(photo?.panX||0),-HALF+halfWidth+1,HALF-halfWidth-1);
+ return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth};
+}
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
 class Mesh{
@@ -45,13 +54,12 @@ export class Renderer{
   for(let i=0;i<2;i++){const fb=g.createFramebuffer(),tex=makeTexture(g,this.bw,this.bh,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.LINEAR);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Bloom framebuffer is incomplete');this.bloomTargets.push({fb,tex})}
   this.shadowSize=q.shadow;this.shadowFB=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);this.shadowTex=makeTexture(g,this.shadowSize,this.shadowSize,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.shadowTex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer is incomplete');g.bindFramebuffer(g.FRAMEBUFFER,null);
  }
- syncWorld(run){
-  if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
+ syncWorld(run,camera){
   const center=Math.floor(run.z/CHUNK),active=[...run.world.chunks.keys()].filter(k=>k>=center-1&&k<=center+2);
   for(const k of active)if(!this.chunkMeshes.has(k)){const c=run.world.chunks.get(k);const data=c.mesh||terrain(k,run.seed,2);this.chunkMeshes.set(k,new Mesh(this.gl,data));c.mesh=null}
   for(const [k,m] of this.chunkMeshes)if(!active.includes(k)){m.dispose();this.chunkMeshes.delete(k)}
   // Rebuild instance lists only when chunks change or a marker is collected.
-  const bx=Math.floor(run.x/10)*10+5,bz=Math.floor(run.z/10)*10+5,aspect=this.w/this.h,viewWidth=Math.max(30,(aspect<1?52:43)*aspect*.5+24);
+  const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=camera.halfWidth+24;
   const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
   if(signature===this.signature)return;this.signature=signature;
   const groups=new Map();this.activeCabins=[];
@@ -87,10 +95,11 @@ export class Renderer{
   }
  }
  render(run,dt=0,active=true,events=[]){
-  const g=this.gl;this.resize();this.syncWorld(run);this.trackAtlas.update(run);const weather=weatherAt(run.z,run.seed,this.atmosphere),sun=norm(weather.sun);this.particlesStep(run,dt,active,events,weather);
-  if(this.camX===null){this.camX=run.x;this.camZ=run.z}
-  const a=1-Math.exp(-Math.max(dt,.001)*5.0);this.camX+=(run.x-this.camX)*a;this.camZ+=(run.z-this.camZ)*a;
-  const photo=this.photo,aspect=this.w/this.h,vh=(aspect<1?52:43)/(photo?.zoom||1);const lookX=this.camX+(photo?.panX||0),lookZ=this.camZ+8.8+(photo?.panZ||0),cy=height(lookX,lookZ,run.seed);
+  const g=this.gl;this.resize();if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
+  const camera=planCamera(this.camX===null?null:{x:this.camX,z:this.camZ},run,dt,this.w/this.h,this.photo);
+  this.camX=camera.x;this.camZ=camera.z;this.syncWorld(run,camera);this.trackAtlas.update(run);
+  const weather=weatherAt(run.z,run.seed,this.atmosphere),sun=norm(weather.sun);this.particlesStep(run,dt,active,events,weather);
+  const {lookX,lookZ,vh}=camera,aspect=this.w/this.h,cy=height(lookX,lookZ,run.seed);
   const target=[lookX,cy,lookZ],eye=[lookX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
   // Quantize camera projection translation to the internal pixel grid.
   vp[12]=Math.round(vp[12]*this.w*.5)/(this.w*.5);vp[13]=Math.round(vp[13]*this.h*.5)/(this.h*.5);

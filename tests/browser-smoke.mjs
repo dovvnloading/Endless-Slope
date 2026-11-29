@@ -3,79 +3,189 @@ import {spawn} from 'node:child_process';
 import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
-const server=spawn(process.execPath,['tools/serve.mjs'],{env:{...process.env,PORT:'4173'},stdio:'inherit'});
-const url='http://127.0.0.1:4173';
+const basePath=process.env.BASE_URL_PATH||'/';
+const origin='http://127.0.0.1:4173',url=origin+basePath;
+const version=JSON.parse(await readFile('package.json','utf8')).version;
+const server=spawn(process.execPath,['tools/serve.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'4173'},stdio:'inherit'});
+const errors=[],responses=[];
 let browser;
-try {
- for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
- browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
- const page=await browser.newPage({viewport:{width:1000,height:650},deviceScaleFactor:1});
- page.setDefaultTimeout(90000);
- const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.addInitScript(()=>localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'})));
- await page.goto(url+'/?seed=1234',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
+const state=page=>page.locator('body').getAttribute('data-state');
+const meters=page=>page.locator('#distance').getAttribute('data-meters').then(Number);
+async function ready(page){
+ await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready));
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
- assert.equal(await page.locator('body').getAttribute('data-state'),'home');
+}
+function monitor(page){
+ page.on('pageerror',e=>errors.push(String(e)));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)responses.push(r.status()+' '+r.url())});
+}
+async function settings(context,corrupt=false){
+ await context.addInitScript(bad=>{
+  if(sessionStorage.getItem('slope-test-initialized'))return;
+  localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'}));
+  if(bad){localStorage.setItem('endless-slope.daily','"broken old storage"');localStorage.setItem('endless-slope.best','"Infinity"')}
+  sessionStorage.setItem('slope-test-initialized','true');
+ },corrupt);
+}
+async function targetInView(page,selector){
+ const box=await page.locator(selector).boundingBox(),viewport=page.viewportSize();
+ assert.ok(box&&box.width>=40&&box.height>=40,selector+' must have a usable target');
+ assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,selector+' must fit the viewport');
+ assert.equal(await page.locator(selector).evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}),true,selector+' must not be covered');
+ return {x:box.x+box.width/2,y:box.y+box.height/2};
+}
+try{
+ let listening=false;
+ for(let i=0;i<50;i++){try{if((await fetch(url)).ok){listening=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
+ assert.ok(listening,'Preview server did not start');
+ if(process.env.STATIC_DIRECTORY){
+  const release=await (await fetch(url+'release.json')).json();
+  assert.equal(release.version,version);assert.equal(release.commit,process.env.GITHUB_SHA||null);
+  assert.equal((await fetch(origin+'/src/app.js')).status,basePath==='/'?200:404,'Project files must use the Pages prefix');
+ }
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  await mkdir('artifacts',{recursive:true});
+ const desktop=await browser.newContext({viewport:{width:1000,height:650},deviceScaleFactor:1,permissions:['clipboard-read','clipboard-write']});
+ await settings(desktop,true);
+ const page=await desktop.newPage();page.setDefaultTimeout(90000);monitor(page);
+ await page.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(page);
+ assert.equal(await state(page),'home');
+ assert.equal(await page.locator('#home-best').textContent(),'—','Invalid old records must recover');
  await page.screenshot({path:'artifacts/home.png'});
- await page.locator('[data-gear="ski"]').click();
- assert.equal(await page.locator('[data-gear="ski"]').getAttribute('aria-pressed'),'true');
- await page.locator('#zen').click();
- await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
- assert.equal(await page.locator('body').getAttribute('data-state'),'playing');
+ await page.locator('#help').click();assert.equal(await state(page),'help');
+ await page.locator('#done-help').focus();await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'close-help','Help keyboard focus must wrap');
+ await page.keyboard.press('Escape');assert.equal(await state(page),'home');
+ await page.locator('[data-gear="ski"]').click();assert.equal(await page.locator('[data-gear="ski"]').getAttribute('aria-pressed'),'true');
+ await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
+ assert.equal(await state(page),'playing');
+ const initialX=Number(await page.locator('#world').getAttribute('data-x'));
+ await page.keyboard.down('KeyD');
+ await page.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+1.5,initialX);
+ await page.keyboard.up('KeyD');
+ await page.keyboard.press('Space');
+ await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
+ await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)===0);
+ const speed=Number(await page.locator('#speed').textContent());
+ await page.keyboard.down('KeyS');
+ await page.waitForFunction(s=>Number(document.querySelector('#speed').textContent())<s-3,speed);
+ await page.keyboard.up('KeyS');
  await page.screenshot({path:'artifacts/descent.png'});
- await page.keyboard.press('Escape');
- await page.waitForFunction(()=>document.body.dataset.state==='paused');
+ await page.keyboard.press('KeyH');assert.equal(await state(page),'help');
+ await page.keyboard.press('Escape');assert.equal(await state(page),'paused');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'resume','Help from gameplay should return focus to Resume');
+ const pausedDistance=await meters(page);await page.waitForTimeout(250);assert.equal(await meters(page),pausedDistance);
  await page.locator('#resume').click();
- assert.equal(await page.locator('body').getAttribute('data-state'),'playing');
- await page.locator('#settings').click();
- await page.waitForFunction(()=>document.body.dataset.state==='settings');
- await page.locator('#fx').uncheck({force:true});
- await page.locator('#done-settings').click();
- assert.equal(await page.locator('body').getAttribute('data-state'),'paused');
- await page.locator('#quit').click();
- assert.equal(await page.locator('body').getAttribute('data-state'),'home');
+ // Native keyboard activation still works while gameplay is active.
+ await page.locator('#sound').focus();await page.keyboard.press('Space');
+ assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Mute sound');
+ await page.keyboard.press('Space');assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Unmute sound');
+ await page.locator('#settings').click();assert.equal(await state(page),'settings');
+ await page.locator('#fx').uncheck({force:true});await page.locator('#done-settings').click();
+ assert.equal(await state(page),'paused');await page.locator('#quit').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
- // Verify the production high preset as well as the low-power path.
- await page.locator('#settings').click();
- await page.locator('#quality').selectOption('high');
- await page.locator('#fx').check({force:true});
- await page.locator('#done-settings').click();
+ await page.reload({waitUntil:'domcontentloaded'});await ready(page);
+ await page.locator('#settings').click();assert.equal(await page.locator('#fx').isChecked(),false);
+ await page.locator('#quality').selectOption('high');await page.locator('#fx').check({force:true});await page.locator('#done-settings').click();
  await page.screenshot({path:'artifacts/home-high.png'});
- await page.locator('#zen').click();
- await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
- await page.keyboard.down('KeyD');await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>12);await page.keyboard.up('KeyD');
+ await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
  await page.screenshot({path:'artifacts/descent-high.png'});
- assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
- await page.locator('#photo').click();await page.waitForFunction(()=>document.body.dataset.state==='photo');
- const distance=await page.locator('#distance').getAttribute('data-meters');
- await page.locator('#photo-atmosphere').selectOption('4');
- await page.locator('#photo-exposure').evaluate(e=>{e.value='.10';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('#photo').click();assert.equal(await state(page),'photo');
+ const photoDistance=await meters(page);
+ await page.locator('#photo-atmosphere').selectOption('4');await page.locator('#photo-exposure').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
  await page.screenshot({path:'artifacts/photo-studio.png'});
  const downloadPromise=page.waitForEvent('download');await page.locator('#photo-save').click();const download=await downloadPromise;await download.saveAs('artifacts/postcard.png');
- // A successful download alone does not prove a valid rendered photograph.
  const png=await readFile('artifacts/postcard.png');
- const photo=await page.evaluate(async b64=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));const c=document.createElement('canvas');c.width=48;c.height=32;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,48,32);const data=ctx.getImageData(0,0,48,32).data;let min=255,max=0;for(let i=0;i<data.length;i+=4){const y=(data[i]+data[i+1]+data[i+2])/3;min=Math.min(min,y);max=Math.max(max,y)}return {width:image.width,height:image.height,range:max-min}},png.toString('base64'));
- assert.equal(photo.width,1000);assert.equal(photo.height,650);assert.ok(photo.range>35,'photograph must contain rendered scene detail');
- assert.equal(await page.locator('#distance').getAttribute('data-meters'),distance);
- await page.locator('#photo-exit').click();assert.equal(await page.locator('body').getAttribute('data-state'),'paused');
- await page.locator('#quit').click();await page.locator('#daily').click();await page.waitForFunction(()=>document.querySelector('#mode-label').textContent==='DAILY');
- await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
- await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await page.locator('body').getAttribute('data-state'),'results');
+ const photo=await page.evaluate(async b64=>{
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+  const c=document.createElement('canvas');c.width=48;c.height=32;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,48,32);
+  const data=ctx.getImageData(0,0,48,32).data;let min=255,max=0;
+  for(let i=0;i<data.length;i+=4){const y=(data[i]+data[i+1]+data[i+2])/3;min=Math.min(min,y);max=Math.max(max,y)}
+  return {width:image.width,height:image.height,range:max-min};
+ },png.toString('base64'));
+ assert.deepEqual([photo.width,photo.height],[1000,650]);assert.ok(photo.range>35,'Photograph needs rendered detail');assert.equal(await meters(page),photoDistance);
+ await page.setViewportSize({width:900,height:600});await page.waitForFunction(()=>document.querySelector('#world').width===900);
+ await page.setViewportSize({width:1000,height:650});await page.waitForFunction(()=>document.querySelector('#world').width===1000);
+ await page.locator('#photo-exit').click();assert.equal(await state(page),'paused');await page.locator('#quit').click();
+ await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>3);
+ await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
+ assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.best'))>0));
+ await page.locator('#share-run').click();assert.match(await page.locator('#share-status').textContent(),/copied/);
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),url+'?seed=1234');
+ await page.locator('#retry').click();assert.equal(await state(page),'playing');await page.keyboard.press('Escape');await page.locator('#quit').click();
+ await page.locator('#daily').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
+ assert.equal(await page.locator('#mode-label').textContent(),'DAILY');const dailySeed=await page.locator('#world').getAttribute('data-seed');
+ await page.keyboard.press('Escape');await page.locator('#end-run').click();
  assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('endless-slope.daily'))).length>0));
- await page.locator('#result-home').click();
- assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
- await page.evaluate(()=>navigator.serviceWorker.ready);
- await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const cached=await page.evaluate(async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('endless-slope-')));return (await cache.keys()).map(r=>new URL(r.url).pathname)});
- assert.ok(cached.includes('/src/terrain.worker.js'));assert.ok(cached.includes('/src/renderer.js'));
- // Static assets should come from the installed shell even while online.
- assert.equal(await page.evaluate(async()=>{const r=await fetch('/src/world.js');const cache=await caches.open('endless-slope-0.2.1');const c=await cache.match('/src/world.js');return (await r.text())===(await c.text())}),true);
- await page.context().setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
- assert.equal(await page.locator('body').getAttribute('data-ready'),'true','offline boot failed');await page.context().setOffline(false);
- await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('#world').width===390);
- assert.ok(await page.locator('#daily').isVisible());await page.screenshot({path:'artifacts/mobile-menu.png'});
- assert.deepEqual(errors,[],'Browser errors: '+errors.join('; '));
- console.log('Chromium smoke passed: WebGL context, home, gear, moving descent, pause, settings, persistence.');
-} finally {await browser?.close();server.kill()}
+ await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
+ assert.equal(await page.locator('#world').getAttribute('data-seed'),dailySeed);
+ await page.keyboard.press('Escape');await page.locator('#quit').click();
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);
+ assert.ok(cached.includes(basePath+'src/terrain.worker.js'));assert.ok(cached.includes(basePath+'src/boot.js'));assert.ok(cached.includes(basePath+'assets/icons/icon-192.png'));
+ assert.equal(await page.evaluate(async ({name,path})=>{const live=await fetch(path),cache=await caches.open(name),saved=await cache.match(path);return (await live.text())===(await saved.text())},{name:'endless-slope-'+version,path:basePath+'src/world.js'}),true);
+ await desktop.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await ready(page);
+ await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
+ await page.keyboard.press('Escape');await page.locator('#quit').click();await desktop.setOffline(false);
+ await desktop.close();
+
+ const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ await settings(mobile);const phone=await mobile.newPage();phone.setDefaultTimeout(90000);monitor(phone);
+ await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
+ await targetInView(phone,'#start');await targetInView(phone,'#daily');await targetInView(phone,'#help');
+ await phone.screenshot({path:'artifacts/mobile-menu.png'});
+ await phone.locator('#zen').tap();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
+ const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
+ for(const selector of ['[data-touch="left"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
+ const mobileX=Number(await phone.locator('#world').getAttribute('data-x'));
+ const cdp=await mobile.newCDPSession(phone);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1},{...brake,id:2}]});
+ await phone.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+.5,mobileX);
+ assert.equal(await phone.locator('.touch-controls .held').count(),2);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.equal(await phone.locator('.touch-controls .held').count(),0);
+ await phone.locator('[data-touch="jump"]').tap();await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
+ await phone.screenshot({path:'artifacts/mobile-descent.png'});
+ // Interruption clears an active pointer; returning to play cannot leave it held.
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1}]});
+ await phone.locator('#pause').click();assert.equal(await state(phone),'paused');
+ assert.equal(await phone.locator('.touch-controls .held').count(),0);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await phone.locator('#quit').click();
+ for(const viewport of [{width:320,height:568},{width:844,height:390}]){
+  await phone.setViewportSize(viewport);await phone.waitForFunction(w=>document.querySelector('#world').width===w,viewport.width);
+  await targetInView(phone,'#start');await targetInView(phone,'#daily');await targetInView(phone,'#help');
+  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Menu cannot scroll horizontally');
+  await phone.screenshot({path:'artifacts/menu-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#zen').click();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
+  for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
+  await phone.screenshot({path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#pause').click();await phone.locator('#quit').click();
+ }
+ await mobile.close();
+
+ // Recovery checks use fresh contexts, so the installed offline shell cannot mask failures.
+ const recovery=await browser.newContext({viewport:{width:1000,height:650}});
+ await settings(recovery);const broken=await recovery.newPage();broken.setDefaultTimeout(90000);
+ await broken.route('**/src/app.js',r=>r.abort());await broken.goto(url,{waitUntil:'domcontentloaded'});
+ await broken.waitForFunction(()=>document.body.dataset.ready==='error');assert.equal(await broken.locator('#reload-game').isVisible(),true);
+ await broken.unroute('**/src/app.js');await broken.locator('#reload-game').click();await ready(broken);await recovery.close();
+
+ const noGraphics=await browser.newContext({viewport:{width:1000,height:650}});
+ await settings(noGraphics);
+ await noGraphics.addInitScript(()=>{
+  if(sessionStorage.getItem('tested-no-webgl'))return;sessionStorage.setItem('tested-no-webgl','true');
+  const getContext=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:getContext.call(this,type,...args)};
+ });
+ const fallback=await noGraphics.newPage();fallback.setDefaultTimeout(90000);await fallback.goto(url,{waitUntil:'domcontentloaded'});
+ await fallback.waitForFunction(()=>document.body.dataset.ready==='error');
+ assert.match(await fallback.locator('#reload-game').textContent(),/low graphics/);
+ await fallback.locator('#reload-game').click();await ready(fallback);
+ assert.equal(await fallback.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).quality),'low');
+ await noGraphics.close();
+ assert.deepEqual(responses,[],'Runtime requests failed: '+responses.join('; '));
+ assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join('; '));
+ console.log('Chromium release checks passed: Pages subpath, desktop input, touch/multitouch, three responsive layouts, pause/focus, all modes, saved records, same-seed sharing, photo export/resize, complete offline play, and startup recovery.');
+}finally{await browser?.close();server.kill()}

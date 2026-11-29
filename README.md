@@ -1,64 +1,100 @@
 # Endless Slope
 
-A living alpine diorama — an endless, top-down ski and snowboard game. Built with native WebGL 2 and modern browser APIs.
+A living alpine diorama: an endless, top-down ski and snowboard game built with native WebGL 2. Pick a line, carve through the trees, and see how far the mountain takes you.
+
+**[Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)**
+
+No account, installation, runtime libraries, or remote assets are required. Use a current browser with WebGL 2 enabled. Settings and personal records stay on your device.
+
+## How to play
+
+Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then select a descent:
+
+- **Begin descent:** ride for distance and style, collect trail markers, and avoid trees and rocks.
+- **Zen descent:** explore the mountain without ending the run on a collision.
+- **Daily mountain:** ride the same seeded mountain for the UTC day and improve your personal daily record. Records are local; there is no online leaderboard.
+
+| Action | Keyboard | Touch | Gamepad |
+| --- | --- | --- | --- |
+| Carve | A / D or left / right arrows | Drag across the slope | Left stick |
+| Tuck | W or up arrow | Tuck button | Right trigger |
+| Brake | S or down arrow | Brake button | Left trigger |
+| Jump | Space | Jump button | South button |
+| Pause | Escape or pause button | Pause button | Start / Menu button |
+| Photo Studio | P or camera button | Camera button | Camera button on screen |
+
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change visual fidelity, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+
+## Photo Studio and shared mountains
+
+Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Adjust framing, exposure and atmosphere, drag to pan, then save a PNG without the interface.
+
+Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
+
+## Offline play and updates
+
+After a successful online visit, the service worker caches the complete app, including its terrain worker, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
+
+Each release uses a separate, complete cache. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
 
 ## Run locally
+
+Node.js 22 or later is required for development tooling; the published game needs only a browser.
 
 ```sh
 npm start
 ```
 
-Open http://localhost:4173. Node.js 22+ is required only for the development server. No runtime libraries or remote assets are required.
+Open http://localhost:4173. The development server binds to `127.0.0.1` and serves only runtime files. For intentional testing on your own LAN, run `HOST=0.0.0.0 npm start`.
 
 ```sh
 npm test
+npm run build
 ```
 
-## Controls
-
-- A/D or arrow keys: carve
-- W / up: tuck
-- S / down: brake
-- Space: jump
-- Esc: pause
-- Touch: drag to steer; use the on-screen action buttons
-- Gamepad: left stick to steer, triggers to brake/tuck, south button to jump
-
-Endless, Zen and Daily Mountain modes, ski and snowboard equipment, local records, graphics settings and seeded terrain are part of the vertical slice.
-
-## Architecture
-
-- `src/world.js`: deterministic chunk generation, heightfield, surface model, fixed-step physics, collision, tracks.
-- `src/renderer.js`: native WebGL 2, orthographic camera, voxel geometry, directional shadows, pixel render target, particles, wind animation, shadow-aware atmospheric scattering, optical composite.
-- `src/app.js`: input, game loop, audio and interface integration.
-- `styles.css`: responsive alpine design system.
-
-## Scope
-
-This is a first playable vertical slice, not a finished AAA release. Lighting, terrain, physical movement and procedural assets are stylized approximations. Future work includes authored environment assets, higher-fidelity snow displacement and volumetric scattering, replay/leaderboard infrastructure, comprehensive device profiling and expanded content.
-
-Source: AGPL-3.0. See LICENSE. No third-party art assets are bundled.
+The build creates a clean `dist/` containing the browser app, assets, license, `.nojekyll`, and `release.json`. It checks relative module references, manifest icons, and the complete versioned offline shell before replacing a previous successful build. Repository internals, development tools, tests, dependencies, and screenshot artifacts are excluded.
 
 ## Browser verification
 
-GitHub Actions runs deterministic simulation tests, JavaScript syntax checks and a Chromium WebGL smoke test (including screenshot artifacts). For a local browser check, install Playwright with `npm install --no-save --package-lock=false playwright@1.56.1`, run `npx playwright install chromium`, then `node tests/browser-smoke.mjs`. The browser test uses software WebGL, so it is a correctness check, not an FPS benchmark.
+For the same staged build and repository subpath used by GitHub Pages:
 
-## Build 0.2 — the living mountain
+```sh
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+npm run build
+STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ node tests/browser-smoke.mjs
+```
 
-The second vertical slice adds branch-level greedy-meshed conifer geometry, a new terrain material field, scenic clearings, five blended regions, weather-dependent sun and atmospheric conditions, a multi-pass optical compositor with depth-aware contact occlusion and peripheral focus, a terrain-space snow-track texture, layered powder spray, drifting snowfall and cabin smoke, articulated rider poses, air tricks and near-miss scoring. These are real-time stylized approximations, not physically simulated snow volumes or path-traced lighting.
+The browser test exercises the shipped files under `/Endless-Slope/` and saves screenshots in `artifacts/`. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
 
-Terrain geometry and deterministic object batches are now prepared in a dedicated module Web Worker. The main thread keeps a bounded lookahead cache and uses a synchronous deterministic fallback if the worker is unavailable or late. Terrain meshes share exact edge samples between chunks.
+## Publishing to GitHub Pages
 
+The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
-## Daily mountain, photo studio and offline play
+The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. Main deployments are serialized. No separate hosting service or application server is needed.
 
-- Daily Mountain uses a versioned UTC date seed, with a personal daily record stored on the device. There is no online leaderboard yet.
-- Press **P** or the camera button during a run, or open Photo Studio from pause. Change zoom, exposure, weather and framing, then save an interface-free PNG. Photo Studio does not advance the run.
-- Share a specific world with `?seed=1234` (use an integer between 1 and 2147483646). Daily Mountain ignores the shared seed.
-- On HTTPS or localhost, the service worker caches the static game and its worker for subsequent offline visits. A first online visit is required.
+For each runtime release:
 
-## Local development and release updates
+1. Update `package.json`, the displayed build version, and the service worker cache name together.
+2. Include every new runtime module and asset in the service worker's complete shell.
+3. Review the change and pass verification before merging to `main`.
+4. Wait for the Pages job to complete, then check the live app and `release.json` against the deployed commit.
 
-The development server binds to `127.0.0.1` by default and serves only runtime assets. Set `HOST=0.0.0.0 npm start` explicitly when testing on your own LAN. Use a static web host for deployment rather than the development server.
+The workflow uses the existing Pages settings and respects environment protection rules. GitHub's references: [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and [publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
-The offline shell uses a complete versioned cache. Bump the cache name in `sw.js` whenever changing runtime assets for a release, and deploy all files together. Existing tabs keep their old revision until closed; a new version activates when those tabs are closed. Do not use network-first per-module caching, which can mix incompatible versions.
+## Architecture and scope
+
+- `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
+- `src/renderer.js`: WebGL 2 renderer, orthographic camera, voxel geometry, directional shadows, pixel render target, particles, and optical composite.
+- `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
+- `src/app.js`: input, game states, audio, persistence, and interface integration.
+- `tools/build.mjs`: allowlisted static packaging and release provenance.
+- `styles.css`: responsive alpine interface.
+
+The living mountain includes five blended regions, procedural conifers, clearings, weather and lighting changes, terrain-space snow tracks, powder spray, snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+This is a playable browser release. Future work includes authored landmarks and environment art, richer routes, broader browser and physical-device profiling, and replay infrastructure.
+
+## License
+
+Source is licensed under **AGPL-3.0**; see [LICENSE](LICENSE). No third-party art assets are bundled.

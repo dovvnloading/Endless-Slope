@@ -5,21 +5,25 @@ import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
-const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js']);
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js','/release.json','/LICENSE']);
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
 export function runtimePath(pathname){
  const path=decodeURIComponent(pathname);
  if(path==='/')return '/index.html';
- return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)?path:null;
+ return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)||/^\/assets\/icons\/[a-z0-9-]+\.png$/.test(path)?path:null;
 }
-export async function createDevServer(root=ROOT){
+export async function createDevServer(root=ROOT,{basePath='/'}={}){
+ if(!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))throw Error('basePath must be an absolute directory path ending in /');
  const rootPath=await realpath(root);
  return http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-store');
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});res.end();return}
   try{
-   const p=runtimePath(new URL(req.url,'http://localhost').pathname);
+   const url=new URL(req.url,'http://localhost');
+   if(basePath!=='/'&&url.pathname===basePath.slice(0,-1)){res.writeHead(308,{Location:basePath+url.search});res.end();return}
+   if(!url.pathname.startsWith(basePath))throw Error('not found');
+   const p=runtimePath('/'+url.pathname.slice(basePath.length));
    if(!p)throw Error('not found');
    const file=await realpath(resolve(rootPath,'.'+p));
    if(!file.startsWith(rootPath+sep)||!(await stat(file)).isFile())throw Error('not found');
@@ -32,7 +36,8 @@ export async function createDevServer(root=ROOT){
  });
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
- const server=await createDevServer();
+ const basePath=process.env.BASE_URL_PATH||'/';
+ const server=await createDevServer(resolve(ROOT,process.env.STATIC_DIRECTORY||'.'),{basePath});
  const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173);
- server.listen(port,host,()=>console.log('Endless Slope: http://'+host+':'+port));
+ server.listen(port,host,()=>console.log('Endless Slope: http://'+host+':'+port+basePath));
 }
