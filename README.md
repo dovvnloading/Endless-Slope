@@ -1,12 +1,41 @@
-# Endless Slope
+<div align="center">
 
-An endless ski and snowboard game set among quiet alpine peaks, built with native WebGL 2 and drawn as richly lit pixel art. Start by the fire in a lantern-lit lodge, pick a line, carve through the trees, and see how far the mountain takes you.
+<img src="docs/readme/logo.png" width="544" alt="Endless Slope">
 
-**[Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)**
+<img src="docs/readme/garland.png" width="513" alt="">
 
-No account, installation, runtime libraries, or remote assets are required. Use a current browser with WebGL 2 enabled. Settings and personal records stay on your device.
+**A cozy endless ski and snowboard game, drawn as richly lit pixel art.**<br>
+Start by the fire in a lantern-lit lodge, pick a line, carve through the pines,<br>
+and stop in at a cabin when you need to warm up.
 
-## How to play
+### <img src="docs/readme/icon-play.png" width="34" align="top" alt=""> [Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)
+
+No account · no install · no runtime libraries · plays offline
+
+<img src="docs/readme/basecamp.gif" width="640" alt="Base camp: a furnished lodge seen from above, with the menu on a log-framed board">
+
+<sub>Base camp. The cat likes to be said hello to.</sub>
+
+</div>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/descent.gif" alt="Carving downhill at dusk between snow-laden firs and lanterns"></td>
+<td width="50%"><img src="docs/readme/cabin.gif" alt="Stepping into a refuge cabin: fire, cocoa and a cat"></td>
+</tr>
+<tr>
+<td align="center"><sub>The descent begins in the last rose light of dusk.</sub></td>
+<td align="center"><sub>Ride up to a cabin and step inside.</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<img src="docs/readme/icon-board.png" width="34" alt=""> <img src="docs/readme/icon-ski.png" width="34" alt=""> <img src="docs/readme/icon-fire.png" width="34" alt=""> <img src="docs/readme/icon-mug.png" width="34" alt=""> <img src="docs/readme/icon-paw.png" width="34" alt=""> <img src="docs/readme/icon-cabin.png" width="34" alt=""> <img src="docs/readme/icon-moon.png" width="34" alt=""> <img src="docs/readme/icon-snow.png" width="34" alt=""> <img src="docs/readme/icon-heart.png" width="34" alt="">
+</div>
+
+Built with native WebGL 2. Use a current browser with WebGL 2 enabled. Settings and personal records stay on your device.
+
+## <img src="docs/readme/icon-mountain.png" width="34" align="top" alt=""> How to play
 
 Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then select a descent:
 
@@ -28,23 +57,23 @@ Pause to resume, restart, end and save your run, or return to base camp. Prefere
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
-### Come in from the cold
+### <img src="docs/readme/icon-cabin.png" width="34" align="top" alt=""> Come in from the cold
 
 Base camp is a lodge. The menus hang beside its rooms on log-framed boards, seen from above with the roof lifted away: a fire, two sofas, a supper table, a small tree with its lights on, and a cat. Select the picture to say hello to the cat. Outside, a cobbled path runs between lanterns to a footbridge over the creek.
 
 Refuge cabins stand beside the trail in every region, at the end of a path of stepping stones and lanterns. Ride near one and its door is offered: press **E**, select the prompt, or glide slowly onto the porch to walk in. The descent waits exactly where you left it. Inside you can warm up by the fire, which restores one missing chance, drink some cocoa for a little style, say hello to the cat, or swap between skis and snowboard. **Head back out** or **Escape** returns you to the porch, pointed downhill at a gentle pace. Each cabin can be visited once per descent.
 
-### A little room to recover
+### <img src="docs/readme/icon-heart.png" width="34" align="top" alt=""> A little room to recover
 
 Endless and Daily descents begin with **three chances**. A collision uses one chance and slows your rider, with **2.6 seconds of protection** to find your line again. Keep your distance, score, and collected markers. Ride **300 clean metres** to restore one missing chance. The small meter beneath your distance shows your chances and recovery progress. A collision with your last chance ends the run; **Zen** remains an unlimited ride.
 
-### A wider mountain
+### <img src="docs/readme/icon-compass.png" width="34" align="top" alt=""> A wider mountain
 
 **Classic** is the default view, preserving the original overhead composition. Existing saved camera settings from earlier releases return to Classic once on upgrade; all other preferences and records are preserved. **Alpine** is an optional low perspective with distant mountains and sky, available in Preferences or Photo Studio. Both views use the same controls and collision rules. Reduced motion disables speed framing and softens drifting accents; neither camera rolls or bobs with jumps.
 
 The five regions now have distinct terrain: sheltered pine trails, broad powder meadows, level frozen lakes in the glacial basin, exposed granite shoulders, and quiet cabin clearings. The protected central riding line stays gentle as the surrounding land rises. The panorama extends beyond the playable slope without adding collision obstacles or growing the simulation window.
 
-### Light, snow, and the lens
+### <img src="docs/readme/icon-moon.png" width="34" align="top" alt=""> Light, snow, and the lens
 
 Left to its own rhythm, the mountain moves through a full day as you descend. A descent begins in the last rose light of dusk with the lanterns lit, and the first lap of the five regions rides on through moonlit meadows and an aurora over the glacial basin to a rose dawn and first light. The second runs from a golden morning through clear alpine light, a glacial afternoon and highland flurries to an amber sunset. The sun stays low, as it does in an alpine winter, so shadows are long and blue and the snow glitters.
 
@@ -54,7 +83,7 @@ Open Preferences to stay in one moment instead: alpine day, golden hour, blue ho
 
 Lens character controls optical bloom, warm halation, subtle flare, soft focus at the edge of the frame, and the film treatment. Optical effects also include light shafts through valley mist and ambient shading where trunks and boulders meet the snow; switch them off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
 
-### Sound and score
+### <img src="docs/readme/icon-sound.png" width="34" align="top" alt=""> Sound and score
 
 Endless Slope has an original instrumental score and a full layer of recorded sound. Base camp has a calm piano and strings theme. Endless and Daily descents alternate between two flowing downtempo pieces, and Zen has its own beatless ambient piece. Pieces crossfade when you change mode and loop seamlessly on long runs. Pausing softens the music instead of stopping it.
 
@@ -62,7 +91,7 @@ On the slope, wind and air rush build with speed and tuck. Your edge sounds diff
 
 Choose **Sound** in Preferences to switch everything on or off, then set **Music** and **Effects** volumes separately. The sound button at the top of the screen mutes everything. Browsers start audio only after you interact with the page, so the score begins on your first tap, click, or key press.
 
-## Photo Studio and shared mountains
+## <img src="docs/readme/icon-camera.png" width="34" align="top" alt=""> Photo Studio and shared mountains
 
 Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Choose an Alpine or Classic composition, adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving the studio restores your riding conditions.
 
@@ -70,13 +99,13 @@ Share a particular world with a URL such as [this seeded mountain](https://dovvn
 
 The **Share this mountain** action on the results screen copies a link to the same terrain. It shares the seed, not your local records.
 
-## Offline play and updates
+## <img src="docs/readme/icon-lamp.png" width="34" align="top" alt=""> Offline play and updates
 
 After a successful online visit, the service worker caches the complete app, including its terrain worker and about 10 MB of music and sound, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
 
 Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
 
-## Run locally
+## <img src="docs/readme/icon-settings.png" width="34" align="top" alt=""> Run locally
 
 Node.js 22 or later is required for development tooling; the published game needs only a browser.
 
@@ -93,7 +122,7 @@ npm run build
 
 The build creates a clean `dist/` containing the browser app, assets, license, `.nojekyll`, and `release.json`. It checks relative module references, manifest icons, and the complete versioned offline shell before replacing a previous successful build. Repository internals, development tools, tests, dependencies, and screenshot artifacts are excluded.
 
-## Optional browser verification
+## <img src="docs/readme/icon-help.png" width="34" align="top" alt=""> Optional browser verification
 
 Run these checks only when a targeted browser or visual review is needed. They are not part of the normal merge or deployment gate.
 
@@ -110,7 +139,7 @@ The browser tests exercise the shipped files under `/Endless-Slope/` and save sc
 
 The upgrade test exercises a release transition with a deliberately fresh HTTP cache. It checks that the old open client keeps its coherent shell while the new offline cache receives current files, and that saved data survives activation.
 
-## Publishing to GitHub Pages
+## <img src="docs/readme/icon-flag.png" width="34" align="top" alt=""> Publishing to GitHub Pages
 
 The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
@@ -125,7 +154,7 @@ For each runtime release:
 
 The workflow uses the existing Pages settings and respects environment protection rules. GitHub's references: [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and [publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
-## Architecture and scope
+## <img src="docs/readme/icon-calendar.png" width="34" align="top" alt=""> Architecture and scope
 
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
 - `src/renderer.js`: WebGL 2 renderer. Scene-referred lighting with exposure keyed to the snow, multisampled high-range targets with an eight-bit fallback, two stable shadow cascades with contact-hardening penumbrae, instanced sprites, and adaptive resolution.
@@ -158,10 +187,14 @@ The living mountain includes five blended regions, procedural conifers, clearing
 
 **0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation and personal ghosts.
 
-### Interface art
+### <img src="docs/readme/icon-star.png" width="34" align="top" alt=""> Interface art
 
 The interface art in `assets/ui/` was painted with an image model from written descriptions and a style reference, then cut into true pixel sprites: each art pixel was measured, snapped to a grid and given a single palette colour, and the frames and buttons were rebuilt so their edges repeat without a seam. The Hearth typeface is original to this project and is drawn by hand as bitmaps in `tools/hearth/glyphs.py`.
 
-## License
+## <img src="docs/readme/icon-leaf.png" width="34" align="top" alt=""> License
 
 Source is licensed under **AGPL-3.0**; see [LICENSE](LICENSE). No third-party art assets are bundled. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.
+
+<div align="center">
+<img src="docs/readme/snowman.png" width="64" alt=""> <img src="docs/readme/cat.png" width="114" alt=""> <img src="docs/readme/cocoa.png" width="54" alt="">
+</div>
