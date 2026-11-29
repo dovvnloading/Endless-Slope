@@ -107,7 +107,7 @@ try{
    // the bottom quarter is a regression even if the color image looks bright.
    const compile=(type,source)=>{const shader=g.createShader(type);g.shaderSource(shader,source);g.compileShader(shader);if(!g.getShaderParameter(shader,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(shader));return shader};
    const vertex=compile(g.VERTEX_SHADER,'#version 300 es\nprecision highp float;out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}');
-   const fragment=compile(g.FRAGMENT_SHADER,'#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D depth;out vec4 outColor;void main(){float covered=1.-step(.999999,texture(depth,uv).r);outColor=vec4(vec3(covered),1.);}');
+   const fragment=compile(g.FRAGMENT_SHADER,'#version 300 es\nprecision highp float;in vec2 uv;uniform highp sampler2D depth;out vec4 outColor;void main(){float covered=1.-step(.999999,texture(depth,uv).r);outColor=vec4(vec3(covered),1.);}');
    const program=g.createProgram();g.attachShader(program,vertex);g.attachShader(program,fragment);g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
    const target=g.createFramebuffer(),texture=g.createTexture(),w=160,h=100;
    g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,texture);g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.NEAREST);

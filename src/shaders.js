@@ -44,7 +44,8 @@ in float vEmission;
 in vec4 vLight;
 uniform vec3 uSun;
 uniform vec3 uCamera;
-uniform sampler2D uShadow;
+// Samplers have their own precision; depth must survive the texture lookup.
+uniform highp sampler2D uShadow;
 uniform vec2 uShadowTexel;
 uniform float uKind;
 uniform float uTime;
@@ -300,7 +301,7 @@ precision highp float;
 in vec2 vUV;
 out vec4 color;
 uniform sampler2D uScene;
-uniform sampler2D uDepth;
+uniform highp sampler2D uDepth;
 uniform sampler2D uBloom;
 uniform vec2 uSize;
 uniform float uFX;
@@ -328,9 +329,9 @@ float aperture(vec2 p){
  return max(p.y,dot(p,vec2(.866025,.5)));
 }
 void main(){
- vec2 uv=vUV,px=1.0/uSize;
+ vec2 uv=vUV,px=1.0/uSize,depthUV=snapUV(uv);
  vec3 c=scene(uv);
- float d=dep(uv);
+ float d=dep(depthUV);
  // Perspective depth loses precision far away. Fade contact shading before
  // distant slopes quantize into stripes or inherit a screen-space grid.
  float contactFade=uDepthRange.z>.5?1.0-smoothstep(55.0,105.0,viewDepth(d)):1.0;
@@ -338,8 +339,10 @@ void main(){
   float ao=0.0;
   for(int i=0;i<8;i++){
    float a=float(i)*.785398;
-   vec2 q=vec2(cos(a),sin(a))*px*(i%2==0?2.5:4.5);
-   float dz=viewDepth(d)-viewDepth(dep(uv+q));
+   // Integer offsets around the depth texel center avoid an output-pixel
+   // phase pattern when the internal render target is scaled to the screen.
+   vec2 q=round(vec2(cos(a),sin(a))*(i%2==0?3.0:4.5))*px;
+   float dz=viewDepth(d)-viewDepth(dep(depthUV+q));
    ao+=smoothstep(.045,.40,dz)*(1.0-smoothstep(1.4,4.0,dz));
   }
   c*=1.0-ao*.031*uFX*contactFade;
@@ -353,7 +356,7 @@ void main(){
    for(int i=0;i<8;i++){
     float a=float(i)*.785398;
     vec2 q=vec2(cos(a),sin(a))*px*(1.7+3.6*defocus);
-    float weight=exp(-abs(viewDepth(dep(uv+q))-viewDepth(d))*2.5);
+    float weight=exp(-abs(viewDepth(dep(depthUV+q))-viewDepth(d))*2.5);
     b+=scene(uv+q)*weight;w+=weight;
    }
    c=mix(c,b/w,defocus*.56);
