@@ -41,6 +41,26 @@ test('regional shoulders and surfaces join continuously while the trail keeps ge
  }
 });
 
+test('lake ice stays level while its snowy apron avoids cliff-like shore gradients',()=>{
+ // Include the old submerged-camera lake and the largest measured shoreline
+ // gradient. Test the physical heightfield, not just its material mask.
+ for(const seed of [1,16,25,56,78,99,1234]){
+  const lake=alpineLake(1500,seed);let iceSamples=0,shoreSamples=0;
+  for(let dx=-lake.rx*2.4;dx<=lake.rx*2.4;dx+=4)for(let dz=-lake.rz*2.4;dz<=lake.rz*2.4;dz+=6){
+   const x=lake.x+dx,z=lake.z+dz;
+   const gx=(height(x+.25,z,seed)-height(x-.25,z,seed))/.5;
+   const gz=(height(x,z+.25,seed)-height(x,z-.25,seed))/.5;
+   const grade=Math.hypot(gx,gz);
+   assert.ok(Number.isFinite(grade)&&grade<1.5,'shore must not create a cliff: seed '+seed);
+   if(lakeAt(x,z,seed)>.05){
+    iceSamples++;
+    assert.ok(grade<.10,'visible lake ice must stay on its level shelf');
+   }else shoreSamples++;
+  }
+  assert.ok(iceSamples>10&&shoreSamples>100,'sample both ice and the broad snow apron');
+ }
+});
+
 test('frozen basin meshes share exact chunk seams and retain normalized terrain normals',()=>{
  const seed=1234,lake=alpineLake(1500,seed),index=Math.floor(lake.z/CHUNK),edge=(index+1)*CHUNK;
  const collect=mesh=>{

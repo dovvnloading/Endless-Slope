@@ -25,6 +25,8 @@ const scenarios=[
  {name:'alps-mobile',z:80,viewport:{width:390,height:844},quality:'medium'},
  {name:'alps-mobile-snow',z:2220,viewport:{width:320,height:568},quality:'low',weather:'snow',reduced:true},
  {name:'alps-landscape',z:860,viewport:{width:844,height:390},quality:'medium'},
+ {name:'alps-granite-ridge',seed:45,x:-90,z:2100},
+ {name:'alps-lake-shore',seed:25,x:-65.85,z:1709.89},
  ...[-90,90].map(x=>({name:'alps-wide-edge-'+(x<0?'left':'right'),z:2220,x,viewport:{width:2400,height:1000},photo:{zoom:.82,panX:Math.sign(x)*12,panZ:12}})),
  {name:'alps-mobile-edge',z:1540,x:90,viewport:{width:390,height:844},photo:{zoom:.82,panX:12,panZ:-12}}
 ];
@@ -44,7 +46,7 @@ try{
   const result=await page.evaluate(async spec=>{
    const [{Renderer},{Run,route,alpineLake,height},{planCamera}]=await Promise.all([import('./src/renderer.js'),import('./src/world.js'),import('./src/camera.js')]);
    const canvas=document.querySelector('#scene');
-   const run=new Run(1234,'board','zen'),lake=alpineLake(1600,1234);
+   const run=new Run(spec.seed??1234,'board','zen'),lake=alpineLake(1600,run.seed);
    run.z=spec.lake?lake.z:spec.z;run.x=spec.lake?lake.x:(spec.x??route(run.z,run.seed));
    run.distance=run.z;run.time=42;run.speed=15;run.world.ensure(run.z);
    const renderer=new Renderer(canvas,{quality:spec.quality||'high',camera:spec.camera||'alpine',timeOfDay:spec.timeOfDay||'day',weather:spec.weather||'clear',fx:true,lens:.45,reduced:!!spec.reduced});
@@ -79,10 +81,11 @@ try{
    g.viewport(0,0,w,h);g.useProgram(program);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,renderer.sceneDepth);g.uniform1i(g.getUniformLocation(program,'depth'),1);g.bindVertexArray(renderer.emptyVAO);g.disable(g.DEPTH_TEST);g.drawArrays(g.TRIANGLES,0,3);
    const coverage=new Uint8Array(w*h*4);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,coverage);
    let bottom=0;for(let i=0;i<w*25;i++)bottom+=coverage[i*4]>127?1:0;
+   let top=0;for(let i=w*(h-10);i<w*h;i++)top+=coverage[i*4]>127?1:0;
    const coverageError=g.getError();g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindVertexArray(null);g.deleteFramebuffer(target);g.deleteTexture(texture);g.deleteProgram(program);g.deleteShader(vertex);g.deleteShader(fragment);
    // Restore the production framebuffer and viewport before the screenshot.
    renderer.render(run,0,false);
-   return {initial,repeated,alternate,restored,renderError,coverageError,bottomCoverage:bottom/(w*25),range:maximum-minimum,mean:total/(first.length/4),red:red/(first.length/4),blue:blue/(first.length/4),width:canvas.width,height:canvas.height,x:run.x,z:run.z,rider,hazard,worldChunks:run.world.chunks.size};
+   return {initial,repeated,alternate,restored,renderError,coverageError,bottomCoverage:bottom/(w*25),topSky:1-top/(w*10),range:maximum-minimum,mean:total/(first.length/4),red:red/(first.length/4),blue:blue/(first.length/4),width:canvas.width,height:canvas.height,seed:run.seed,x:run.x,z:run.z,rider,hazard,worldChunks:run.world.chunks.size};
   },spec);
   await page.screenshot({path:'artifacts/'+spec.name+'.png'});
   summaries.push({name:spec.name,...result});
@@ -92,6 +95,7 @@ try{
   assert.notEqual(result.initial,result.alternate,spec.name+': Alpine and Classic must produce distinct framing');
   assert.equal(result.initial,result.restored,spec.name+': switching back must restore the frozen image');
   assert.ok(result.bottomCoverage>.98,spec.name+': terrain must cover the bottom of the viewport, got '+result.bottomCoverage);
+  if(['alps-pines-day','alps-meadow-day','alps-lake-day'].includes(spec.name))assert.ok(result.topSky>.4,spec.name+': the panorama must reveal sky and summits instead of cropped canyon walls');
   assert.ok(result.worldChunks<=6,spec.name+': render must not grow simulation chunks');
   assert.ok([...result.rider,...result.hazard].every(Number.isFinite),spec.name+': projected riding line must be finite');
   if(!spec.photo)assert.ok([...result.rider,...result.hazard].every(v=>Math.abs(v)<1),spec.name+': rider and nearby riding line must remain in frame');

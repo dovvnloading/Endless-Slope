@@ -25,17 +25,21 @@ export function alpineLake(z,seed=1){
  const cycle=Math.floor(Math.max(z,0)/(650*REGIONS.length));
  const cz=cycle*650*REGIONS.length+1545+hash(cycle,7,seed+311)*130;
  const side=hash(cycle,11,seed+311)>.5?1:-1;
- return {x:route(cz,seed)+side*(34+hash(cycle,13,seed+311)*5),z:cz,rx:19+hash(cycle,17,seed+311)*4,rz:54+hash(cycle,19,seed+311)*15};
+ return {x:route(cz,seed)+side*(43+hash(cycle,13,seed+311)*4),z:cz,rx:19+hash(cycle,17,seed+311)*4,rz:42+hash(cycle,19,seed+311)*8};
+}
+function lakeShore(x,z,seed,lake){
+ return Math.hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz)+(noise(x*.045,z*.032,seed+317)-.5)*.08;
 }
 export function lakeAt(x,z,seed=1){
- const lake=alpineLake(z,seed),dz=(z-lake.z)/lake.rz;
- if(Math.abs(dz)>1.12)return 0;
- const dx=(x-lake.x)/lake.rx;if(Math.abs(dx)>1.12)return 0;
- const shore=Math.hypot(dx,dz)+(noise(x*.07,z*.045,seed+317)-.5)*.12;
- // The riding line is always continuous even when a seed curves beside a lake.
- return (1-smooth(.62,1.04,shore))*smooth(12,18,Math.abs(x-route(z,seed)));
+ const lake=alpineLake(z,seed);
+ if(Math.abs(z-lake.z)>lake.rz*1.08||Math.abs(x-lake.x)>lake.rx*1.08)return 0;
+ const shore=lakeShore(x,z,seed,lake);if(shore>=1)return 0;
+ const delta=lakeLevel(lake,seed)-naturalHeight(x,z,seed),apron=Math.max(16,Math.abs(delta)*4);
+ // Visible ice ends on the level shelf, before the much wider snow apron
+ // begins. The trail-side blend is fully level before any ice can appear.
+ return (1-smooth(.66,1.0,shore))*smooth(apron,apron+4,Math.abs(x-route(z,seed))-12);
 }
-export function height(x,z,seed=1){
+function naturalHeight(x,z,seed=1){
  const d=x-route(z,seed),p=seed%91*.1,edge=smooth(9,34,Math.abs(d));
  const slope=-z*.164+Math.sin(z*.039+p)*1.32+Math.sin(x*.098+z*.032+p)*.69+Math.cos(x*.047-z*.039)*.64;
  const ridge=regional(z,[1.7,1.0,2.5,4.1,1.4])*(noise(x*.046,z*.044,seed+81)-.38);
@@ -48,14 +52,21 @@ export function height(x,z,seed=1){
  const relief=regional(z,[8,3.2,11,25,6]);
  const ribs=.62+noise(x*.021,z*.015,seed+223)*.62+.19*Math.sin(z*.026+x*.031+p);
  const side=1+Math.sign(d)*.13*Math.sin(z*.009+p);
- const base=slope+bank+drift-creek+shoulder*relief*ribs*side;
- const lake=lakeAt(x,z,seed);
- if(!lake)return base;
- // Ice has a level core, not a blue noise patch draped over the snow bumps.
- // The snowbank transition is outside the safe corridor and entirely smooth.
+ return slope+bank+drift-creek+shoulder*relief*ribs*side;
+}
+function lakeLevel(lake,seed){return naturalHeight(lake.x,lake.z,seed)-1.0}
+export function height(x,z,seed=1){
+ const base=naturalHeight(x,z,seed);
  const center=alpineLake(z,seed);
- const water=-center.z*.164+Math.sin(center.z*.039+p)*1.32+1.0;
- return mix(base,water,lake);
+ if(Math.abs(z-center.z)>center.rz*2.45||Math.abs(x-center.x)>center.rx*2.45)return base;
+ // The basin recovers across a broad snowy apron, separately from its ice
+ // shoreline. This avoids flattening a tall shoulder within a narrow blue
+ // material fade, which would create a quarry-like wall around the lake.
+ const water=lakeLevel(center,seed),apron=Math.max(16,Math.abs(water-base)*4);
+ // A larger elevation difference gets more lateral transition space. The
+ // ice mask uses the same limit and only paints the fully level part.
+ const basin=(1-smooth(1.06,2.4,lakeShore(x,z,seed,center)))*smooth(0,apron,Math.abs(x-route(z,seed))-12);
+ return mix(base,water,basin);
 }
 export function creekDistance(x,z,seed){const center=route(z,seed)+17.3+5.2*Math.sin(z*.024+seed%39)+2.7*Math.sin(z*.063+seed%7);return Math.abs(x-center)}
 export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,z*.046,seed+131),q=noise(x*.15,z*.097,seed+57);const threshold=regional(z,[.84,.90,.80,.83,.86]);

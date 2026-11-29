@@ -291,6 +291,7 @@ void main(){
  float wisps=noise(cloudUV*1.7)*.58+noise(cloudUV*4.3)*.28+noise(cloudUV*10.0)*.14;
  float cloud=smoothstep(.52-uCloud*.17,.78, wisps)*smoothstep(.015,.16,altitude)*(.18+uCloud*.65);
  sky=mix(sky,mix(uHorizon,uSunColor,.17*(1.0-uNight)),cloud);
+ sky=sky/(1.0+max(sky-vec3(.78),vec3(0.0))*.88);
  color=vec4(sky,0.0);
 }`;
 
@@ -330,7 +331,10 @@ void main(){
  vec2 uv=vUV,px=1.0/uSize;
  vec3 c=scene(uv);
  float d=dep(uv);
- if(uFX>.1&&d<.9999){
+ // Perspective depth loses precision far away. Fade contact shading before
+ // distant slopes quantize into stripes or inherit a screen-space grid.
+ float contactFade=uDepthRange.z>.5?1.0-smoothstep(55.0,105.0,viewDepth(d)):1.0;
+ if(uFX>.1&&d<.9999&&contactFade>.001){
   float ao=0.0;
   for(int i=0;i<8;i++){
    float a=float(i)*.785398;
@@ -338,7 +342,7 @@ void main(){
    float dz=viewDepth(d)-viewDepth(dep(uv+q));
    ao+=smoothstep(.045,.40,dz)*(1.0-smoothstep(1.4,4.0,dz));
   }
-  c*=1.0-ao*.031*uFX;
+  c*=1.0-ao*.031*uFX*contactFade;
  }
  vec2 offCenter=vUV-vec2(.5,.64);
  float peripheral=smoothstep(.32,.72,length(offCenter*vec2(.9,1.0)));

@@ -10,7 +10,7 @@ import {landscape,distantTrees,distantPine} from './landscape.js';
 export {planCamera} from './camera.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag,skyFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:640,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:900,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
+const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0,vista:44},medium:{h:420,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18,vista:58},high:{h:720,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25,vista:74},ultra:{h:900,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34,vista:88}};
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
@@ -52,7 +52,7 @@ function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();
 export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
-  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
+  const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=QUALITY[options.quality]?options.quality:'high';this.cameraState=null;this.currentCamera=null;this.cameraMode=options.camera==='classic'?'classic':'alpine';this.landscapeIndex=null;this.landscapeMesh=null;this.forestMesh=null;this.canvasWidth=0;this.canvasHeight=0;
   this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
@@ -97,13 +97,13 @@ export class Renderer{
   const groups=new Map();this.activeCabins=[];this.activeLights=[];
   for(const k of active)for(const o of run.world.chunks.get(k).items){
    if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-(alpine?154:43)||o.z>bz+72)continue;
-   const far=Math.hypot(o.x-bx,o.z-bz-8)>QUALITY[this.quality].lod;
+   const distance=Math.hypot(o.x-bx,o.z-bz-8),far=distance>QUALITY[this.quality].lod,vista=alpine&&distance>QUALITY[this.quality].vista;
    if(o.type==='cabin')this.activeCabins.push(o);
    if(o.type==='cabin'||o.type==='lantern'){
     const front=o.type==='cabin'?2.25:0;
     this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
    }
-   const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;
+   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
   }
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}

@@ -6,13 +6,16 @@ import {terrainSample} from './terrain.js';
 
 export function mountainHeight(x,z,seed=1){
  const outside=Math.max(0,Math.abs(x)-HALF);
- const rise=smooth(0,180,outside);
+ // Leave a broad foothill belt. Tall faces immediately outside the playing
+ // area read as canyon walls and hide the summits from the low Alpine lens.
+ const rise=smooth(100,660,outside);
  const ridge=1-Math.abs(noise(x*.0032,z*.0028,seed+601)*2-1);
- const massif=105+ridge*245+noise(x*.008,z*.007,seed+607)*55;
+ const massif=55+Math.pow(ridge,1.5)*145+noise(x*.008,z*.007,seed+607)*32;
  const folds=1-Math.abs(noise(x*.012,z*.010,seed+613)*2-1);
  // A second range breaks the silhouette instead of repeating a single wall.
- const crest=.55+.45*Math.sin(z*.0038+x*.0042+seed%73)**2;
- return height(x,z,seed)+rise*(massif*crest+folds*33);
+ const crest=.38+.62*Math.sin(z*.0038+x*.0042+seed%73)**2;
+ const foothill=smooth(12,170,outside)*(1-smooth(260,540,outside))*noise(x*.009,z*.007,seed+631)*20;
+ return height(x,z,seed)+foothill+rise*(massif*crest+folds*17);
 }
 
 function sample(x,z,seed){
@@ -76,13 +79,15 @@ export function distantTrees(index,seed){
  for(let k=index-9;k<index-2;k++)for(const o of generateChunk(k,seed).items){
   if(o.type!=='tree')continue;
   const tint=.90+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16;
-  instances.push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),tint,0);
+  const scale=o.scale*(4.25+o.variant*.29)/(4.25+2*.29);
+  instances.push(o.x,o.y,o.z,scale,Math.cos(o.rot),Math.sin(o.rot),tint,0);
  }
  return new Float32Array(instances);
 }
 
-export function distantPine(){
+export function distantPine(variant=2){
  const out=[],sides=7;
+ const heightScale=(4.25+variant*.29)/5.24,radiusScale=(1.38+(variant%3)*.20)/1.52;
  const tri=(a,b,c,col)=>{
   const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
   const n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]);
@@ -92,7 +97,7 @@ export function distantPine(){
   const y=.55+tier*.93,top=y+1.9,radius=1.52-tier*.29;
   for(let i=0;i<sides;i++){
    const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2;
-   tri([Math.cos(a)*radius,y,Math.sin(a)*radius],[0,top,0],[Math.cos(b)*radius,y,Math.sin(b)*radius],i%3===1?[.65,.73,.75]:[.11,.23,.21]);
+   tri([Math.cos(a)*radius*radiusScale,y*heightScale,Math.sin(a)*radius*radiusScale],[0,top*heightScale,0],[Math.cos(b)*radius*radiusScale,y*heightScale,Math.sin(b)*radius*radiusScale],i%3===1?[.84,.88,.90]:[.11,.23,.21]);
   }
  }
  return new Float32Array(out);
