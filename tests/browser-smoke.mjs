@@ -72,6 +72,7 @@ try{
  await page.keyboard.down('KeyS');
  await page.waitForFunction(s=>Number(document.querySelector('#speed').textContent)<s-3,speed);
  await page.keyboard.up('KeyS');
+ console.log('Desktop steering, jumping, braking and control guide passed.');
  await page.screenshot({path:'artifacts/descent.png'});
  await page.keyboard.press('KeyH');assert.equal(await state(page),'help');
  await page.keyboard.press('Escape');assert.equal(await state(page),'paused');
@@ -109,6 +110,7 @@ try{
  await page.setViewportSize({width:900,height:600});await page.waitForFunction(()=>document.querySelector('#world').width===900);
  await page.setViewportSize({width:1000,height:650});await page.waitForFunction(()=>document.querySelector('#world').width===1000);
  await page.locator('#photo-exit').click();assert.equal(await state(page),'paused');await page.locator('#quit').click();
+ console.log('Preferences, high graphics, photo export and resize passed.');
  await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>3);
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.best'))>0));
@@ -122,7 +124,8 @@ try{
  await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  assert.equal(await page.locator('#world').getAttribute('data-seed'),dailySeed);
  await page.keyboard.press('Escape');await page.locator('#quit').click();
- await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ console.log('Endless, daily, records and sharing passed. Checking the offline shell.');
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);
  assert.ok(cached.includes(basePath+'src/terrain.worker.js'));assert.ok(cached.includes(basePath+'src/boot.js'));assert.ok(cached.includes(basePath+'assets/icons/icon-192.png'));
  assert.equal(await page.evaluate(async ({name,path})=>{const live=await fetch(path),cache=await caches.open(name),saved=await cache.match(path);return (await live.text())===(await saved.text())},{name:'endless-slope-'+version,path:basePath+'src/world.js'}),true);
@@ -130,6 +133,7 @@ try{
  await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
  await page.keyboard.press('Escape');await page.locator('#quit').click();await desktop.setOffline(false);
  await desktop.close();
+ console.log('Offline reload and moving descent passed.');
 
  const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await settings(mobile);const phone=await mobile.newPage();phone.setDefaultTimeout(90000);monitor(phone);
@@ -165,6 +169,7 @@ try{
   await phone.locator('#pause').click();await phone.locator('#quit').click();
  }
  await mobile.close();
+ console.log('Touch, multitouch and responsive portrait/landscape checks passed.');
 
  // Recovery checks use fresh contexts, so the installed offline shell cannot mask failures.
  const recovery=await browser.newContext({viewport:{width:1000,height:650}});

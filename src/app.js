@@ -125,4 +125,9 @@ function frame(now){if(shownError)return;try{
 async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)seed=sharedSeed;await stream.prime(seed);run=new Run(seed,gear,'zen',stream);renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';updateDaily();show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
 requestAnimationFrame(boot);
 
-if('serviceWorker' in navigator&&isSecureContext)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&isSecureContext){
+ const register=()=>navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ // The recoverable bootstrap imports this module asynchronously. It can arrive
+ // after window.load, so registration must handle an already loaded document.
+ if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});
+}
