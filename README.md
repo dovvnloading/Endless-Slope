@@ -55,7 +55,7 @@ The **Share this mountain** action on the results screen copies a link to the sa
 
 After a successful online visit, the service worker caches the complete app, including its terrain worker, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
 
-Each release uses a separate, complete cache. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
+Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
 
 ## Run locally
 
@@ -86,6 +86,8 @@ STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ npm run test:browser
 ```
 
 The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
+
+The upgrade test exercises a release transition with a deliberately fresh HTTP cache. It checks that the old open client keeps its coherent shell while the new offline cache receives current files, and that saved data survives activation.
 
 ## Publishing to GitHub Pages
 
@@ -118,6 +120,8 @@ The living mountain includes five blended regions, procedural conifers, clearing
 **0.5.0 — Into the Alps** adds the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
 
 **0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation, sound, and personal ghosts.
+
+**0.5.1** ensures a new offline release fetches current files instead of copying an older revision from the browser's HTTP cache. It preserves open descents and saved data while the new shell waits to activate.
 
 ## License
 
