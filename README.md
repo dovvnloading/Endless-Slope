@@ -23,7 +23,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
-Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
@@ -43,6 +43,14 @@ Open Preferences to choose the mountain's regional lighting, alpine day, golden 
 
 Lens character controls optical bloom, warm halation, subtle flare, peripheral depth of field, and the film treatment. Switch Optical effects off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
 
+### Sound and score
+
+Endless Slope has an original instrumental score and a full layer of recorded sound. Base camp has a calm piano and strings theme. Endless and Daily descents alternate between two flowing downtempo pieces, and Zen has its own beatless ambient piece. Pieces crossfade when you change mode and loop seamlessly on long runs. Pausing softens the music instead of stopping it.
+
+On the slope, wind and air rush build with speed and tuck. Your edge sounds different on packed snow, fresh powder, and ice. Jumps, landings, spins, close calls, trail markers, stumbles, braking, new regions, and photographs each have their own sounds. Consecutive trail markers climb a small scale. Most sounds have several takes, so they vary from one moment to the next.
+
+Choose **Sound** in Preferences to switch everything on or off, then set **Music** and **Effects** volumes separately. The sound button at the top of the screen mutes everything. Browsers start audio only after you interact with the page, so the score begins on your first tap, click, or key press.
+
 ## Photo Studio and shared mountains
 
 Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Choose an Alpine or Classic composition, adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving the studio restores your riding conditions.
@@ -53,7 +61,7 @@ The **Share this mountain** action on the results screen copies a link to the sa
 
 ## Offline play and updates
 
-After a successful online visit, the service worker caches the complete app, including its terrain worker, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
+After a successful online visit, the service worker caches the complete app, including its terrain worker and about 10 MB of music and sound, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
 
 Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The footer displays the build version; the deployed `release.json` identifies its source commit.
 
@@ -111,18 +119,22 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/camera.js`: steady Alpine perspective and Classic orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
-- `src/app.js`: input, game states, audio, persistence, and interface integration.
+- `src/audio.js`: Web Audio mixer, crossfading music decks, speed- and surface-driven ambience loops, and varied one-shot sounds.
+- `src/app.js`: input, game states, sound scenes, persistence, and interface integration.
+- `assets/audio/`: the score (`music/`) and sound effects (`sfx/`), encoded as MP3.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
 - `styles.css`: responsive alpine interface.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
-**0.5.0 — Into the Alps** adds the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
-
-**0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation, sound, and personal ghosts.
+**0.6.0 — Alpine Sound** adds an original score for base camp, the descent, and Zen, plus recorded wind, edge, and impact sounds that follow your speed, the snow surface, and every jump, landing, and marker. Preferences have separate music and effects volume. The offline shell now includes the audio, and the service worker answers byte-range requests so music streams offline.
 
 **0.5.1** ensures a new offline release fetches current files instead of copying an older revision from the browser's HTTP cache. It preserves open descents and saved data while the new shell waits to activate.
 
+**0.5.0 — Into the Alps** added the Alpine panorama, world-anchored mountain ranges, a sky that follows the light and weather, open powder meadows, level glacial lakes, exposed granite, and temporary camera choices in Photo Studio. Distant geometry joins the physical slope at every boundary vertex, with bounded worker prefetch and a deterministic fallback. The release updates the complete offline shell.
+
+**0.4.0 — Alpine Reverie** introduced sculpted spruce and granite, pitched cabin roofs, contoured equipment, snow relief and ice highlights, softer shadows, and smoother rendering. **0.3.0 — Into the Wilderness** added richer atmosphere and a more forgiving ride. Future work can build on this landscape with richer carving animation and personal ghosts.
+
 ## License
 
-Source is licensed under **AGPL-3.0**; see [LICENSE](LICENSE). No third-party art assets are bundled.
+Source is licensed under **AGPL-3.0**; see [LICENSE](LICENSE). No third-party art assets are bundled. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.

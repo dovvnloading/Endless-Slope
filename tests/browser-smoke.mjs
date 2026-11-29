@@ -173,6 +173,9 @@ try{
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);
  assert.ok(cached.includes(basePath+'src/terrain.worker.js'));assert.ok(cached.includes(basePath+'src/camera.js'));assert.ok(cached.includes(basePath+'src/boot.js'));assert.ok(cached.includes(basePath+'assets/icons/icon-192.png'));
+ assert.ok(cached.includes(basePath+'assets/audio/music/basecamp.mp3'));assert.ok(cached.includes(basePath+'assets/audio/sfx/wind-loop.mp3'));
+ // Music streams through media elements, which ask the offline shell for byte ranges.
+ assert.deepEqual(await page.evaluate(async path=>{const r=await fetch(path,{headers:{Range:'bytes=100-199'}});return [r.status,r.headers.get('content-range')?.startsWith('bytes 100-199/'),(await r.arrayBuffer()).byteLength]},basePath+'assets/audio/music/zen.mp3'),[206,true,100]);
  assert.equal(await page.evaluate(async ({name,path})=>{const live=await fetch(path),cache=await caches.open(name),saved=await cache.match(path);return (await live.text())===(await saved.text())},{name:'endless-slope-'+version,path:basePath+'src/world.js'}),true);
  await desktop.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await ready(page);
  await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
