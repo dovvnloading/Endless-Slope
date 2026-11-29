@@ -1,6 +1,6 @@
 // Explicit, small articulated rig. Parts share one root transform; joints are
 // solved in rider-local coordinates so equipment, boots, knees and hands stay connected.
-import {Builder} from './assets.js';
+import {Builder,rgb} from './assets.js';
 import {norm,cross,sub} from './math.js';
 import {clamp} from './world.js';
 export const IDENTITY3=new Float32Array([1,0,0,0,1,0,0,0,1]);
@@ -15,14 +15,42 @@ function bone(a,b,rest,yawAngle=0){
  const f=norm(cross(right,up));
  return new Float32Array([...right,...mul(up,l/rest),...f])
 }
+// Tapered equipment with raised tips and separate base / edge materials.
+// The existing articulation, bindings and collision footprint are unchanged.
+function deck(b,x,rows,top){
+ const edge=rgb('9aaeb4'),bottom=rgb('443d36'),c=rgb(top);
+ for(let i=0;i<rows.length-1;i++){
+  const [z,w,y]=rows[i],[zz,ww,yy]=rows[i+1];
+  const a=[x-w/2,y,z],d=[x+w/2,y,z],e=[x+ww/2,yy,zz],f=[x-ww/2,yy,zz];
+  const n=norm([0,zz-z,y-yy]);
+  b.quad(a,f,e,d,n,c);
+  const low=p=>[p[0],p[1]-.065,p[2]],al=low(a),dl=low(d),el=low(e),fl=low(f);
+  b.quad(al,dl,el,fl,[0,-1,0],bottom);
+  b.quad(al,fl,f,a,[-1,0,0],edge);b.quad(d,e,el,dl,[1,0,0],edge);
+  if(i===0)b.quad(a,d,dl,al,[0,0,-1],edge);
+  if(i===rows.length-2)b.quad(f,fl,el,e,[0,0,1],edge);
+ }
+}
+// The rounded helmet is smooth shaded so it catches a single broad highlight.
+function helmet(b){
+ const center=[0,.285,0],r=[.223,.23,.218],c=rgb('3b514b'),s=16,rings=10;
+ const vertex=(j,i)=>{const t=Math.PI*j/rings,a=2*Math.PI*i/s,v=[Math.sin(t)*Math.cos(a),Math.cos(t),Math.sin(t)*Math.sin(a)];
+  return [v.map((q,k)=>center[k]+q*r[k]),norm(v.map((q,k)=>q/r[k]))]};
+ const put=(j,i)=>{const [p,n]=vertex(j,i);b.v(p,n,c)};
+ for(let j=0;j<rings;j++)for(let i=0;i<s;i++){
+  if(j>0){put(j,i);put(j+1,i);put(j,i+1)}
+  if(j<rings-1){put(j,i+1);put(j+1,i);put(j+1,i+1)}
+ }
+}
 export function createRiderParts(){
  const map=new Map(),put=(key,fn)=>{const b=new Builder();fn(b);map.set(key,b.finish())};
  put('board',b=>{
-  b.box(0,.03,0,.43,.085,1.49,'barkDark').box(0,.105,0,.45,.035,1.52,'rust').box(0,.125,-.65,.38,.055,.25,'cream').box(0,.125,.65,.38,.055,.25,'cream');
+  deck(b,0,[[-.80,.03,.23],[-.74,.27,.18],[-.63,.44,.14],[-.30,.43,.13],[0,.38,.13],[.30,.43,.13],[.63,.44,.14],[.74,.27,.18],[.80,.03,.23]],'bd7058');
+  for(const z of [-.52,.52])b.box(0,.14,z,.37,.018,.16,'cream');
   b.box(0,.17,0,.34,.025,.82,'pineDark');for(const z of [-.37,.37])b.box(0,.15,z,.38,.075,.23,'charcoal');
   b.box(-.13,.151,-.45,.055,.015,.32,'gold').box(.12,.151,.44,.045,.015,.30,'gold');
  });
- put('skis',b=>{for(const x of [-.20,.20]){b.box(x,.035,0,.112,.062,1.62,'barkDark').box(x,.09,0,.11,.035,1.56,'cream').box(x,.125,-.70,.092,.055,.18,'rust').box(x,.12,.66,.092,.065,.22,'rust').box(x,.135,0,.145,.09,.33,'charcoal')}});
+ put('skis',b=>{for(const x of [-.20,.20]){deck(b,x,[[-.84,.022,.18],[-.76,.11,.13],[-.59,.12,.12],[-.25,.092,.12],[0,.085,.12],[.35,.10,.12],[.65,.128,.13],[.78,.11,.18],[.84,.022,.23]],'e9dac1');b.box(x,.135,0,.145,.09,.33,'charcoal')}});
  put('boot',b=>{b.box(0,0,.04,.25,.13,.38,'barkDark').box(0,.115,.03,.23,.17,.34,'charcoal').box(0,.225,-.05,.21,.14,.22,'pineDark');b.box(0,.18,.13,.19,.045,.11,'cream')});
  put('shin',b=>{b.box(0,0,0,.22,.39,.23,'pineDark').box(0,.24,.06,.21,.12,.15,'46564b')});
  put('thigh',b=>{b.box(0,0,0,.25,.43,.26,'pineDark').box(0,.11,.12,.21,.23,.07,'46564b')});
@@ -35,7 +63,7 @@ export function createRiderParts(){
  put('upper-arm',b=>{b.box(0,0,0,.19,.31,.22,'rust').box(0,.03,0,.22,.10,.23,'9c513f')});
  put('forearm',b=>{b.box(0,0,0,.18,.25,.19,'rust').box(0,.18,0,.20,.095,.20,'cream').box(0,.25,0,.20,.16,.20,'charcoal')});
  put('head',b=>{
-  b.box(0,0,0,.27,.12,.29,'cream').box(0,.09,0,.43,.37,.42,'pineDark').box(0,.39,0,.35,.10,.35,'rust').box(0,.47,0,.24,.06,.25,'cream');
+  b.box(0,0,0,.27,.12,.29,'cream');helmet(b);b.box(0,.39,.11,.22,.025,.16,'rust');
   b.box(0,.18,.19,.42,.17,.095,'charcoal').box(0,.205,.25,.33,.10,.042,'a5c0c2').box(.08,.25,.279,.13,.027,.015,'e7e4ce');
   b.box(-.22,.18,0,.055,.12,.23,'cream').box(.22,.18,0,.055,.12,.23,'cream');
  });

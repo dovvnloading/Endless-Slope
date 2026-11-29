@@ -8,9 +8,9 @@ export function terrain(index,seed,step=2){
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
   const x=-HALF+i*dx,z=z0+j*dz,y=height(x,z,seed),normal=norm([height(x-.25,z,seed)-height(x+.25,z,seed),.5,height(x,z-.25,seed)-height(x,z+.25,seed)]);
   const m=surfaceWeights(x,z,seed),bio=biome(z),r=hash(Math.floor(x),Math.floor(z),seed+23),edge=clamp((Math.abs(x-route(z,seed))-16)/48,0,1);
-  const packed=[.879,.895,.865],powder=[.925,.929,.904],ice=[.725,.799,.824];
+  const packed=[.895,.913,.925],powder=[.945,.951,.956],ice=[.675,.767,.838];
   let col=packed.map((v,k)=>v+(powder[k]-v)*m.powder);col=col.map((v,k)=>v+(ice[k]-v)*m.ice);
-  const noise=(r-.5)*.024;col=col.map((v,k)=>v+noise-edge*.018+(bio===2?(k===2?.013:-.005):0));
+  const noise=(r-.5)*.012;col=col.map((v,k)=>v+noise-edge*.025+(bio===2?(k===2?.013:-.005):0));
   grid.set([x,y,z,...normal,...col],(j*stride+i)*9);
  }
  const vertices=new Float32Array(nx*nz*54);let p=0;

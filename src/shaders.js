@@ -70,6 +70,15 @@ float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
  return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
 }
+// Filter sub-pixel noise before sampling it. The texture is anchored to
+// world space rather than the camera, including during frozen photo zoom.
+float filteredNoise(vec2 p){
+ float footprint=max(length(dFdx(p)),length(dFdy(p)));
+ return mix(noise(p),.5,smoothstep(.28,1.15,footprint));
+}
+float snowRelief(vec2 p){
+ return filteredNoise(p*.48)*.52+filteredNoise(p*1.8)*.31+filteredNoise(p*5.8)*.17;
+}
 float vein(vec2 p){
  vec2 q=p+vec2(noise(p*.61),noise(p*.47+13.0))*.54;
  float a=abs(fract(q.x+q.y*.42)-.5),b=abs(fract(q.y-q.x*.21)-.5);
@@ -83,12 +92,12 @@ float trackHeight(vec2 uv){vec2 t=trackAt(uv);return t.g*.085-t.r*.11;}
 float shadow(vec3 n){
  vec3 p=vLight.xyz/vLight.w*.5+.5;
  if(p.x<0.001||p.x>0.999||p.y<0.001||p.y>0.999||p.z<0.0||p.z>1.0)return 1.0;
- float bias=max(.00045,.0019*(1.0-dot(n,uSun))),s=0.0;
+ float bias=max(.00043,.00165*(1.0-dot(n,uSun))),s=0.0,radius=mix(1.15,1.8,uCloud);
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-  float d=texture(uShadow,p.xy+vec2(float(x),float(y))*uShadowTexel).r;
+  float d=texture(uShadow,p.xy+vec2(float(x),float(y))*uShadowTexel*radius).r;
   s+=step(p.z-bias,d);
  }
- return mix(1.0,s/9.0,uShadowStrength);
+ float edge=min(min(p.x,1.0-p.x),min(p.y,1.0-p.y));return mix(1.0,s/9.0,uShadowStrength*smoothstep(.002,.035,edge));
 }
 float visibilityAt(vec3 world){
  vec4 clip=uLightVP*vec4(world,1.0);vec3 p=clip.xyz/clip.w*.5+.5;
@@ -103,36 +112,50 @@ void main(){
   float tx=(trackHeight(tuv+vec2(uTrackTexel,0.0))-trackHeight(tuv-vec2(uTrackTexel,0.0)))*.55/uTrackSpan/uTrackTexel;
   float tz=(trackHeight(tuv+vec2(0.0,uTrackTexel))-trackHeight(tuv-vec2(0.0,uTrackTexel)))*.55/uTrackSpan/uTrackTexel;
   n=normalize(n+vec3(-tx,0.0,-tz));
-  float grain=hash(floor(vWorld.xz*9.0)),fine=hash(floor(vWorld.xz*22.0));
-  base*=.978+grain*.044;
-  float crystalline=step(.994,fine)*(.30+.70*pow(max(dot(n,normalize(uSun+normalize(uCamera-vWorld))),0.0),9.0));
-  base+=vec3(.13,.15,.17)*crystalline*(1.0-uCloud*.6);
-  float powder=noise(vWorld.xz*.39)*.63+noise(vWorld.xz*1.52)*.25+noise(vWorld.xz*5.1)*.12;
-  base*=.93+powder*.13;
-  float ripples=sin(vWorld.x*.85+vWorld.z*3.7+noise(vWorld.xz*.29)*4.7);
-  base+=powder*pow(max(ripples,0.0),3.0)*.018;
-  base+=sin(vWorld.x*.42+vWorld.z*.82)*sin(vWorld.z*.43)*.017;
-  base+=sin(vWorld.x*1.3+vWorld.z*4.4+sin(vWorld.x*.38)*3.0)*.007;
-  base+=sin(vWorld.x*.24+sin(vWorld.z*.12)*1.8)*sin(vWorld.z*.29+vWorld.x*.06)*.014;
-  float ice=smoothstep(.028,.09,vColor.b-vColor.r),cracks=vein(vWorld.xz*.63)*ice;
-  base=mix(base,base*vec3(.95,1.01,1.035)+.018*grain,ice*.50);
-  base=mix(base,base*vec3(.64,.80,.89),cracks*.32)+cracks*vec3(.016,.020,.022);
+  vec2 p=vWorld.xz;
+  float relief=snowRelief(p),macro=filteredNoise(p*.065),grain=filteredNoise(p*12.0);
+  // Broad wind-packed ripples and irregular drifts, with fine crystals that
+  // fade out instead of sparkling incoherently below the pixel footprint.
+  float wind=sin(p.x*.86+p.y*3.3+filteredNoise(p*.23)*4.8);
+  float wave=sin(p.x*.24+p.y*.38+filteredNoise(p*.09)*5.0);
+  float softSnow=.90+relief*.13+macro*.055+wave*.009;
+  base*=softSnow+(grain-.5)*.024;
+  float gx=filteredNoise((p+vec2(.09,0.0))*1.8)-filteredNoise((p-vec2(.09,0.0))*1.8);
+  float gz=filteredNoise((p+vec2(0.0,.09))*1.8)-filteredNoise((p-vec2(0.0,.09))*1.8);
+  n=normalize(n+vec3(-gx*.20,0.0,-gz*.20)+vec3(.008,0.0,.030)*wind);
+  float ice=smoothstep(.045,.135,vColor.b-vColor.r);
+  float cracks=vein(p*.63)*ice*(1.0-smoothstep(.45,1.3,max(length(dFdx(p*.63)),length(dFdy(p*.63)))));
+  base=mix(base,base*vec3(.89,1.015,1.07)+grain*.016,ice*.68);
+  base=mix(base,base*vec3(.66,.77,.84),cracks*.37)+cracks*vec3(.012,.018,.024);
+  float footprint=max(length(dFdx(p*15.0)),length(dFdy(p*15.0)));
+  float crystal=smoothstep(.985,.999,hash(floor(p*15.0)))*(1.0-smoothstep(.18,.8,footprint));
+  vec3 halfDir=normalize(uSun+normalize(uCamera-vWorld));
+  base+=vec3(.12,.15,.18)*crystal*pow(max(dot(n,halfDir),0.0),12.0)*(1.0-uCloud*.8);
   base=mix(base,base*vec3(.66,.76,.85),track.r*.54);
-  base=mix(base,vec3(.94,.94,.91),track.g*.72);
+  base=mix(base,vec3(.94,.96,.97),track.g*.66);
  }
  if(vEmission>.0)base/=max(max(base.r,max(base.g,base.b)),1.0);
  float nl=max(dot(n,uSun),0.0),shade=shadow(n);
- vec3 ambient=uAmbientColor*(.70+.30*max(n.y,0.0));
- vec3 lit=base*(ambient+uSunColor*nl*shade*uLightStrength);
+ // Sky and snow-bounce light preserve detail under branches and on shadowed
+ // faces. Soft cloud banks modulate direct light only, not emissive windows.
+ float skyFacing=.5+.5*n.y;
+ vec3 ambient=uAmbientColor*(.66+.34*skyFacing);
+ float cloudBank=noise(vWorld.xz*.033+vec2(uTime*.008,-uTime*.004));
+ float direct=mix(1.0,.70+.30*smoothstep(.24,.77,cloudBank),uCloud);
+ vec3 lit=base*(ambient+uSunColor*nl*shade*uLightStrength*direct);
  lit+=base*vec3(.065,.060,.055)*max(-n.y,0.0);
  if(uKind<.5){
   vec3 h=normalize(uSun+normalize(uCamera-vWorld));
-  float spec=pow(max(dot(n,h),0.0),32.0);
-  lit+=uSunColor*.028*spec*shade*(1.0-uCloud*.5);
+  float ice=smoothstep(.045,.135,vColor.b-vColor.r);
+  float spec=pow(max(dot(n,h),0.0),mix(18.0,68.0,ice));
+  float grazing=pow(1.0-max(dot(n,normalize(uCamera-vWorld)),0.0),3.0);
+  lit+=uSunColor*mix(.025,.085,ice)*spec*shade*(1.0-uCloud*.7);
+  lit+=base*uAmbientColor*grazing*mix(.028,.066,ice);
  }
  if(uKind>.5&&uKind<1.5){
-  float detail=hash(floor(vWorld.xz*9.0)+floor(vWorld.y*9.0));
-  lit*=.96+detail*.08;
+  float detail=filteredNoise(vWorld.xz*6.0+vWorld.y*vec2(2.1,3.7));
+  float strata=filteredNoise(vWorld.xz*.8+vec2(vWorld.y*1.8,vWorld.y*.35));
+  lit*=.94+detail*.07+strata*.06;
  }
  // Four bounded local lights turn windows and trail lanterns into warm pools.
  // Their height and normal term keep vertical faces and snow responding differently.
@@ -151,7 +174,7 @@ void main(){
   lit=mix(lit,lit+vec3(.28,.40,.45),uRecovery*(.12+rim*.18));
  }
  float distance=length((vWorld-uCamera).xz);
- float haze=smoothstep(27.0,105.0,distance)*(.19+.08*uCloud);
+ float haze=smoothstep(22.0,90.0,distance)*(.16+.21*uCloud);
  lit=mix(lit,uMistColor,haze);
  if(uAtmosphere>.05){
   vec3 ray=normalize(uCamera-vWorld),scatter=vec3(0.0);
@@ -200,10 +223,10 @@ in float vSoft;
 out vec4 color;
 void main(){
  vec2 p=abs(gl_PointCoord-.5);
- float edge=max(p.x,p.y);
+ float d0=length(p)*2.0;
  if(vSoft<.5){
-  if(edge>.49||p.x+p.y>.79)discard;
-  color=vec4(vColor.rgb,vColor.a*(1.0-smoothstep(.27,.5,edge)));
+  if(d0>1.0)discard;
+  color=vec4(vColor.rgb,vColor.a*(1.0-smoothstep(.38,1.0,d0)));
  }else{
   float d=length(p)*2.0;
   float a=exp(-d*d*3.8)*(1.0-smoothstep(.68,1.0,d));
@@ -240,14 +263,14 @@ uniform vec3 uGrade;
 uniform float uSaturation;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec2 snapUV(vec2 uv){return (floor(uv*uSize)+.5)/uSize;}
-vec3 scene(vec2 uv){return texture(uScene,snapUV(uv)).rgb;}
+vec3 scene(vec2 uv){return texture(uScene,clamp(uv,vec2(0.0),vec2(1.0))).rgb;}
 float dep(vec2 uv){return texture(uDepth,snapUV(uv)).r;}
 float aperture(vec2 p){
  p=abs(p);
  return max(p.y,dot(p,vec2(.866025,.5)));
 }
 void main(){
- vec2 uv=snapUV(vUV),px=1.0/uSize;
+ vec2 uv=vUV,px=1.0/uSize;
  vec3 c=scene(uv);
  float d=dep(uv);
  if(uFX>.1&&d<.9999){
@@ -297,7 +320,7 @@ void main(){
   c=(c-.5)*(1.025+.015*uNight)+.5;
   float vignette=1.0-smoothstep(.30,.79,length((vUV-.5)*vec2(.93,1.0)))*(.13+.045*uNight);
   c*=vignette;
-  c+=(hash(floor(vUV*uSize))-.5)*.004;
+  c+=(hash(floor(vUV*uSize))-.5)*.002;
  }
  c*=exp2(uExposure);
  color=vec4(clamp(c,0.0,1.0),1.0);

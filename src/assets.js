@@ -26,16 +26,40 @@ function tuft(v){const b=new Builder();for(let j=0;j<7;j++){const x=(hash(j,v,12
 function cabin(){
  const b=new Builder();b.box(0,0,0,4.8,.35,4.2,'rockDark');b.box(0,.34,0,4.35,2.45,3.7,'woodDark');
  for(let j=0;j<9;j++){b.box(0,.37+j*.26,0,4.47,.15,3.79,j%2?'wood':'8c6b50')}
- for(let i=0;i<5;i++){const y=2.78+i*.30,w=5.25-i*.88;b.box(0,y,0,w,.31,4.65,'barkDark');b.box(0,y+.28,0,w+.12,.14,4.82,'snow');}
+ // Timber gables and a continuous pitched roof, with a thick irregular snow
+ // blanket. The footprint and chimney location remain unchanged.
+ for(const side of [-1,1]){
+  const front=side*1.86;
+  b.tri([-2.18,2.77,front],[2.18,2.77,front],[0,4.20,front],[0,0,side],rgb('805e46'));
+ }
+ for(const side of [-1,1]){
+  const x=side*2.70,peak=4.29,eave=2.78,n=[side*.488,.873,0];
+  b.quad([0,peak,-2.42],[x,eave,-2.42],[x,eave,2.42],[0,peak,2.42],n,rgb('4b4540'));
+  b.quad([x,eave-.13,-2.42],[x,eave,-2.42],[x,eave,2.42],[x,eave-.13,2.42],[side,0,0],rgb('624d3e'));
+  for(let j=0;j<12;j++){
+   const z0=-2.50+j*5/12,z1=z0+5/12;
+   const edge=z=>side*(2.72+.05*Math.sin(z*8+side));
+   const rim=z=>eave+.085+.035*Math.cos(z*8+side);
+   const ridge=peak+.15;
+   const col=rgb(j%3===0?'e4edf0':'f1f3ed');
+   b.quad([0,ridge,z0],[edge(z0),rim(z0),z0],[edge(z1),rim(z1),z1],[0,ridge,z1],n,col);
+   b.quad([edge(z0),rim(z0),z0],[edge(z0),eave-.035,z0],[edge(z1),eave-.035,z1],[edge(z1),rim(z1),z1],[side,0,0],rgb('cfdee0'));
+  }
+  for(const end of [-1,1]){
+   const z=end*2.42;
+   b.quad([0,peak-.14,z],[x,eave-.14,z],[x,eave+.02,z],[0,peak+.02,z],[0,0,end],rgb('59483b'));
+  }
+ }
+ b.box(0,4.25,0,.15,.14,4.98,'snowLight');
  b.box(1.12,3.25,-.77,.52,1.62,.52,'granite').box(1.12,4.83,-.77,.73,.17,.73,'snow');
  for(const x of [-1.35,1.35]){b.box(x,1.18,1.91,.91,.91,.10,'woodDark').box(x,1.24,1.98,.66,.69,.08,[2.2,1.25,.5]).box(x,1.25,2.04,.065,.68,.07,'woodDark');b.box(x,1.54,2.04,.69,.065,.07,'woodDark').box(x,1.13,2.07,1.0,.13,.26,'wood').box(x,1.24,2.11,1.03,.10,.29,'snowLight');}
  b.box(0,.38,1.97,.82,1.51,.13,'barkDark').box(.25,1.03,2.05,.07,.08,.07,'gold').box(0,.12,2.34,1.4,.17,.65,'wood').box(0,.29,2.18,1.3,.12,.44,'snow');
  // Hand-built details remain one instanced mesh: corner joinery, frosted gable,
  // shutters, tucked firewood, and irregular eave snow rather than new draws.
  for(const x of [-2.08,2.08])for(let j=0;j<8;j++)b.box(x,.39+j*.29,1.87,.30,.20,.22,j%2?'barkDark':'wood');
- b.box(0,2.95,2.34,.63,.61,.10,'woodDark').box(0,3.03,2.40,.43,.42,.04,[1.8,.95,.30]).box(0,3.0,2.44,.055,.47,.04,'barkDark').box(0,3.22,2.44,.45,.055,.04,'barkDark');
+ b.box(0,2.95,1.89,.63,.61,.10,'woodDark').box(0,3.03,1.95,.43,.42,.04,[1.8,.95,.30]).box(0,3.0,1.99,.055,.47,.04,'barkDark').box(0,3.22,1.99,.45,.055,.04,'barkDark');
  for(const x of [-1.35,1.35])for(const side of [-1,1])b.box(x+side*.55,1.23,1.98,.20,.76,.10,'pineDark').box(x+side*.55,1.39,2.04,.21,.055,.035,'pineLight');
- for(let j=0;j<9;j++){const x=-2.43+j*.60,h=.10+hash(j,31,909)*.30;b.box(x,2.70-h,2.43,.055,h,.07,'c7dce0');if(j%2===0)b.box(x,2.92,2.28,.27,.10,.40,'snowLight')}
+ for(const side of [-1,1])for(let j=0;j<11;j++){const z=-2.28+j*.45,h=.07+hash(j,31,909+side)*.26;b.box(side*2.67,2.76-h,z,.045,h,.055,'c7dce0')}
  for(let j=0;j<7;j++){const x=-1.84+(j%3)*.27,y=.37+Math.floor(j/3)*.23;b.box(x,y,-1.91,.22,.20,.62,'barkDark').box(x,y+.025,-2.23,.17,.15,.025,j%2?'cream':'wood')}
  b.box(-1.55,1.02,-1.91,1.15,.16,.69,'snow').box(1.12,4.69,-.77,.79,.09,.79,'charcoal');
  b.box(.69,1.74,2.08,.075,.28,.09,'charcoal').box(.69,1.61,2.11,.17,.20,.15,[2.2,1.25,.5]).box(.69,1.82,2.11,.24,.055,.20,'barkDark');

@@ -7,7 +7,7 @@ import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
 import {terrain} from './terrain.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
+const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:640,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:900,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
@@ -79,9 +79,9 @@ export class Renderer{
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
   this.canvas.width=w;this.canvas.height=h;this.canvasWidth=w;this.canvasHeight=h;
-  const a=w/h;this.h=Math.min(h,q.h);this.w=Math.max(2,Math.round(this.h*a));if(this.w>1440){this.h=Math.round(1440/a);this.w=1440}
+  const a=w/h;this.h=Math.min(h,q.h);this.w=Math.max(2,Math.round(this.h*a));const maxWidth=this.quality==='ultra'?1920:1440;if(this.w>maxWidth){this.h=Math.max(2,Math.round(maxWidth/a));this.w=maxWidth}
   if(this.target){g.deleteFramebuffer(this.target);g.deleteTexture(this.sceneTex);g.deleteTexture(this.sceneDepth);for(const b of this.bloomTargets||[]){g.deleteFramebuffer(b.fb);g.deleteTexture(b.tex)}g.deleteFramebuffer(this.shadowFB);g.deleteTexture(this.shadowTex)}
-  this.target=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.target);this.sceneTex=makeTexture(g,this.w,this.h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);
+  this.target=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.target);this.sceneTex=makeTexture(g,this.w,this.h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.LINEAR);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);
   this.sceneDepth=makeTexture(g,this.w,this.h,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.sceneDepth,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Scene framebuffer is incomplete');
   this.bw=Math.max(2,Math.floor(this.w/2));this.bh=Math.max(2,Math.floor(this.h/2));this.bloomTargets=[];
   for(let i=0;i<2;i++){const fb=g.createFramebuffer(),tex=makeTexture(g,this.bw,this.bh,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.LINEAR);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Bloom framebuffer is incomplete');this.bloomTargets.push({fb,tex})}
@@ -145,9 +145,8 @@ export class Renderer{
   const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0;
   this.particlesStep(run,dt,active,events,weather);
   const {lookX,lookZ,vh}=camera,aspect=this.w/this.h,cy=height(lookX,lookZ,run.seed);
-  const target=[lookX,cy,lookZ],eye=[lookX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
-  // Quantize camera projection translation to the internal pixel grid.
-  vp[12]=Math.round(vp[12]*this.w*.5)/(this.w*.5);vp[13]=Math.round(vp[13]*this.h*.5)/(this.h*.5);
+  const target=[lookX,cy,lookZ],eye=[lookX,cy+62,lookZ+29];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
+  // Smooth sub-pixel camera motion replaces the old pixel-grid snapping.
   const center=[lookX,cy,lookZ],le=center.map((v,i)=>v+sun[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
   const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
   for(const m of this.riderMeshes.values())m.instances(riderInstance);
@@ -194,7 +193,7 @@ export class Renderer{
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.bloomTargets[1].tex);g.uniform1i(post.uBloom,3);
   g.uniform2f(post.uSize,this.w,this.h);g.uniform1f(post.uFX,this.fx?1:0);g.uniform1f(post.uLens,lens*(this.reduced?.55:1));g.uniform1f(post.uDOF,!this.reduced&&(this.quality==='high'||this.quality==='ultra')?lens:0);
   const ry=height(run.x,run.z,run.seed)+run.air+1.0,focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])*.5+.5;
-  const lightDirection=norm([sun[0],sun[1]*.359-sun[2]*.933,0]);
+  const cameraLength=Math.hypot(62,29),lightDirection=norm([sun[0],sun[1]*29/cameraLength-sun[2]*62/cameraLength,0]);
   g.uniform2f(post.uLightUV,.5+lightDirection[0]*.68,.5+lightDirection[1]*.68);
   g.uniform3fv(post.uLightTint,weather.key);g.uniform3fv(post.uGrade,weather.grade);g.uniform1f(post.uSaturation,weather.saturation);g.uniform1f(post.uNight,weather.night);g.uniform1f(post.uFlare,weather.flare);
   g.uniform1f(post.uFocus,focus);g.uniform1f(post.uExposure,this.photo?.exposure||0);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;

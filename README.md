@@ -99,7 +99,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 ## Architecture and scope
 
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
-- `src/renderer.js`: WebGL 2 renderer, orthographic camera, voxel geometry, directional shadows, pixel render target, particles, and optical composite.
+- `src/renderer.js`: WebGL 2 renderer, orthographic camera, sculpted procedural geometry, directional shadows, filtered render target, particles, and optical composite.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
 - `src/app.js`: input, game states, audio, persistence, and interface integration.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
@@ -107,7 +107,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
-**0.3.0 — Into the Wilderness** adds a richer mountain atmosphere and a more forgiving ride. The next milestone is **The Mountain Remembers**: recorded runs and personal ghosts, distinct route choices, and a broader physical-device performance pass before adding more effects.
+**0.4.0 — Alpine Reverie** introduces sculpted snow-laden spruce and granite, pitched cabin roofs, contoured equipment, filtered snow relief and ice highlights, softer shadows, and smoother high-resolution rendering. Existing seeded terrain, handling, collisions, and offline play are preserved. **0.3.0 — Into the Wilderness** added a richer mountain atmosphere and a more forgiving ride. The next milestone is **The Mountain Remembers**: recorded runs and personal ghosts, distinct route choices, and a broader physical-device performance pass before adding more effects.
 
 ## License
 

@@ -2,7 +2,7 @@
 // removes interior faces and merges coplanar rectangles of the same material.
 import {hash,clamp} from './world.js';
 const TAU=Math.PI*2;
-const PALETTE=['000000','465f4c','384f41','30453a','58705a','7e9080','b8c9c8','dbe4df','ecece1','f1edde','69574a','89705b','636f6b','7d8883','969c8d','a8b3ad','59645e','879371','a29472','c6bd9e','5a483c','745d47'];
+const PALETTE=['000000','3b584c','2c473e','263b36','52715e','819789','b9d0d7','dae6e9','edf3f1','f9f8f1','69574a','89705b','636f6b','7d8883','969c8d','a8b3ad','59645e','879371','a29472','c6bd9e','5a483c','745d47'];
 const color=idx=>{const h=PALETTE[idx];return [parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255]};
 class Volume {
  constructor(nx,ny,nz,step){this.d=[nx,ny,nz];this.step=step;this.data=new Uint8Array(nx*ny*nz);this.origin=[-nx*step/2,0,-nz*step/2]}
@@ -32,59 +32,64 @@ class Volume {
   return new Float32Array(out);
  }
 }
-export function spruce(variant,lod=false){
- const seed=371+variant*19,step=lod?.28:.145,h=4.25+variant*.29,rad=1.38+(variant%3)*.20;
- const nx=Math.ceil((rad*2+.9)/step)|1,ny=Math.ceil((h+.8)/step),vol=new Volume(nx,ny,nx,step);
- const branches=[];
- const rings=lod?7:9;
- for(let j=0;j<rings;j++){
-  const t=j/(rings-1),y=.68+t*(h-.96),reach=rad*Math.pow(1-t,.72)+.10;
-  const n=lod?5:6+(j%2);let phase=hash(variant,j,seed)*TAU;
-  for(let k=0;k<n;k++){
-   const angle=phase+k*TAU/n+(hash(j,k,seed+2)-.5)*.34;
-   const r=reach*(.78+hash(j,k,seed+4)*.34);
-   branches.push({y:y+(hash(j,k,seed+5)-.5)*.25,r,dx:Math.cos(angle),dz:Math.sin(angle),width:(.30+.25*(1-t))*(.88+hash(j,k,seed+6)*.25),droop:.22+.13*(1-t)});
-  }
+// Sculpted radial meshes for exposed alpine scenery. The remaining small
+// props retain greedy voxel meshes. Rings share positions across sectors,
+// so foliage and rock silhouettes have no cracks or axis-aligned stair steps.
+function radial(out,rings,segments,shape,material){
+ const rows=rings.map(([r,y],j)=>Array.from({length:segments},(_,i)=>shape(r,y,i*TAU/segments,j,i)));
+ const tri=(a,b,c,col)=>{
+  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
+  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;
+  const normal=n.map(x=>x/l);
+  for(const p of [a,b,c])out.push(...p,...normal,...col);
+ };
+ for(let j=0;j<rows.length-1;j++)for(let i=0;i<segments;i++){
+  const k=(i+1)%segments,a=rows[j][i],b=rows[j+1][i],c=rows[j+1][k],d=rows[j][k],col=material(j,i);
+  tri(a,b,c,col);tri(a,c,d,col);
  }
- vol.each((ix,iy,iz,x,y,z)=>{
-  let d=Math.hypot(x,z),bend=.10*Math.sin(y*.79+variant),trunk=Math.max(.065,.16*(1-y/h));let mat=0;
-  if(y<h+.18&&Math.hypot(x-bend,z)<trunk+step*.3)mat=hash(ix+iz,iy,seed)>.65?11:10;
-  if(y>.52&&y<h+.25&&d<Math.max(.16,.44*(1-y/h)))mat=2;
-  let best=-1;
-  for(const b of branches){
-   const along=x*b.dx+z*b.dz,across=-x*b.dz+z*b.dx;
-   if(along<-.10||along>b.r+.12)continue;
-   const q=clamp(along/b.r,0,1),cy=b.y+b.droop*(1-q)-.13*q*q;
-   const taper=(1-q*.77),w=b.width*taper+step*.29,hh=(.16+.15*(1-q))+step*.25;
-   const e=(across/w)**2+((y-cy)/hh)**2;
-   if(e<1+(hash(ix+iy,iz,seed+3)-.5)*.37){let quality=1-e;if(quality>best){best=quality;const r=hash(ix+iy*11,iz,seed+8);mat=q>.74&&r>.48?4:r>.86?4:r<.28?3:2;}}
-  }
-  // Small conical leader at the crown.
-  if(y>h-.85&&y<h+.12&&d<(.13+(h+.12-y)*.26))mat=hash(ix,iz+iy,seed+12)>.5?1:4;
-  if(mat)vol.set(ix,iy,iz,mat);
- });
- const snow=[];
- vol.each((ix,iy,iz,x,y,z)=>{
-  const c=vol.get(ix,iy,iz);if(c<1||c>4||vol.get(ix,iy+1,iz))return;
-  // Snow collects unevenly on the branch top, not the entire tree.
-  const n=.65*hash(Math.floor(x*3.0)+variant*9,Math.floor(z*3.0)+Math.floor(iy/3),seed+14)+.35*hash(ix,iz+iy,seed+15);
-  const pack=.74+.14*Math.sin(x*2+z*3+variant);
-  if(n<pack){snow.push([ix,iy+1,iz,n<.15?6:n<.42?7:8]);if(!lod&&n<.36&&!vol.get(ix,iy+2,iz))snow.push([ix,iy+2,iz,9])}
- });
- for(const [x,y,z,c] of snow)if(!vol.get(x,y,z))vol.set(x,y,z,c);
- return vol.mesh();
+}
+const tinted=(hex,variation)=>color(hex).map(v=>clamp(v*variation,0,1));
+export function spruce(variant,lod=false){
+ const seed=371+variant*19,h=4.25+variant*.29,rad=1.38+(variant%3)*.20,out=[];
+ const sectors=lod?10:18,tiers=lod?6:9,bend=y=>.09*Math.sin(y*.84+variant);
+ radial(out,[[.19,-.10],[.17,.14],[.12,h*.43],[.055,h+.10]],lod?6:9,
+  (r,y,a)=>[bend(y)+Math.cos(a)*r,y,Math.sin(a)*r],
+  (_,i)=>tinted(i%3===0?11:10,.88+hash(i,variant,seed)*.19));
+ for(let t=0;t<tiers;t++){
+  const q=t/(tiers-1),y=.72+q*(h-.78),reach=rad*Math.pow(1-q,.77)+.13;
+  const phase=hash(t,variant,seed)*TAU,span=(h-.78)/(tiers-1),thick=span*(.78+.24*(1-q));
+  // Hanging tips, staggered branches and pockets of green under snow pillows.
+  // The upper face is part of the same mesh, not a floating snow shell.
+  const rings=[[.38,-.30],[.94,-.16],[1.0,-.06],[.72,.18],[.36,.48],[.045,.84]];
+  radial(out,rings,sectors,(r,dy,a,j,i)=>{
+   const angle=a+phase;
+   const lobes=.81+.19*Math.cos(a*5+phase)+.10*Math.sin(a*3-phase);
+   const jitter=.91+hash(i,t,seed+12)*.17;
+   const radius=reach*r*lobes*jitter;
+   const droop=thick*(.18*Math.sin(a*5+phase)+.12*(hash(i,t,seed+13)-.5))*r;
+   const snowLift=j===3||j===4?thick*.08*(.5+hash(i,t,seed+14)):0;
+   return [bend(y)+radius*Math.cos(angle),y+dy*thick+droop+snowLift,radius*Math.sin(angle)];
+  },(j,i)=>{
+   const r=hash(i,t,seed+17),patch=hash(Math.floor(i/2),t,seed+21);
+   const snow=j>=3||(j===2&&patch>.24)||(j===1&&patch>.86);
+   const mat=snow?(j===1?6:r<.16?7:r<.66?8:9):(j===0?3:r>.73?4:r>.40?1:2);
+   return tinted(mat,.94+.09*r);
+  });
+ }
+ return new Float32Array(out);
 }
 export function boulder(variant,lod=false){
- const step=lod?.24:.12,nx=19,ny=14,nz=18,vol=new Volume(nx,ny,nz,step),r=variant%3,seed=899+variant*29;
- const rx=.87+(r*.10),rz=.70+(variant%2)*.15,hy=.73+r*.09;
- vol.each((ix,iy,iz,x,y,z)=>{
-  const yy=(y-.33)/hy,xx=(x+.14*Math.sin(y*4+variant))/rx,zz=(z+.10*Math.cos(y*6))/rz;
-  const jag=.12*Math.sin(x*9+z*6+variant)+.085*Math.sin(y*13+x*4)+.1*(hash(ix+iy*17,iz,seed)-.5);
-  if(xx*xx+zz*zz+yy*yy<1+jag&&y<hy+.32){const strata=Math.sin(y*19+x*3+z*2);vol.set(ix,iy,iz,strata>.52?14:strata<-.46?12:13)}
+ const out=[],seed=899+variant*29,r=variant%3,rx=.87+r*.10,rz=.70+(variant%2)*.15,hy=.73+r*.09;
+ const rings=[[.64,-.08],[.94,.12],[1.0,.43],[.81,.81],[.56,1.04],[.12,1.13],[.012,1.15]];
+ radial(out,rings,lod?7:12,(radius,y,a,j,i)=>{
+  const f=.84+.15*Math.sin(a*3+variant)+.09*Math.cos(a*5+variant)+.12*hash(i,variant,seed);
+  const lift=(hash(i,j,seed+8)-.5)*.12*radius;
+  return [rx*radius*f*Math.cos(a)+.10*Math.sin(y*3+variant),y*hy+lift,rz*radius*f*Math.sin(a)];
+ },(j,i)=>{
+  const r=hash(i,j,seed+17),snow=j>=4||(j===3&&hash(i,variant,seed+18)>.22);
+  return tinted(snow?(r>.56?8:7):(r>.72?14:r<.32?12:13),.90+r*.13);
  });
- const caps=[];vol.each((ix,iy,iz,x,y,z)=>{if(!vol.get(ix,iy,iz)||vol.get(ix,iy+1,iz))return;const v=hash(ix,iz,seed+17);if(v<.79&&y>.36){caps.push([ix,iy+1,iz,v<.20?6:8]);if(v<.32)caps.push([ix,iy+2,iz,9])}});
- for(const [x,y,z,c] of caps)if(!vol.get(x,y,z))vol.set(x,y,z,c);
- return vol.mesh();
+ return new Float32Array(out);
 }
 export function fallenLog(variant){
  const step=.13,vol=new Volume(13,10,38,step),seed=400+variant;vol.each((ix,iy,iz,x,y,z)=>{
