@@ -201,3 +201,93 @@ body[data-state=paused] .touch-controls,body[data-state=settings] .touch-control
  .bottom-hud>.toast{bottom:0;margin:0;max-width:240px;font-size:10px}
 }
 @media(max-height:420px) and (max-width:599px){.play-hint{display:none}}
+
+/* 0.3 — choose the light; leave room to get back on your feet. */
+.settings-modal{width:min(540px,100%)}
+.condition-fieldset{min-width:0;margin:4px 0 19px;padding:14px 15px 12px;border:1px solid #c3cdbb;border-radius:14px;background:linear-gradient(120deg,#ede7d6a8,#e5e9dfb8 54%,#dce5e3a8)}
+.condition-fieldset legend{padding:0 7px;font-size:9px;font-weight:750;letter-spacing:.16em;color:#74826a}
+.condition-heading{display:flex;align-items:center;gap:9px;margin-bottom:15px;color:#63775f}
+.condition-heading span{flex:1;font:normal 21px/1.15 var(--serif);letter-spacing:-.025em;color:#405b43}
+.condition-heading svg{width:19px;height:19px}
+.condition-heading svg:first-child{color:#b18c5b}
+.condition-heading svg:last-child{color:#6c8387}
+.condition-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.condition-grid>div{min-width:0}
+.condition-grid .setting-label{font-size:11px}
+.condition-grid select{min-width:0;max-width:100%;min-height:43px;padding:10px 9px;margin:7px 0 0;font-size:12px;background:#faf8efe8}
+.condition-note{margin:12px 0 0;font-size:10px;line-height:1.6;color:#6b7e64}
+.lens-setting{margin:0 0 17px}
+.lens-setting .setting-label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lens-setting output{color:#718466;font:650 11px var(--sans);font-variant-numeric:tabular-nums}
+.lens-setting input{display:block;width:100%;margin:10px 0 0;min-height:28px;accent-color:#6b856c;cursor:pointer}
+.lens-endpoints{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.04em;color:#7b8972;margin-top:0}
+.lens-setting p{font-size:10px;color:#74836c;line-height:1.5;margin:7px 0 0}
+.settings-modal input[type=range]:disabled{opacity:.4;cursor:default}
+.photo-tools{width:min(322px,calc(100% - 50px))}
+.photo-condition-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:7px 0 3px}
+.photo-condition-grid>div{min-width:0}
+.photo-condition-grid .setting-label{font-size:11px}
+.photo-tools select{min-width:0;max-width:100%;min-height:40px}
+.photo-lens-range{margin:3px 0 10px}
+.photo-lens-range input{min-height:25px;margin-top:4px}
+.distance-panel{width:184px}
+.resolve{border-top:1px solid #c6d0be;margin-top:7px;padding-top:7px}
+.resolve-row{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:12px}
+#resolve-meter{display:inline-flex;align-items:center;gap:6px;padding:2px;flex-shrink:0}
+.resolve-pip{width:8px;height:8px;display:block;border-radius:2px;transform:rotate(45deg);background:#728e70;border:1px solid #5f7c5f;box-shadow:inset 1px 1px 0 #c6d4b8;transition:opacity .2s,background .2s}
+.resolve-pip.spent,.resolve-pip[data-active=false]{background:transparent;box-shadow:none;border-color:#a3b09b;opacity:.55}
+#resolve-label{font-size:10px;font-weight:650;color:#6c8165;line-height:1.35;min-width:0;text-align:right;overflow-wrap:normal}
+.resolve-track{height:2px;background:#cdd7c4;border-radius:3px;overflow:hidden;margin-top:6px}
+#resolve-progress{display:block;height:100%;width:0;background:#a0b18b;border-radius:3px;transition:width .18s linear}
+.recovery-banner{position:absolute;left:50%;bottom:calc(155px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;padding:11px 18px;border:1px solid #d5dfc1b8;border-radius:13px;background:linear-gradient(130deg,#3f5948f7,#304d42f7);box-shadow:0 5px 20px #1c352b26;color:#f6f2df;text-align:center;font-size:11px;font-weight:550;line-height:1.65;pointer-events:none}
+body[data-state=paused] .recovery-banner,body[data-state=settings] .recovery-banner{display:none}
+.result-recoveries{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:0 4px;margin:-5px 0 18px;color:#73846b;font-size:11px;text-align:left}
+.result-recoveries strong{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;color:#55704e}
+
+@media(max-width:760px){
+ .distance-panel{width:150px;min-width:0}
+ .distance-panel .resolve{margin-top:6px;padding-top:5px}
+ .resolve-row{gap:6px}
+ #resolve-label{font-size:9px}
+ .resolve-track{margin-top:5px}
+ .recovery-banner{font-size:10px;padding:10px 14px}
+ .photo-tools{width:min(330px,calc(100% - 24px))}
+ .photo-condition-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .photo-condition-grid select{font-size:10px;padding:8px 6px}
+}
+@media(any-pointer:coarse){
+ .recovery-banner{bottom:calc(206px + env(safe-area-inset-bottom))}
+ .lens-setting input,.photo-range input{min-height:44px}
+}
+@media(max-width:480px){
+ .settings-modal{padding:22px}
+ .settings-modal .modal-head h2{font-size:34px}
+ .condition-fieldset{padding:12px;margin-bottom:17px}
+ .condition-heading{margin-bottom:12px;gap:7px}
+ .condition-heading span{font-size:20px}
+ .condition-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+ .condition-grid select{margin-top:5px;min-height:42px}
+}
+@media(max-width:370px){
+ .distance-panel{min-width:136px;width:136px;padding:9px 10px}
+ .distance-panel .hud-sub{font-size:10px}
+ .distance-value{font-size:27px}
+ .resolve-row{gap:4px}
+ #resolve-meter{gap:5px}
+ .resolve-pip{width:7px;height:7px}
+ #resolve-label{font-size:9px}
+ .settings-modal{padding:18px}
+ .condition-heading span{font-size:18px}
+ .photo-condition-grid{grid-template-columns:minmax(0,1fr);gap:2px}
+ .photo-condition-grid select{font-size:12px;padding:8px 9px}
+}
+@media(max-height:520px) and (min-width:600px){
+ .condition-fieldset{margin-bottom:13px;padding-top:10px}
+ .condition-heading{margin-bottom:10px}
+ .photo-tools{width:280px}
+ .photo-condition-grid{grid-template-columns:minmax(0,1fr);gap:0}
+ .photo-condition-grid select{font-size:11px}
+ .distance-panel .resolve{margin-top:5px;padding-top:4px}
+ .recovery-banner{bottom:calc(95px + env(safe-area-inset-bottom));max-width:270px;font-size:10px;padding:8px 12px}
+}
+@media(max-height:420px) and (max-width:599px){.recovery-banner{bottom:calc(168px + env(safe-area-inset-bottom));font-size:9px;padding:8px 11px}}

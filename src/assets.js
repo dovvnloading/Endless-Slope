@@ -16,7 +16,7 @@ export class Builder{
  tri(a,b,c,n,col){this.v(a,n,col);this.v(b,n,col);this.v(c,n,col)}
  quad(a,b,c,d,n,col){this.tri(a,b,c,n,col);this.tri(a,c,d,n,col)}
  box(x,y,z,w,h,d,color){
- const col=rgb(palette[color]||color);
+ const col=Array.isArray(color)?color:rgb(palette[color]||color);
  for(const [n,vs] of faces){const p=vs.map(v=>[x+(v[0]-.5)*w,y+v[1]*h,z+(v[2]-.5)*d]);this.quad(...p,n,col)}
  return this
  }
@@ -28,11 +28,31 @@ function cabin(){
  for(let j=0;j<9;j++){b.box(0,.37+j*.26,0,4.47,.15,3.79,j%2?'wood':'8c6b50')}
  for(let i=0;i<5;i++){const y=2.78+i*.30,w=5.25-i*.88;b.box(0,y,0,w,.31,4.65,'barkDark');b.box(0,y+.28,0,w+.12,.14,4.82,'snow');}
  b.box(1.12,3.25,-.77,.52,1.62,.52,'granite').box(1.12,4.83,-.77,.73,.17,.73,'snow');
- for(const x of [-1.35,1.35]){b.box(x,1.18,1.91,.81,.83,.09,'charcoal').box(x,1.27,1.97,.59,.62,.08,'gold').box(x,1.25,2.03,.065,.68,.07,'woodDark');b.box(x,1.53,2.03,.62,.07,.07,'woodDark')}
+ for(const x of [-1.35,1.35]){b.box(x,1.18,1.91,.91,.91,.10,'woodDark').box(x,1.24,1.98,.66,.69,.08,[2.2,1.25,.5]).box(x,1.25,2.04,.065,.68,.07,'woodDark');b.box(x,1.54,2.04,.69,.065,.07,'woodDark').box(x,1.13,2.07,1.0,.13,.26,'wood').box(x,1.24,2.11,1.03,.10,.29,'snowLight');}
  b.box(0,.38,1.97,.82,1.51,.13,'barkDark').box(.25,1.03,2.05,.07,.08,.07,'gold').box(0,.12,2.34,1.4,.17,.65,'wood').box(0,.29,2.18,1.3,.12,.44,'snow');
+ // Hand-built details remain one instanced mesh: corner joinery, frosted gable,
+ // shutters, tucked firewood, and irregular eave snow rather than new draws.
+ for(const x of [-2.08,2.08])for(let j=0;j<8;j++)b.box(x,.39+j*.29,1.87,.30,.20,.22,j%2?'barkDark':'wood');
+ b.box(0,2.95,2.34,.63,.61,.10,'woodDark').box(0,3.03,2.40,.43,.42,.04,[1.8,.95,.30]).box(0,3.0,2.44,.055,.47,.04,'barkDark').box(0,3.22,2.44,.45,.055,.04,'barkDark');
+ for(const x of [-1.35,1.35])for(const side of [-1,1])b.box(x+side*.55,1.23,1.98,.20,.76,.10,'pineDark').box(x+side*.55,1.39,2.04,.21,.055,.035,'pineLight');
+ for(let j=0;j<9;j++){const x=-2.43+j*.60,h=.10+hash(j,31,909)*.30;b.box(x,2.70-h,2.43,.055,h,.07,'c7dce0');if(j%2===0)b.box(x,2.92,2.28,.27,.10,.40,'snowLight')}
+ for(let j=0;j<7;j++){const x=-1.84+(j%3)*.27,y=.37+Math.floor(j/3)*.23;b.box(x,y,-1.91,.22,.20,.62,'barkDark').box(x,y+.025,-2.23,.17,.15,.025,j%2?'cream':'wood')}
+ b.box(-1.55,1.02,-1.91,1.15,.16,.69,'snow').box(1.12,4.69,-.77,.79,.09,.79,'charcoal');
+ b.box(.69,1.74,2.08,.075,.28,.09,'charcoal').box(.69,1.61,2.11,.17,.20,.15,[2.2,1.25,.5]).box(.69,1.82,2.11,.24,.055,.20,'barkDark');
  return b.finish();
 }
-function marker(){const b=new Builder();b.box(0,.02,0,.12,1.08,.12,'barkDark').box(0,.69,0,.14,.38,.14,'cream').box(.20,1.0,0,.55,.30,.16,'rust').box(.20,1.24,0,.52,.055,.18,'gold').box(0,1.32,0,.18,.12,.18,'cream');return b.finish()}
+function marker(){const b=new Builder();b.box(0,.02,0,.12,1.08,.12,'barkDark').box(0,.69,0,.14,.38,.14,'cream').box(.20,1.0,0,.55,.30,.16,'rust').box(.20,1.24,0,.52,.055,.18,'gold').box(0,1.32,0,.18,.12,.18,[1.8,.95,.30]).box(0,1.44,0,.22,.065,.22,'snowLight');return b.finish()}
+function lantern(){
+ const b=new Builder();b.box(0,0,0,.40,.16,.38,'rockDark').box(0,.14,0,.14,1.22,.14,'woodDark').box(0,1.31,0,.44,.09,.38,'charcoal').box(0,1.40,0,.30,.29,.26,[2.2,1.25,.5]);
+ for(const x of [-.17,.17])for(const z of [-.15,.15])b.box(x,1.39,z,.045,.35,.045,'charcoal');
+ b.box(0,1.73,0,.46,.09,.40,'charcoal').box(0,1.82,0,.31,.07,.29,'barkDark').box(0,1.89,0,.37,.09,.34,'snowLight').box(0,.05,0,.54,.10,.51,'snow');return b.finish();
+}
+function sign(){
+ const b=new Builder();b.box(0,0,0,.18,1.63,.18,'woodDark').box(0,1.22,0,1.22,.38,.18,'wood').box(0,1.27,.10,1.05,.24,.03,'cream').box(.31,1.34,.125,.32,.07,.04,'pineDark').box(.43,1.28,.125,.08,.19,.04,'pineDark').box(0,1.60,0,1.27,.10,.23,'snowLight').box(-.20,.76,0,.68,.27,.18,'rust').box(-.20,1.02,0,.71,.07,.22,'snow');return b.finish();
+}
+function cairn(){
+ const b=new Builder();b.box(0,0,0,.88,.19,.72,'rockDark').box(-.08,.18,.03,.62,.18,.57,'granite').box(.06,.35,-.02,.45,.18,.43,'969c8d').box(.02,.53,.01,.26,.18,.25,'granite').box(.02,.70,.01,.28,.075,.27,'snowLight').box(-.29,.16,.18,.31,.07,.22,'snow');return b.finish();
+}
 function rider(gear){
  const b=new Builder();
  if(gear==='ski'){for(const x of [-.21,.21]){b.box(x,.035,0,.13,.085,1.69,'woodDark').box(x,.12,0,.105,.035,1.62,'cream').box(x,.15,-.49,.11,.025,.24,'rust')}}
@@ -43,4 +63,4 @@ function rider(gear){
  b.box(0,1.33,.03,.43,.43,.43,'pineDark').box(0,1.62,.02,.40,.16,.40,'rust').box(0,1.74,.02,.25,.09,.25,'cream').box(0,1.44,.255,.39,.16,.09,'charcoal').box(.06,1.49,.308,.23,.06,.025,'a5c0c2').box(-.24,1.24,-.26,.16,.12,.47,'cream');
  return b.finish();
 }
-export function createModels(){const map=new Map();for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}
+export function createModels(){const map=new Map();for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}for(let i=0;i<3;i++)map.set('tuft'+i,tuft(i));map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());for(let i=0;i<3;i++)map.set('marker'+i,marker());map.set('ski',rider('ski'));map.set('board',rider('board'));return map}

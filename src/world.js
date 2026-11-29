@@ -1,4 +1,5 @@
 export const CHUNK=48, HALF=96, STEP=1/120;
+export const MAX_LIVES=3, RECOVERY_SECONDS=2.6, RECOVERY_DISTANCE=300;
 
 export function clamp(x,a,b){return Math.min(b,Math.max(a,x))}
 
@@ -60,7 +61,10 @@ export function generateChunk(index,seed){
  if(refuge){
   const z=z0+22,x=route(z,seed)+(index===0?-1:index%2?-1:1)*(17.5+hash(index,seed,9)*3.5);
   for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-x,items[i].z-z)<7.5)items.splice(i,1);
-  put('cabin',x,z,1.05,0,.20+(index%2)*.35);
+  const rotation=.20+(index%2)*.35;
+  const cabinPlaced=put('cabin',x,z,1.05,0,rotation);
+  // The refuge door faces local +Z. Its lantern shares the cabin rotation.
+  if(cabinPlaced)put('lantern',x+Math.cos(rotation)*1.0+Math.sin(rotation)*2.8,z-Math.sin(rotation)*1.0+Math.cos(rotation)*2.8,1,0,rotation);
   put('log',x-4,z+3,.72,1,1.45);put('stump',x-4.5,z+.8,.85,0);
   put('rock',x+4.7,z-3,.88,2);
   for(let k=0;k<5;k++){const angle=k*1.26,tx=x+Math.cos(angle)*6.6,tz=z+Math.sin(angle)*6.6;put('tuft',tx,tz,.72,k%3)}
@@ -69,7 +73,12 @@ export function generateChunk(index,seed){
  if(index%3===1){
   const z=z0+15,x=route(z,seed)+(index%2?1:-1)*13.7;
   for(let j=0;j<4;j++){const dx=(hash(index,j,seed+6)-.5)*3.5,dz=(hash(index,j,seed+9)-.5)*4;put('rock',x+dx,z+dz,.58+hash(index,j,seed+11)*.50,j)}
+  put('cairn',x-2.5,z+2.1,.8,0,0);
  }
+ // Small, noncolliding landmarks make a line legible after dusk.
+ const edgeSide=hash(index,0,seed+177)>.5?1:-1,lanternZ=z0+33;
+ put('lantern',route(lanternZ,seed)+edgeSide*(11.5+hash(index,1,seed+177)*2),lanternZ,.82,0,.08);
+ if(index%4===1){const z=z0+6;put('sign',route(z,seed)-edgeSide*10.8,z,.9,0,.12)}
  for(let j=0;j<3;j++){const z=z0+11+j*14,x=route(z,seed)+Math.sin(z*.065+seed%111)*6.6;put('marker',x,z,1.2,j)}
  return {index,z0,items};
 }
@@ -106,10 +115,42 @@ export function obstacleContact(o,x,z){
 }
 
 export class Run{
- constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed,stream);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
+ constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed,stream);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.maxLives=MAX_LIVES;this.lives=MAX_LIVES;this.recovery=0;this.recoveryTarget=RECOVERY_DISTANCE;this.cleanDistance=0;this.crashes=0;this.recoverySteer=0;this.contacts=new Set();this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
+ resolveOverlap(contacts){
+  // Project out of solid footprints, including small overlapping clusters.
+  // The fixed pass count keeps collision work bounded even in dense scenery.
+  for(let pass=0;pass<4;pass++){
+   let moved=false;
+   for(const o of this.world.nearby(this.x,this.z,4)){
+    if(!o.radius)continue;const c=obstacleContact(o,this.x,this.z);
+    if(c.distance>=.40||height(this.x,this.z,this.seed)+this.air+.04>o.y+c.height)continue;
+    contacts.add(o.id);const push=.42-c.distance;
+    this.x=clamp(this.x+c.nx*push,-HALF+6,HALF-6);this.z+=c.nz*push;moved=true;
+   }
+   if(!moved)break;
+  }
+  const clear=(x,z)=>this.world.nearby(x,z,4).every(o=>{
+   if(!o.radius)return true;const c=obstacleContact(o,x,z);
+   return c.distance>=.40||height(x,z,this.seed)+this.air+.04>o.y+c.height;
+  });
+  if(clear(this.x,this.z))return;
+  // Overlapping props can have no local projection solution. Search a small,
+  // fixed set of nearby clear points instead of leaving the rider embedded.
+  const ox=this.x,oz=this.z,side=Math.sign(route(oz+8,this.seed)-ox)||1;
+  const directions=[[side,0],[side,.7],[0,1],[-side,.7],[-side,0],[-side,-.7],[0,-1],[side,-.7]];
+  for(const radius of [.8,1.6,3.2,6.4])for(const [dx,dz] of directions){
+   const length=Math.hypot(dx,dz),x=clamp(ox+dx/length*radius,-HALF+6,HALF-6),z=oz+dz/length*radius;
+   if(clear(x,z)){this.x=x;this.z=z;return}
+  }
+ }
  tick(dt,input={}){
   if(this.crashed)return;
-  const steer=clamp(input.steer||0,-1,1),s=surface(this.x,this.z,this.seed),ice=s==='ice',powder=s==='powder',ski=this.gear==='ski';
+  this.recovery=Math.max(0,this.recovery-dt);
+  const rawSteer=clamp(input.steer||0,-1,1);
+  // A brief neutral-input assist helps a stumble leave the obstacle. Any
+  // deliberate player steering immediately takes precedence.
+  const steer=Math.abs(rawSteer)>.08?rawSteer:this.recovery>1.9?this.recoverySteer*.82*smooth(1.9,RECOVERY_SECONDS,this.recovery):rawSteer;
+  const s=surface(this.x,this.z,this.seed),ice=s==='ice',powder=s==='powder',ski=this.gear==='ski';
   this.time+=dt;this.land=Math.max(0,this.land-dt*3);this.turn=mix(this.turn,steer,1-Math.exp(-dt*9));this.tuck=mix(this.tuck,input.tuck?1:0,1-Math.exp(-dt*7));this.edge=mix(this.edge,input.brake?Math.sign(steer||this.heading)*.9:steer,1-Math.exp(-dt*8));
   const grip=(ice?.63:powder?.86:1)*(ski?1.2:1);
   const target=steer*(ski?1.03:1.15)*(input.brake?.9:1);
@@ -123,10 +164,8 @@ export class Run{
   if(this.air>0){this.spin+=steer*dt*5.1;this.vy-=11.5*dt;this.air+=this.vy*dt;if(this.air<=0){this.air=0;this.vy=0;this.land=1;const turns=Math.floor(Math.abs(this.spin)/Math.PI+.15);this.lastTrick=turns*65;this.score+=20+this.lastTrick;this.events.push(this.lastTrick?'trick':'land');this.spin=0}}
   const ox=this.x,oz=this.z;
   this.x=clamp(this.x+Math.sin(this.heading)*this.speed*dt,-HALF+6,HALF-6);this.z+=Math.cos(this.heading)*this.speed*dt;
-  this.distance+=Math.hypot(this.x-ox,this.z-oz);
+  const intendedDistance=Math.hypot(this.x-ox,this.z-oz),contacts=new Set();let impact=null;
   this.world.ensure(this.z);
-  this.score+=dt*this.speed*(.45+Math.abs(steer)*.35)*this.combo;
-  this.combo=mix(this.combo,1+Math.abs(steer)*2.2,dt*1.2);
   for(const o of this.world.nearby(this.x,this.z,4)){
    const d=Math.hypot(o.x-this.x,o.z-this.z);
    if(o.type==='marker'&&d<1.5&&!this.collected.has(o.id)){this.collected.add(o.id);this.score+=125;this.events.push('collect')}
@@ -134,11 +173,40 @@ export class Run{
     const contact=obstacleContact(o,this.x,this.z);
     const above=height(this.x,this.z,this.seed)+this.air+.04>o.y+contact.height;
     if(contact.distance<.36&&!above){
-     if(this.mode==='zen'){
-      this.speed=Math.max(5,this.speed*.9);const push=.37-contact.distance;
-      this.x=clamp(this.x+contact.nx*push,-HALF+6,HALF-6);this.z+=contact.nz*push;
-     }else{this.crashed=true;this.events.push('crash');break}
-    }else if(contact.distance<1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
+     contacts.add(o.id);if(!impact&&!this.contacts.has(o.id))impact={o,contact};
+    }else if(contact.distance<1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air&&!this.recovery){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
+   }
+  }
+  if(contacts.size){
+   this.cleanDistance=0;
+   if(this.mode==='zen'){
+    if(impact)this.speed=Math.max(5,this.speed*.9);
+   }else if(impact&&!this.recovery){
+    this.crashes++;this.lives=Math.max(0,this.lives-1);this.combo=1;
+    if(!this.lives){this.crashed=true;this.events.push('crash')}
+    else{
+     this.recovery=RECOVERY_SECONDS;this.speed=clamp(this.speed*.52,6.5,12);
+     this.recoverySteer=Math.abs(impact.contact.nx)>.15?Math.sign(impact.contact.nx):Math.sign(route(this.z+8,this.seed)-this.x)||1;
+     if(Math.abs(this.x+this.recoverySteer*6)>HALF-6)this.recoverySteer=-this.recoverySteer;
+     this.heading=this.recoverySteer*.78;this.air=0;this.vy=0;this.spin=0;this.land=1;
+     this.events.push('stumble');
+    }
+   }
+   if(!this.crashed)this.resolveOverlap(contacts);
+   this.world.ensure(this.z);
+  }
+  this.contacts=contacts;
+  // Collision pushes never award distance, score or clean-riding progress.
+  const travel=Math.min(intendedDistance,Math.hypot(this.x-ox,this.z-oz));
+  this.distance+=travel;
+  if(!contacts.size){
+   this.score+=travel*(.45+Math.abs(steer)*.35)*this.combo;
+   this.combo=mix(this.combo,1+Math.abs(steer)*2.2,dt*1.2);
+   if(this.mode!=='zen'&&this.lives<this.maxLives&&!this.recovery&&!this.crashed){
+    this.cleanDistance+=travel;
+    if(this.cleanDistance>=this.recoveryTarget){
+     this.lives++;this.cleanDistance=0;this.events.push('recovered');
+    }
    }
   }
   if(this.collected.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.collected)if(Number(id.split(':')[0])<min)this.collected.delete(id)}
