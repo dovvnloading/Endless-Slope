@@ -53,6 +53,8 @@ test('starter clearing gives both gear types time to learn the controls',()=>{
   const r=new Run(seed,gear);
   for(let i=0;i<120*5;i++){r.tick(STEP,{});r.drain()}
   assert.equal(r.crashed,false,'immediate spawn collision: '+gear+' seed '+seed);
+  assert.equal(r.crashes,0,'the starter glade must not spend composure');
+  assert.equal(r.lives,3);
   assert.ok(r.distance>45,'the clearing must still be a moving descent');
  }
 });
@@ -76,8 +78,8 @@ function obstacleRun(type,scale=1,mode='endless'){
 }
 test('jump clearance respects obstacle height and scale; Zen resolves overlap',()=>{
  const small=obstacleRun('stump',.7);small.r.air=.8;small.r.tick(STEP);assert.equal(small.r.crashed,false);
- const large=obstacleRun('rock',1.8);large.r.air=1.1;large.r.tick(STEP);assert.equal(large.r.crashed,true,'large boulders cannot be jumped through');
- const grounded=obstacleRun('log');grounded.r.tick(STEP);assert.equal(grounded.r.crashed,true);
+ const large=obstacleRun('rock',1.8);large.r.air=1.1;large.r.tick(STEP);assert.equal(large.r.lives,2,'large boulders cannot be jumped through');
+ const grounded=obstacleRun('log');grounded.r.tick(STEP);assert.equal(grounded.r.lives,2);
  const zen=obstacleRun('log',1,'zen');zen.r.tick(STEP);assert.equal(zen.r.crashed,false);
  assert.ok(obstacleContact(zen.o,zen.r.x,zen.r.z).distance>=.36,'Zen should move the rider out of the solid footprint');
 });
@@ -97,6 +99,8 @@ test('long descents stay traversable and bounded across regions and chunk bounda
    if(r.crashed)assert.fail('center route became impassable: '+gear+' seed '+seed+' at '+r.z);
   }
   assert.ok(r.distance>4000);assert.ok(Number.isFinite(r.score));
+  assert.equal(r.crashes,0,'following the center route must not consume composure');
+  assert.equal(r.lives,3);
   assert.ok(r.world.chunks.size<=6);assert.ok(r.tracks.length<=720);assert.ok(r.collected.size<=240);
  }
 });

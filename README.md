@@ -23,13 +23,23 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
-Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change visual fidelity, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change visual fidelity, light, weather, optical effects, sound, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
+### A little room to recover
+
+Endless and Daily descents begin with **three chances**. A collision uses one chance and slows your rider, with **2.6 seconds of protection** to find your line again. Keep your distance, score, and collected markers. Ride **300 clean metres** to restore one missing chance. The small meter beneath your distance shows your chances and recovery progress. A collision with your last chance ends the run; **Zen** remains an unlimited ride.
+
+### Light, snow, and the lens
+
+Open Preferences to choose the mountain's regional lighting, alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
+
+Lens character controls optical bloom, warm halation, subtle flare, peripheral depth of field, and the film treatment. Switch Optical effects off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
+
 ## Photo Studio and shared mountains
 
-Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Adjust framing, exposure and atmosphere, drag to pan, then save a PNG without the interface.
+Open Photo Studio during a run or from the pause menu. The simulation stops while you compose a photograph. Adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving the studio restores your riding conditions.
 
 Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
 
@@ -95,9 +105,9 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
 - `styles.css`: responsive alpine interface.
 
-The living mountain includes five blended regions, procedural conifers, clearings, weather and lighting changes, terrain-space snow tracks, powder spray, snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
-This is a playable browser release. Future work includes authored landmarks and environment art, richer routes, broader browser and physical-device profiling, and replay infrastructure.
+**0.3.0 — Into the Wilderness** adds a richer mountain atmosphere and a more forgiving ride. The next milestone is **The Mountain Remembers**: recorded runs and personal ghosts, distinct route choices, and a broader physical-device performance pass before adding more effects.
 
 ## License
 

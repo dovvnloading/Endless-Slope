@@ -1,13 +1,36 @@
-import {CHUNK,HALF,clamp,hash,route,height,biome,surface,surfaceWeights} from './world.js';
-import {Builder,createModels,rgb} from './assets.js';
+import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
+import {createModels} from './assets.js';
 import {createRiderParts,poseRider,IDENTITY3} from './rider.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm} from './math.js';
-import {weatherAt} from './weather.js';
+import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
 import {terrain} from './terrain.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-const QUALITY={low:{h:270,shadow:768,particles:450,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,track:1280,lod:34}};
+const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
+const wrap=(value,span)=>((value%span)+span)%span;
+
+// A bounded, seeded field is complete on its first frame. It also gives Photo
+// Studio real snowfall immediately, without advancing or pre-running the game.
+export function snowField(run,weather,camera,quality='high',reduced=false){
+ const q=QUALITY[quality]||QUALITY.high,dense=weather.weather==='snow'&&!reduced;
+ // Explicit Snow adds legible near/middle layers in the same point draw.
+ // Regional weather, flurries, and reduced motion retain their quiet budgets.
+ const count=Math.round((dense?q.snowfall:q.snow)*clamp(weather.snow/2.65,0,1)*(reduced?.32:1));
+ const data=new Float32Array(count*8),width=camera.snowSpan||HALF*2+26,depth=108;
+ const time=run.time*(reduced?.23:1),tint=weather.snowTint;
+ for(let i=0;i<count;i++){
+  const r=hash(i,17,run.seed),a=hash(i,41,run.seed),b=hash(i,79,run.seed),foreground=i%(dense?8:11)===0;
+  const sway=Math.sin(time*.38+r*31.4)*(.30+r*.55);
+  const x=camera.lookX-width*.5+wrap(a*width+time*(.25+weather.wind*.40)+sway-camera.lookX,width);
+  const z=camera.lookZ-depth*.5+wrap(b*depth+time*weather.wind*.12-camera.lookZ,depth);
+  const altitude=.25+wrap(r*21-time*(.56+a*.63),21);
+  const size=foreground?(dense?.16+b*.14:.135+b*.075):dense?(i%3===0?.075+a*.045:.032+a*.035):.024+a*.047;
+  const alpha=(foreground?(dense?.40:.28):dense?.50+b*.28:.43+b*.30)*Math.min(1,altitude*.6);
+  data.set([x,height(x,z,run.seed)+altitude,z,size,...tint,alpha],i*8);
+ }
+ return data;
+}
 export function planCamera(previous,target,dt,aspect,photo=null){
  const follow=1-Math.exp(-Math.max(0,dt)*5);
  const x=previous?previous.x+(target.x-previous.x)*follow:target.x;
@@ -15,7 +38,10 @@ export function planCamera(previous,target,dt,aspect,photo=null){
  // Keep the whole viewport over generated terrain, including ultrawide views.
  const vh=Math.min((aspect<1?52:43)/(photo?.zoom||1),(HALF*2-4)/aspect),halfWidth=vh*aspect*.5;
  const lookX=clamp(x+(photo?.panX||0),-HALF+halfWidth+1,HALF-halfWidth-1);
- return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth};
+ // Snow uses the widest supported photo view for this viewport, independent
+ // of the current zoom. Reframing a frozen shot must not reshuffle its flakes.
+ const snowSpan=Math.max(82,Math.min((aspect<1?52:43)/.82,(HALF*2-4)/aspect)*aspect+30);
+ return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth,snowSpan};
 }
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
@@ -36,12 +62,19 @@ export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
   const g=this.gl;this.scene=program(g,sceneVert,sceneFrag);this.depth=program(g,sceneVert,depthFrag);this.screen=program(g,screenVert,screenFrag);this.bloom=program(g,screenVert,bloomFrag);this.points=program(g,pointsVert,pointsFrag);this.modelData=createModels();this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,(QUALITY[options.quality]||QUALITY.high).track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
-  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=options.quality||'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
+  this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.quality=QUALITY[options.quality]?options.quality:'high';this.camX=null;this.camZ=null;this.canvasWidth=0;this.canvasHeight=0;
+  this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];
   this.emptyVAO=g.createVertexArray();this.pointVAO=g.createVertexArray();this.pointBuf=g.createBuffer();g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);g.bindVertexArray(null);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
- settings(opts){this.fx=opts.fx!==false;this.reduced=!!opts.reduced;const q=QUALITY[opts.quality]?opts.quality:'high';if(q!==this.quality){this.quality=q;this.trackAtlas.resize(QUALITY[q].track);this.resize(true)}}
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.camX=null;this.camZ=null;this.signature=''}
+ settings(opts){
+  if(opts.fx!==undefined)this.fx=opts.fx!==false;if(opts.reduced!==undefined)this.reduced=!!opts.reduced;
+  if(TIME_OF_DAY.includes(opts.timeOfDay))this.timeOfDay=opts.timeOfDay;if(WEATHER.includes(opts.weather))this.weather=opts.weather;
+  if(Number.isFinite(opts.lens))this.lens=clamp(opts.lens,0,1);
+  const q=QUALITY[opts.quality]?opts.quality:this.quality;
+  if(q!==this.quality){this.quality=q;this.trackAtlas.resize(QUALITY[q].track);this.resize(true)}
+ }
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.activeLights=[];this.activeCabins=[];this.camX=null;this.camZ=null;this.signature=''}
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
@@ -62,26 +95,35 @@ export class Renderer{
   const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=camera.halfWidth+24;
   const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth);
   if(signature===this.signature)return;this.signature=signature;
-  const groups=new Map();this.activeCabins=[];
-  for(const k of active)for(const o of run.world.chunks.get(k).items){if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;const far=Math.hypot(o.x-bx,o.z-bz-8)>QUALITY[this.quality].lod;if(o.type==='cabin')this.activeCabins.push(o);const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o))}
+  const groups=new Map();this.activeCabins=[];this.activeLights=[];
+  for(const k of active)for(const o of run.world.chunks.get(k).items){
+   if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-43||o.z>bz+72)continue;
+   const far=Math.hypot(o.x-bx,o.z-bz-8)>QUALITY[this.quality].lod;
+   if(o.type==='cabin')this.activeCabins.push(o);
+   if(o.type==='cabin'||o.type==='lantern'){
+    const front=o.type==='cabin'?2.25:0;
+    this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
+   }
+   const key=o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;
+   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
+  }
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
  }
  particlesStep(run,dt,active,events,weather){
-  let cap=QUALITY[this.quality].particles,ps=this.particles;
+  let cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
   if(ps.length>cap)ps.length=cap;
   const spawn=(x,y,z,vx,vy,vz,life,size,kind)=>{if(ps.length<cap)ps.push({x,y,z,vx,vy,vz,life,max:life,size,kind})};
   if(active&&dt>0){
    const steer=Math.abs(run.edge||run.turn),s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice',speed=run.speed/29;
    const h=run.heading,side=Math.sign(run.edge||run.turn)||1;let n=run.air>0?0:Math.ceil((3+steer*15)*(pow?1.60:ice?.47:1)*(.45+speed)*dt*60);
-   const landing=events.includes('land')||events.includes('trick'),burst=landing?60:events.includes('crash')?110:0;n+=burst;
+   const landing=events.includes('land')||events.includes('trick'),burst=landing?60:events.includes('crash')?110:events.includes('stumble')?75:0;n=Math.ceil((n+burst)*(this.reduced?.40:1));
    for(let i=0;i<n;i++){
     const fan=(Math.random()*.9+.1),lateral=(steer>.18?-side:Math.random()>.5?1:-1),spread=Math.random(),x=run.x+Math.cos(h)*lateral*(.16+spread*.30)-Math.sin(h)*.4,z=run.z-Math.sin(h)*lateral*(.16+spread*.30)-Math.cos(h)*.44;
     const dust=!ice&&(i%5===0),vy=ice?.65+Math.random()*1.8:1.2+Math.random()*3.1+steer*1.7+(landing?1.8:0),v=(1.2+fan*5.7)*(steer*.8+.45),back=1.4+speed*3.0;
     spawn(x,height(x,z,run.seed)+.20,z,lateral*Math.cos(h)*v-Math.sin(h)*back,vy,-lateral*Math.sin(h)*v-Math.cos(h)*back,dust?.8+Math.random()*.9:.38+Math.random()*.62,dust?.22+Math.random()*.34:ice?.035+Math.random()*.055:.045+Math.random()*.12,dust?'dust':ice?'ice':'powder');
    }
-   for(let i=0;i<Math.ceil(dt*60*(.7+weather.snow*2.1));i++){const x=run.x+(Math.random()-.5)*78,z=run.z+(Math.random()-.37)*70;spawn(x,height(x,z,run.seed)+3+Math.random()*14,z,.30+weather.wind*.85+Math.random()*.35,-.40-Math.random()*.68,.15+weather.wind*.18,5+Math.random()*5,.027+Math.random()*.045,'snow')}
-   if(weather.wind>1.0&&Math.random()<dt*9){let x=run.x+(Math.random()-.5)*42,z=run.z+(Math.random()-.3)*45;spawn(x,height(x,z,run.seed)+.15,z,weather.wind*2.9,.08,weather.wind*.75,1.4+Math.random(),.18+Math.random()*.22,'drift')}
+   if(!this.reduced&&weather.snow>.3&&weather.wind>1.0&&Math.random()<dt*9){let x=run.x+(Math.random()-.5)*42,z=run.z+(Math.random()-.3)*45;spawn(x,height(x,z,run.seed)+.15,z,weather.wind*2.9,.08,weather.wind*.75,1.4+Math.random(),.18+Math.random()*.22,'drift')}
    if(this.activeCabins&&this.quality!=='low')for(const c of this.activeCabins){
     if(Math.abs(c.z-run.z)>38||Math.abs(c.x-run.x)>43||Math.random()>dt*7)continue;
     const x=c.x+(Math.cos(c.rot)*1.12-Math.sin(c.rot)*.77)*c.scale,z=c.z+(-Math.sin(c.rot)*1.12-Math.cos(c.rot)*.77)*c.scale;
@@ -98,7 +140,10 @@ export class Renderer{
   const g=this.gl;this.resize();if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
   const camera=planCamera(this.camX===null?null:{x:this.camX,z:this.camZ},run,dt,this.w/this.h,this.photo);
   this.camX=camera.x;this.camZ=camera.z;this.syncWorld(run,camera);this.trackAtlas.update(run);
-  const weather=weatherAt(run.z,run.seed,this.atmosphere),sun=norm(weather.sun);this.particlesStep(run,dt,active,events,weather);
+  const condition=key=>this.photo?.[key]&&this.photo[key]!=='inherit'?this.photo[key]:this[key];
+  const weather=weatherAt(run.z,run.seed,this.atmosphere,{timeOfDay:condition('timeOfDay'),weather:condition('weather')}),sun=norm(weather.sun);
+  const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0;
+  this.particlesStep(run,dt,active,events,weather);
   const {lookX,lookZ,vh}=camera,aspect=this.w/this.h,cy=height(lookX,lookZ,run.seed);
   const target=[lookX,cy,lookZ],eye=[lookX,cy+65,lookZ+25];const vp=mul(ortho(vh*aspect,vh,.1,180),lookAt(eye,target,[0,0,-1]));
   // Quantize camera projection translation to the internal pixel grid.
@@ -106,30 +151,53 @@ export class Renderer{
   const center=[lookX,cy,lookZ],le=center.map((v,i)=>v+sun[i]*90),lvp=mul(ortho(138,138,.1,220),lookAt(le,center,[0,1,0]));
   const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
   for(const m of this.riderMeshes.values())m.instances(riderInstance);
-  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time);g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
+  const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);if(prog.u.uLightVP)g.uniformMatrix4fv(prog.u.uLightVP,false,lvp);if(prog.u.uLean)g.uniform1f(prog.u.uLean,0);if(prog.u.uTime)g.uniform1f(prog.u.uTime,run.time*(this.reduced?.23:1));if(prog.u.uWind)g.uniform1f(prog.u.uWind,(.55+weather.wind*.28)*(this.reduced?.30:1));g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
   const drawScene=(prog,shadow=false)=>{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
+   if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
    for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw()}
   };
   // Unbind the previous frame's shadow sampler before writing to its framebuffer.
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);g.viewport(0,0,this.shadowSize,this.shadowSize);g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.2,1.4);setup(this.depth,lvp);drawScene(this.depth,true);g.disable(g.POLYGON_OFFSET_FILL);
-  g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(.76,.81,.8,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);setup(this.scene,vp);
-  const u=this.scene.u;g.uniform3fv(u.uSun,sun);g.uniform3fv(u.uCamera,eye);if(u.uBiome)g.uniform1f(u.uBiome,biome(run.z));g.uniform3fv(u.uSunColor,weather.key);g.uniform3fv(u.uAmbientColor,weather.sky);g.uniform3fv(u.uMistColor,weather.mist);g.uniform1f(u.uLightStrength,weather.light);g.uniform1f(u.uAtmosphere,this.fx?(this.quality==='ultra'?1.22:this.quality==='high'?1:0)*weather.fog:0);g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);g.activeTexture(g.TEXTURE0);drawScene(this.scene);
-  if(this.particles.length){const pts=new Float32Array(this.particles.length*8);let k=0;for(const p of this.particles){const age=clamp(p.life/p.max,0,1),soft=['dust','smoke','drift'].includes(p.kind),alpha=age*(p.kind==='smoke'?.20:p.kind==='dust'?.22:p.kind==='drift'?.15:p.kind==='snow'?.71:p.kind==='ice'?.88:.93);const rgb=p.kind==='smoke'?[.79,.82,.81]:p.kind==='ice'?[.85,.96,1.0]:p.kind==='snow'?[.94,.97,1.0]:[1.0,.977,.91];pts.set([p.x,p.y,p.z,p.size,...rgb,alpha],k);k+=8}
-   g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false);g.drawArrays(g.POINTS,0,this.particles.length);g.depthMask(true);g.disable(g.BLEND)}
+  g.bindFramebuffer(g.FRAMEBUFFER,this.target);g.viewport(0,0,this.w,this.h);g.clearColor(...weather.mist,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);setup(this.scene,vp);
+  const u=this.scene.u;
+  g.uniform3fv(u.uSun,sun);g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uSunColor,weather.key);g.uniform3fv(u.uAmbientColor,weather.sky);g.uniform3fv(u.uMistColor,weather.mist);
+  g.uniform1f(u.uLightStrength,weather.light);g.uniform1f(u.uShadowStrength,weather.shadow);g.uniform1f(u.uNight,weather.night);g.uniform1f(u.uCloud,weather.cloud);
+  const recovery=clamp((run.recovery||0)/2.6,0,1)*(this.reduced?.90:.92+.08*Math.sin(run.time*3.2));
+  g.uniform1f(u.uRecovery,recovery);
+  const lights=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,4);
+  const lampData=new Float32Array(16);lights.forEach((light,i)=>lampData.set(light,i*4));g.uniform4fv(u['uLamps[0]'],lampData);g.uniform1i(u.uLampCount,lights.length);
+  g.uniform1f(u.uAtmosphere,this.fx?(this.quality==='ultra'?1.10:this.quality==='high'?1:0)*weather.fog:0);
+  g.uniform2f(u.uShadowTexel,1/this.shadowSize,1/this.shadowSize);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadowTex);g.uniform1i(u.uShadow,0);
+  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);g.activeTexture(g.TEXTURE0);drawScene(this.scene);
+  const snowfall=snowField(run,weather,camera,this.quality,this.reduced);
+  if(this.particles.length||snowfall.length){
+   const pts=new Float32Array(this.particles.length*8+snowfall.length);let k=0;
+   for(const p of this.particles){
+    const age=clamp(p.life/p.max,0,1),alpha=age*(p.kind==='smoke'?.20:p.kind==='dust'?.22:p.kind==='drift'?.15:p.kind==='ice'?.88:.93);
+    const tint=p.kind==='smoke'?(weather.night>.5?[.28,.39,.53]:[.79,.82,.81]):weather.snowTint;
+    pts.set([p.x,p.y,p.z,p.size,...tint,alpha],k);k+=8;
+   }
+   pts.set(snowfall,k);
+   g.useProgram(this.points.p);g.uniformMatrix4fv(this.points.u.uVP,false,vp);g.uniform1f(this.points.u.uPixelScale,this.h/vh*2.5);g.bindVertexArray(this.pointVAO);g.bindBuffer(g.ARRAY_BUFFER,this.pointBuf);g.bufferData(g.ARRAY_BUFFER,pts,g.DYNAMIC_DRAW);
+   g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ZERO,g.ONE);g.depthMask(false);g.drawArrays(g.POINTS,0,pts.length/8);g.depthMask(true);g.disable(g.BLEND);
+  }
   g.disable(g.DEPTH_TEST);g.bindVertexArray(this.emptyVAO);
   if(this.fx){
-   const p=this.bloom;g.useProgram(p.p);g.uniform1i(p.u.uSource,0);g.activeTexture(g.TEXTURE0);
+   const p=this.bloom;g.useProgram(p.p);g.uniform1i(p.u.uSource,0);g.uniform1f(p.u.uNight,weather.night);g.activeTexture(g.TEXTURE0);
    for(let i=0;i<2;i++){g.bindFramebuffer(g.FRAMEBUFFER,this.bloomTargets[i].fb);g.viewport(0,0,this.bw,this.bh);g.bindTexture(g.TEXTURE_2D,i===0?this.sceneTex:this.bloomTargets[0].tex);g.uniform2f(p.u.uDir,i===0?2.0/this.w:0,i===1?1.0/this.bh:0);g.uniform1f(p.u.uExtract,i===0?1:0);g.drawArrays(g.TRIANGLES,0,3)}
   }
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,this.canvasWidth,this.canvasHeight);g.useProgram(this.screen.p);const post=this.screen.u;
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneTex);g.uniform1i(post.uScene,0);
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.sceneDepth);g.uniform1i(post.uDepth,2);
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.bloomTargets[1].tex);g.uniform1i(post.uBloom,3);
-  g.uniform2f(post.uSize,this.w,this.h);g.uniform1f(post.uFX,this.fx?1:0);g.uniform1f(post.uLens,this.fx&&!this.reduced&&(this.quality==='high'||this.quality==='ultra')?1:0);
+  g.uniform2f(post.uSize,this.w,this.h);g.uniform1f(post.uFX,this.fx?1:0);g.uniform1f(post.uLens,lens*(this.reduced?.55:1));g.uniform1f(post.uDOF,!this.reduced&&(this.quality==='high'||this.quality==='ultra')?lens:0);
   const ry=height(run.x,run.z,run.seed)+run.air+1.0,focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])*.5+.5;
-  g.uniform1f(post.uFocus,focus);g.uniform1f(post.uExposure,this.photo?.exposure||0);g.uniform1f(post.uSunStrength,weather.light);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;
+  const lightDirection=norm([sun[0],sun[1]*.359-sun[2]*.933,0]);
+  g.uniform2f(post.uLightUV,.5+lightDirection[0]*.68,.5+lightDirection[1]*.68);
+  g.uniform3fv(post.uLightTint,weather.key);g.uniform3fv(post.uGrade,weather.grade);g.uniform1f(post.uSaturation,weather.saturation);g.uniform1f(post.uNight,weather.night);g.uniform1f(post.uFlare,weather.flare);
+  g.uniform1f(post.uFocus,focus);g.uniform1f(post.uExposure,this.photo?.exposure||0);g.drawArrays(g.TRIANGLES,0,3);g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);this.frame++;
  }
  reset(){this.clearWorld();this.signature='';this.lastSeed=null;this.trackAtlas.reset()}
 }

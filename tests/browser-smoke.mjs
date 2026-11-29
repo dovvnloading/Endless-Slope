@@ -36,6 +36,18 @@ async function targetInView(page,selector,scroll=false){
  assert.equal(await page.locator(selector).evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}),true,selector+' must not be covered');
  return {x:box.x+box.width/2,y:box.y+box.height/2};
 }
+async function photograph(page,file){
+ const pending=page.waitForEvent('download');await page.locator('#photo-save').click();const download=await pending;await download.saveAs(file);
+ const png=await readFile(file);
+ const pixels=await page.evaluate(async b64=>{
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+  const c=document.createElement('canvas');c.width=64;c.height=40;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,64,40);
+  const data=ctx.getImageData(0,0,64,40).data;let min=255,max=0,total=0,red=0,blue=0;
+  for(let i=0;i<data.length;i+=4){const y=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;min=Math.min(min,y);max=Math.max(max,y);total+=y;red+=data[i];blue+=data[i+2]}
+  return {width:image.width,height:image.height,range:max-min,mean:total/(data.length/4),red:red/(data.length/4),blue:blue/(data.length/4)};
+ },png.toString('base64'));
+ return {png,...pixels};
+}
 try{
  let listening=false;
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok){listening=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
@@ -89,7 +101,9 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
  await page.reload({waitUntil:'domcontentloaded'});await ready(page);
  await page.locator('#settings').click();assert.equal(await page.locator('#fx').isChecked(),false);
- await page.locator('#quality').selectOption('high');await page.locator('#fx').check({force:true});await page.locator('#done-settings').click();
+ await page.locator('#quality').selectOption('high');await page.locator('#fx').check({force:true});await page.locator('#reduced').uncheck({force:true});
+ await page.locator('#time-of-day').selectOption('golden');await page.locator('#weather').selectOption('flurries');
+ await page.locator('#lens').focus();await page.keyboard.press('End');assert.equal(await page.locator('#lens-value').textContent(),'100%');await page.locator('#done-settings').click();
  await page.screenshot({path:'artifacts/home-high.png'});
  await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
  await page.screenshot({path:'artifacts/descent-high.png'});
@@ -97,20 +111,39 @@ try{
  const photoDistance=await meters(page);
  await page.locator('#photo-atmosphere').selectOption('4');await page.locator('#photo-exposure').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
  await page.screenshot({path:'artifacts/photo-studio.png'});
- const downloadPromise=page.waitForEvent('download');await page.locator('#photo-save').click();const download=await downloadPromise;await download.saveAs('artifacts/postcard.png');
- const png=await readFile('artifacts/postcard.png');
- const photo=await page.evaluate(async b64=>{
-  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
-  const c=document.createElement('canvas');c.width=48;c.height=32;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,48,32);
-  const data=ctx.getImageData(0,0,48,32).data;let min=255,max=0;
-  for(let i=0;i<data.length;i+=4){const y=(data[i]+data[i+1]+data[i+2])/3;min=Math.min(min,y);max=Math.max(max,y)}
-  return {width:image.width,height:image.height,range:max-min};
- },png.toString('base64'));
+ const photo=await photograph(page,'artifacts/postcard.png');
  assert.deepEqual([photo.width,photo.height],[1000,650]);assert.ok(photo.range>35,'Photograph needs rendered detail');assert.equal(await meters(page),photoDistance);
+ await page.locator('#photo-reset').click();await page.locator('#photo-time-of-day').selectOption('day');await page.locator('#photo-weather').selectOption('clear');
+ const daylight=await photograph(page,'artifacts/alpine-day.png');
+ await page.locator('#photo-time-of-day').selectOption('night');
+ const night=await photograph(page,'artifacts/moonlit-clear.png');
+ assert.ok(night.mean>18&&night.range>45,'Moonlight must keep the terrain visible');
+ assert.ok(night.mean<daylight.mean*.85,'Night must visibly differ from daylight');
+ assert.ok(night.blue>night.red,'Moonlight should have a cool palette');
+ await page.locator('#photo-weather').selectOption('snow');
+ const snowyNight=await photograph(page,'artifacts/moonlit-snow.png');
+ assert.notDeepEqual(snowyNight.png,night.png,'Frozen Photo Studio must render newly selected snowfall');
+ await page.screenshot({path:'artifacts/moonlit-studio.png'});
+ await page.locator('#photo-time-of-day').selectOption('blue');await photograph(page,'artifacts/blue-hour-snow.png');
+ assert.equal(await meters(page),photoDistance,'Changing conditions in Photo Studio must not advance the run');
  await page.setViewportSize({width:900,height:600});await page.waitForFunction(()=>document.querySelector('#world').width===900);
  await page.setViewportSize({width:1000,height:650});await page.waitForFunction(()=>document.querySelector('#world').width===1000);
  await page.locator('#photo-exit').click();assert.equal(await state(page),'paused');await page.locator('#quit').click();
- console.log('Preferences, high graphics, photo export and resize passed.');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).timeOfDay),'golden','Photo overrides must not overwrite riding conditions');
+ await page.locator('#settings').click();await page.locator('#time-of-day').selectOption('night');await page.locator('#weather').selectOption('snow');
+ await page.locator('#done-settings').click();await page.reload({waitUntil:'domcontentloaded'});await ready(page);
+ assert.equal(await page.locator('body').getAttribute('data-time-of-day'),'night');assert.equal(await page.locator('body').getAttribute('data-weather'),'snow');
+ await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
+ assert.match(await page.locator('#weather-label').textContent(),/moonlit/i);await page.screenshot({path:'artifacts/moonlit-descent.png'});
+ await page.keyboard.press('Escape');await page.locator('#quit').click();
+ await page.locator('#settings').click();await page.locator('#quality').selectOption('low');await page.locator('#time-of-day').selectOption('auto');await page.locator('#weather').selectOption('auto');await page.locator('#done-settings').click();
+ console.log('Preferences, day/night/snow, lens controls, photo export and resize passed.',{daylight:daylight.mean,night:night.mean});
+ await page.locator('#start').click();await page.keyboard.down('KeyD');
+ await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.crashes)>=1);
+ await page.keyboard.up('KeyD');assert.equal(await state(page),'playing','The first collision must keep the descent alive');
+ assert.equal(await page.locator('#world').getAttribute('data-lives'),'2');assert.equal(await page.locator('#recovery-banner').isVisible(),true);
+ assert.equal(await page.locator('.resolve-pip.spent').count(),1);await page.screenshot({path:'artifacts/stumble-recovery.png'});
+ await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await page.locator('#result-crashes').textContent(),'1');await page.locator('#result-home').click();
  await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>3);
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.best'))>0));
@@ -163,10 +196,21 @@ try{
   await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Menu cannot scroll horizontally');
   await phone.screenshot({path:'artifacts/menu-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#settings').click();
+  for(const selector of ['#quality','#time-of-day','#weather','#lens','#done-settings'])await targetInView(phone,selector,true);
+  await phone.locator('#time-of-day').selectOption('night');await phone.locator('#weather').selectOption('snow');
+  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Preferences cannot scroll horizontally');
+  await phone.locator('#time-of-day').scrollIntoViewIfNeeded();await phone.screenshot({path:'artifacts/settings-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#done-settings').click();
   await phone.locator('#zen').click();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
   for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
   await phone.screenshot({path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
-  await phone.locator('#pause').click();await phone.locator('#quit').click();
+  await phone.locator('#photo').click();assert.equal(await state(phone),'photo');
+  for(const selector of ['#photo-time-of-day','#photo-weather','#photo-atmosphere','#photo-lens','#photo-save'])await targetInView(phone,selector,true);
+  await phone.locator('#photo-time-of-day').selectOption('blue');await phone.locator('#photo-time-of-day').scrollIntoViewIfNeeded();
+  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Photo tools cannot scroll horizontally');
+  await phone.screenshot({path:'artifacts/studio-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#photo-exit').click();await phone.locator('#quit').click();
  }
  await mobile.close();
  console.log('Touch, multitouch and responsive portrait/landscape checks passed.');
