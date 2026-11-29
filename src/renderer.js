@@ -7,24 +7,26 @@ import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
 import {terrain} from './terrain.js';
 import {sceneVert,sceneFrag,depthFrag,pointsVert,pointsFrag,screenVert,screenFrag,bloomFrag} from './shaders.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,snow:420,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,snow:660,track:1280,lod:34}};
+const QUALITY={low:{h:270,shadow:768,particles:450,snow:120,snowfall:180,track:512,lod:0},medium:{h:360,shadow:1024,particles:1000,snow:220,snowfall:360,track:768,lod:18},high:{h:540,shadow:1536,particles:2200,snow:420,snowfall:720,track:1024,lod:25},ultra:{h:720,shadow:2048,particles:4200,snow:660,snowfall:1100,track:1280,lod:34}};
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
 // Studio real snowfall immediately, without advancing or pre-running the game.
 export function snowField(run,weather,camera,quality='high',reduced=false){
- const q=QUALITY[quality]||QUALITY.high;
- const count=Math.round(q.snow*clamp(weather.snow/2.65,0,1)*(reduced?.32:1));
- const data=new Float32Array(count*8),width=Math.max(82,camera.halfWidth*2+30),depth=108;
+ const q=QUALITY[quality]||QUALITY.high,dense=weather.weather==='snow'&&!reduced;
+ // Explicit Snow adds legible near/middle layers in the same point draw.
+ // Regional weather, flurries, and reduced motion retain their quiet budgets.
+ const count=Math.round((dense?q.snowfall:q.snow)*clamp(weather.snow/2.65,0,1)*(reduced?.32:1));
+ const data=new Float32Array(count*8),width=camera.snowSpan||HALF*2+26,depth=108;
  const time=run.time*(reduced?.23:1),tint=weather.snowTint;
  for(let i=0;i<count;i++){
-  const r=hash(i,17,run.seed),a=hash(i,41,run.seed),b=hash(i,79,run.seed),foreground=i%11===0;
+  const r=hash(i,17,run.seed),a=hash(i,41,run.seed),b=hash(i,79,run.seed),foreground=i%(dense?8:11)===0;
   const sway=Math.sin(time*.38+r*31.4)*(.30+r*.55);
   const x=camera.lookX-width*.5+wrap(a*width+time*(.25+weather.wind*.40)+sway-camera.lookX,width);
   const z=camera.lookZ-depth*.5+wrap(b*depth+time*weather.wind*.12-camera.lookZ,depth);
   const altitude=.25+wrap(r*21-time*(.56+a*.63),21);
-  const size=foreground?.135+b*.075:.024+a*.047;
-  const alpha=(foreground?.28:.43+b*.30)*Math.min(1,altitude*.6);
+  const size=foreground?(dense?.16+b*.14:.135+b*.075):dense?(i%3===0?.075+a*.045:.032+a*.035):.024+a*.047;
+  const alpha=(foreground?(dense?.40:.28):dense?.50+b*.28:.43+b*.30)*Math.min(1,altitude*.6);
   data.set([x,height(x,z,run.seed)+altitude,z,size,...tint,alpha],i*8);
  }
  return data;
@@ -36,7 +38,10 @@ export function planCamera(previous,target,dt,aspect,photo=null){
  // Keep the whole viewport over generated terrain, including ultrawide views.
  const vh=Math.min((aspect<1?52:43)/(photo?.zoom||1),(HALF*2-4)/aspect),halfWidth=vh*aspect*.5;
  const lookX=clamp(x+(photo?.panX||0),-HALF+halfWidth+1,HALF-halfWidth-1);
- return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth};
+ // Snow uses the widest supported photo view for this viewport, independent
+ // of the current zoom. Reframing a frozen shot must not reshuffle its flakes.
+ const snowSpan=Math.max(82,Math.min((aspect<1?52:43)/.82,(HALF*2-4)/aspect)*aspect+30);
+ return {x,z,lookX,lookZ:z+8.8+(photo?.panZ||0),vh,halfWidth,snowSpan};
 }
 function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
 function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}

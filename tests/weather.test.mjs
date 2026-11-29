@@ -38,11 +38,57 @@ test('snow is immediately available and frozen in Photo Studio, with strict qual
  let previous=0;
  for(const quality of ['low','medium','high','ultra']){
   const first=snowField(run,snow,camera,quality),again=snowField(run,snow,camera,quality),reduced=snowField(run,snow,camera,quality,true);
-  assert.ok(first.length>previous&&first.length<=660*8);previous=first.length;
+  assert.ok(first.length>previous&&first.length<=1100*8);previous=first.length;
   assert.deepEqual(first,again,'frozen simulation time must produce the same photograph');
   assert.ok(first.every(Number.isFinite));
   assert.ok(reduced.length<first.length*.4&&reduced.length>0);
   assert.equal(snowField(run,clear,camera,quality).length,0);
  }
  assert.notDeepEqual(snowField(run,snow,camera),snowField({...run,time:run.time+1},snow,camera),'flakes drift when simulation advances');
+});
+
+test('explicit snowfall has readable near flakes while regional weather and reduced motion stay quiet',()=>{
+ const run={x:0,z:800,seed:1234,time:27.25},camera=planCamera(null,run,0,1000/650);
+ const snow=weatherAt(run.z,run.seed,null,{timeOfDay:'night',weather:'snow'});
+ const auto={...snow,weather:'auto'},flurries=weatherAt(run.z,run.seed,null,{timeOfDay:'night',weather:'flurries'});
+ const summary=data=>{
+  let near=0,middle=0,largest=0;
+  for(let i=0;i<data.length;i+=8){const size=data[i+3];if(size>=.15)near++;else if(size>=.075)middle++;largest=Math.max(largest,size)}
+  return {count:data.length/8,near,middle,largest};
+ };
+ for(const quality of ['low','medium','high','ultra']){
+  const full=summary(snowField(run,snow,camera,quality)),regional=summary(snowField(run,auto,camera,quality));
+  const light=summary(snowField(run,flurries,camera,quality));
+  assert.ok(full.count>=regional.count*1.5&&full.count>light.count*4,'Snow should read as a denser condition than regional flurries');
+  assert.ok(full.near>=full.count*.12&&full.middle>=full.count*.20,'near and middle flakes must remain visible at every quality');
+  assert.ok(full.largest>.27&&full.largest<=.30,'foreground flakes need a bounded soft optical footprint');
+  assert.ok(regional.count<=660&&light.count<=205,'automatic conditions keep the original ambient budget');
+  assert.deepEqual(snowField(run,snow,camera,quality,true),snowField(run,auto,camera,quality,true),'Reduced Motion must not acquire the denser or larger Snow treatment');
+ }
+});
+
+test('zooming a frozen photograph preserves the world-space snowfall composition',()=>{
+ const run={x:0,z:800,seed:1234,time:27.25};
+ const weather=weatherAt(run.z,run.seed,null,{timeOfDay:'night',weather:'snow'});
+ for(const aspect of [390/844,1000/650,3440/1440,5]){
+  const wide=planCamera(null,run,0,aspect,{zoom:.82});
+  const original=snowField(run,weather,wide,'high');
+  for(const zoom of [1,1.2,1.65]){
+   const view=planCamera(null,run,0,aspect,{zoom});
+   assert.equal(view.snowSpan,wide.snowSpan);
+   assert.ok(view.halfWidth<=wide.halfWidth,'camera still zooms normally');
+   assert.deepEqual(snowField(run,weather,view,'high'),original,'zoom must preserve each flake position, size, and opacity');
+  }
+  // Terrain-edge clamps can move the camera while zooming. Flakes inside the
+  // common view must still remain fixed; only offscreen wraparound may change.
+  const edge={...run,x:90},wideEdge=planCamera(null,edge,0,aspect,{zoom:.82}),tightEdge=planCamera(null,edge,0,aspect,{zoom:1.65});
+  const before=snowField(edge,weather,wideEdge,'high'),after=snowField(edge,weather,tightEdge,'high');
+  const left=Math.max(wideEdge.lookX-wideEdge.halfWidth,tightEdge.lookX-tightEdge.halfWidth);
+  const right=Math.min(wideEdge.lookX+wideEdge.halfWidth,tightEdge.lookX+tightEdge.halfWidth);
+  let visible=0;
+  for(let i=0;i<before.length;i+=8)if(before[i]>=left&&before[i]<=right){
+   visible++;assert.deepEqual(after.slice(i,i+8),before.slice(i,i+8));
+  }
+  assert.ok(visible>0,'regression must compare visible flakes');
+ }
 });
