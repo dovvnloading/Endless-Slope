@@ -31,19 +31,23 @@ const scenarios=[
  {name:'alps-mobile-edge',z:1540,x:90,viewport:{width:390,height:844},photo:{zoom:.82,panX:12,panZ:-12}}
 ];
 let browser;
-const errors=[],summaries=[];
+const errors=[],summaries=[],failures=[];
 await mkdir('artifacts',{recursive:true});
 try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  for(const spec of scenarios){
-  const context=await browser.newContext({viewport:spec.viewport||{width:1280,height:800},deviceScaleFactor:1,serviceWorkers:'block'});
-  const page=await context.newPage();page.setDefaultTimeout(90000);
+  let context,page,result;
+  const caseFailures=[];
+  const check=fn=>{try{fn()}catch(error){caseFailures.push(error)}};
+  try{
+  context=await browser.newContext({viewport:spec.viewport||{width:1280,height:800},deviceScaleFactor:1,serviceWorkers:'block'});
+  page=await context.newPage();page.setDefaultTimeout(90000);
   page.on('pageerror',e=>errors.push(spec.name+': '+String(e)));
   page.on('console',m=>{if(m.type()==='error')errors.push(spec.name+': '+m.text())});
   page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)errors.push(spec.name+': '+r.status()+' '+r.url())});
   await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));
   await page.goto(url,{waitUntil:'load'});
-  const result=await page.evaluate(async spec=>{
+  result=await page.evaluate(async spec=>{
    const [{Renderer},{Run,route,alpineLake,height},{planCamera}]=await Promise.all([import('./src/renderer.js'),import('./src/world.js'),import('./src/camera.js')]);
    const canvas=document.querySelector('#scene');
    const run=new Run(spec.seed??1234,'board','zen'),lake=alpineLake(1600,run.seed);
@@ -57,15 +61,45 @@ try{
    const g=renderer.gl;
    const pixels=()=>{const out=new Uint8Array(canvas.width*canvas.height*4);g.readPixels(0,0,canvas.width,canvas.height,g.RGBA,g.UNSIGNED_BYTE,out);return out};
    const fingerprint=bytes=>{let hash=2166136261;for(const b of bytes)hash=Math.imul(hash^b,16777619);return hash>>>0};
+   const state=()=>({chunks:[...renderer.chunkMeshes.keys()],models:[...renderer.modelMeshes].map(([key,m])=>({key,instances:m.n,vertices:m.count})),signature:renderer.signature,camera:{projection:renderer.currentCamera.projectionKind,eye:renderer.currentCamera.eye,aim:renderer.currentCamera.aim,matrix:Array.from(renderer.currentCamera.vp)}});
+   const difference=(before,after)=>{
+    let changedPixels=0,changedBytes=0,maximumDelta=0,totalDelta=0,squaredDelta=0,left=canvas.width,right=-1,top=canvas.height,bottom=-1;
+    for(let i=0;i<before.length;i+=4){
+     let changed=false;
+     for(let channel=0;channel<4;channel++){
+      const delta=Math.abs(before[i+channel]-after[i+channel]);
+      if(delta){changed=true;changedBytes++}maximumDelta=Math.max(maximumDelta,delta);totalDelta+=delta;squaredDelta+=delta*delta;
+     }
+     if(changed){const x=(i/4)%canvas.width,y=canvas.height-1-Math.floor(i/4/canvas.width);changedPixels++;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+    }
+    return {changedPixels,changedBytes,maximumDelta,meanAbsoluteDelta:totalDelta/before.length,rootMeanSquareDelta:Math.sqrt(squaredDelta/before.length),bounds:changedPixels?{left,top,right,bottom}:null};
+   };
+   // Encode the pixels we actually asserted, before the browser can discard
+   // its default framebuffer. WebGL rows run bottom-to-top; PNG rows do not.
+   const png=bytes=>{
+    const image=document.createElement('canvas');image.width=canvas.width;image.height=canvas.height;
+    const ctx=image.getContext('2d'),rgba=new Uint8ClampedArray(bytes.length),stride=canvas.width*4;
+    for(let y=0;y<canvas.height;y++)rgba.set(bytes.subarray((canvas.height-1-y)*stride,(canvas.height-y)*stride),y*stride);
+    ctx.putImageData(new ImageData(rgba,canvas.width,canvas.height),0,0);return image.toDataURL('image/png').split(',')[1];
+   };
    renderer.render(run,0,false);
-   const first=pixels(),initial=fingerprint(first),renderError=g.getError();
-   renderer.render(run,0,false);const repeated=fingerprint(pixels());
+   const first=pixels(),initial=fingerprint(first),renderError=g.getError(),initialState=state();
+   renderer.render(run,0,false);const repeatPixels=pixels(),repeated=fingerprint(repeatPixels),repeatedState=state();
    // A real camera switch must change the image; returning must recover the
    // exact frozen composition, including its seeded snowfall and sky.
    renderer.settings({camera:spec.camera==='classic'?'alpine':'classic'});renderer.render(run,0,false);
-   const alternate=fingerprint(pixels());
+   const alternate=fingerprint(pixels()),alternateState=state();
    renderer.settings({camera:spec.camera||'alpine'});renderer.render(run,0,false);
-   const restored=fingerprint(pixels());
+   const restoredPixels=pixels(),restored=fingerprint(restoredPixels),restoredState=state();
+   const differences={repeated:difference(first,repeatPixels),restored:difference(first,restoredPixels)};
+   const captures={initial:png(first)};
+   if(differences.repeated.changedPixels)captures.repeated=png(repeatPixels);
+   if(differences.restored.changedPixels){
+    captures.restored=png(restoredPixels);
+    const delta=new Uint8Array(first.length);
+    for(let i=0;i<first.length;i+=4){for(let c=0;c<3;c++)delta[i+c]=Math.min(255,Math.abs(first[i+c]-restoredPixels[i+c])*16);delta[i+3]=255}
+    captures.difference=png(delta);
+   }
    let minimum=255,maximum=0,total=0,red=0,blue=0;
    for(let i=0;i<first.length;i+=4){const y=first[i]*.2126+first[i+1]*.7152+first[i+2]*.0722;minimum=Math.min(minimum,y);maximum=Math.max(maximum,y);total+=y;red+=first[i];blue+=first[i+2]}
    // Read geometry coverage from the real scene depth texture, not from a
@@ -85,26 +119,38 @@ try{
    const coverageError=g.getError();g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindVertexArray(null);g.deleteFramebuffer(target);g.deleteTexture(texture);g.deleteProgram(program);g.deleteShader(vertex);g.deleteShader(fragment);
    // Restore the production framebuffer and viewport before the screenshot.
    renderer.render(run,0,false);
-   return {initial,repeated,alternate,restored,renderError,coverageError,bottomCoverage:bottom/(w*25),topSky:1-top/(w*10),range:maximum-minimum,mean:total/(first.length/4),red:red/(first.length/4),blue:blue/(first.length/4),width:canvas.width,height:canvas.height,seed:run.seed,x:run.x,z:run.z,rider,hazard,worldChunks:run.world.chunks.size};
+   return {initial,repeated,alternate,restored,renderError,coverageError,bottomCoverage:bottom/(w*25),topSky:1-top/(w*10),range:maximum-minimum,mean:total/(first.length/4),red:red/(first.length/4),blue:blue/(first.length/4),width:canvas.width,height:canvas.height,seed:run.seed,x:run.x,z:run.z,rider,hazard,worldChunks:run.world.chunks.size,differences,states:{initial:initialState,repeated:repeatedState,alternate:alternateState,restored:restoredState},captures};
   },spec);
-  await page.screenshot({path:'artifacts/'+spec.name+'.png'});
-  summaries.push({name:spec.name,...result});
-  assert.equal(result.renderError,0,spec.name+': WebGL render error');assert.equal(result.coverageError,0,spec.name+': depth readback error');
-  assert.ok(result.range>35&&result.mean>12,spec.name+': rendered scene must have visible detail');
-  assert.equal(result.initial,result.repeated,spec.name+': frozen photo must not drift between frames');
-  assert.notEqual(result.initial,result.alternate,spec.name+': Alpine and Classic must produce distinct framing');
-  assert.equal(result.initial,result.restored,spec.name+': switching back must restore the frozen image');
-  assert.ok(result.bottomCoverage>.98,spec.name+': terrain must cover the bottom of the viewport, got '+result.bottomCoverage);
-  if(['alps-pines-day','alps-meadow-day','alps-lake-day'].includes(spec.name))assert.ok(result.topSky>.4,spec.name+': the panorama must reveal sky and summits instead of cropped canyon walls');
-  assert.ok(result.worldChunks<=6,spec.name+': render must not grow simulation chunks');
-  assert.ok([...result.rider,...result.hazard].every(Number.isFinite),spec.name+': projected riding line must be finite');
-  if(!spec.photo)assert.ok([...result.rider,...result.hazard].every(v=>Math.abs(v)<1),spec.name+': rider and nearby riding line must remain in frame');
-  if(spec.timeOfDay==='night')assert.ok(result.blue>result.red,spec.name+': moonlight should keep a cool palette');
-  await context.close();console.log('Scenic frame passed:',spec.name,'coverage',result.bottomCoverage.toFixed(3));
+  const {captures}=result;delete result.captures;
+  await Promise.all(Object.entries(captures).map(([phase,png])=>writeFile('artifacts/'+spec.name+(phase==='initial'?'':'-'+phase)+'.png',Buffer.from(png,'base64'))));
+  check(()=>assert.equal(result.renderError,0,spec.name+': WebGL render error'));check(()=>assert.equal(result.coverageError,0,spec.name+': depth readback error'));
+  check(()=>assert.ok(result.range>35&&result.mean>12,spec.name+': rendered scene must have visible detail'));
+  check(()=>assert.equal(result.initial,result.repeated,spec.name+': frozen photo must not drift between frames'));
+  check(()=>assert.notEqual(result.initial,result.alternate,spec.name+': Alpine and Classic must produce distinct framing'));
+  check(()=>assert.equal(result.initial,result.restored,spec.name+': switching back must restore the frozen image'));
+  check(()=>assert.equal(result.differences.repeated.changedPixels,0,spec.name+': repeated frozen frame must preserve every pixel'));
+  check(()=>assert.equal(result.differences.restored.changedPixels,0,spec.name+': restored frozen frame must preserve every pixel'));
+  check(()=>assert.ok(result.bottomCoverage>.98,spec.name+': terrain must cover the bottom of the viewport, got '+result.bottomCoverage));
+  if(['alps-pines-day','alps-meadow-day','alps-lake-day'].includes(spec.name))check(()=>assert.ok(result.topSky>.4,spec.name+': the panorama must reveal sky and summits instead of cropped canyon walls'));
+  check(()=>assert.ok(result.worldChunks<=6,spec.name+': render must not grow simulation chunks'));
+  check(()=>assert.ok([...result.rider,...result.hazard].every(Number.isFinite),spec.name+': projected riding line must be finite'));
+  if(!spec.photo)check(()=>assert.ok([...result.rider,...result.hazard].every(v=>Math.abs(v)<1),spec.name+': rider and nearby riding line must remain in frame'));
+  if(spec.timeOfDay==='night')check(()=>assert.ok(result.blue>result.red,spec.name+': moonlight should keep a cool palette'));
+  }catch(error){
+   caseFailures.push(error);
+   if(page)await page.screenshot({path:'artifacts/'+spec.name+'-error.png'}).catch(()=>{});
+  }finally{
+   await context?.close();
+   const messages=caseFailures.map(error=>error.message);
+   summaries.push({name:spec.name,...result,failures:messages});failures.push(...caseFailures);
+   if(caseFailures.length)console.error('Scenic frame failed:',spec.name,JSON.stringify({failures:messages,differences:result?.differences}));
+   else console.log('Scenic frame passed:',spec.name,'coverage',result.bottomCoverage.toFixed(3));
+  }
  }
- assert.deepEqual(errors,[],'Unexpected scenic browser errors');
+ try{assert.deepEqual(errors,[],'Unexpected scenic browser errors')}catch(error){failures.push(error)}
+ if(failures.length)throw new AggregateError(failures,'Alpine scenic review failed; all available frames and pixel diagnostics were saved.');
  console.log('Alpine scenic review passed: five regions, frozen lake, four light conditions, snowfall, both cameras, three mobile layouts, world edges, frozen photo restoration and complete foreground geometry.');
 }finally{
- await writeFile('artifacts/scenic-review.json',JSON.stringify({scenarios:summaries,errors},null,2)+'\n');
+ await writeFile('artifacts/scenic-review.json',JSON.stringify({scenarios:summaries,errors,failures:failures.map(error=>error.message)},null,2)+'\n');
  await browser?.close();await new Promise(done=>server.close(done));
 }

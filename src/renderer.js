@@ -80,7 +80,7 @@ export class Renderer{
   this.shadowSize=q.shadow;this.shadowFB=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.shadowFB);this.shadowTex=makeTexture(g,this.shadowSize,this.shadowSize,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.shadowTex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer is incomplete');g.bindFramebuffer(g.FRAMEBUFFER,null);
  }
  syncWorld(run,camera){
-  const center=Math.floor(run.z/CHUNK),alpine=camera.projectionKind==='perspective',active=[...run.world.chunks.keys()].filter(k=>k>=center-(alpine?2:1)&&k<=center+(alpine?3:2));
+  const center=Math.floor(run.z/CHUNK),alpine=camera.projectionKind==='perspective',active=[...run.world.chunks.keys()].filter(k=>k>=center-(alpine?2:1)&&k<=center+(alpine?3:2)).sort((a,b)=>a-b);
   if(alpine&&this.landscapeIndex!==center){
    const prepared=run.world.stream?.takeLandscape(center);
    const verts=prepared?.mesh||landscape(center,run.seed),trees=prepared?.trees||distantTrees(center,run.seed);
@@ -94,6 +94,9 @@ export class Renderer{
   const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=alpine?Math.min(HALF*2,camera.halfWidth*2.8+12):camera.halfWidth+24;
   const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth)+'|'+camera.projectionKind;
   if(signature===this.signature)return;this.signature=signature;
+  // Camera changes remove and restore different chunks/LODs. Canonical draw
+  // order keeps equal-depth fragments identical when a frozen view returns.
+  this.chunkMeshes=new Map([...this.chunkMeshes].sort(([a],[b])=>a-b));
   const groups=new Map();this.activeCabins=[];this.activeLights=[];
   for(const k of active)for(const o of run.world.chunks.get(k).items){
    if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-(alpine?154:43)||o.z>bz+72)continue;
@@ -108,6 +111,7 @@ export class Renderer{
   }
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
+  this.modelMeshes=new Map([...this.modelMeshes].sort(([a],[b])=>a<b?-1:a>b?1:0));
  }
  particlesStep(run,dt,active,events,weather){
   let cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
