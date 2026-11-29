@@ -1,7 +1,7 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.4.0';
+const CACHE='endless-slope-0.5.0';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webmanifest',
- './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/shaders.js','./src/world.js','./src/voxel-art.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png'];
+ './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/world.js','./src/voxel-art.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png'];
 const scope=self.registration.scope;
 const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
