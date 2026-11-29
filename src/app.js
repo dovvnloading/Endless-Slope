@@ -36,7 +36,7 @@ function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);
 function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;write('endless-slope.settings',prefs)}
 function clearInput(){keys.clear();touchPointers.clear();touchKeyboard.clear();photoDrag=null;touch.steer=0;touch.left=false;touch.right=false;touch.brake=false;touch.tuck=false;input.jump=false;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
 function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.lodge.hidden=next!=='lodge';$('lodge-prompt').hidden=true;el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
- el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo','lodge'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
+ el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
  $('play-hint').hidden=next!=='playing';
  // Stepping through a door: when the picture changes place, let it arrive.
  const picture={home:'base',lodge:'room',playing:'slope',paused:'slope',results:'slope',photo:'slope'}[next];
@@ -104,7 +104,7 @@ function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,r
  $('resolve-meter').hidden=zen;$('resolve-meter').setAttribute('aria-label',run.lives+' of '+run.maxLives+' chances');
  document.querySelectorAll('.resolve-pip').forEach((p,i)=>p.classList.toggle('spent',i>=run.lives));
  const remaining=Math.max(0,Math.ceil(run.recoveryTarget-run.cleanDistance));
- $('resolve-label').textContent=zen?'No rush. Keep riding.':run.lives+' '+(run.lives===1?'chance':'chances')+(missing?' · +1 in '+remaining+' m':'');
+ $('resolve-count').textContent=zen?'No rush.':run.lives+' '+(run.lives===1?'chance':'chances');$('resolve-next').textContent=zen?'Keep riding.':missing?'+1 in '+remaining+' m':'';
  $('resolve-label').title=zen?'Collisions never end a Zen descent.':run.lives+' of '+run.maxLives+' chances remaining'+(missing?'; '+remaining+' metres of clean riding to restore a chance.':'.');
  $('resolve-progress').style.width=(!zen&&missing?clamp(run.cleanDistance/run.recoveryTarget,0,1)*100:0)+'%';
  $('resolve-progress').parentElement.hidden=zen||!missing;
@@ -192,7 +192,7 @@ function fitInterface(){
  const zoom=clamp(Math.min(art/(2*dpr),width/320,height/480),1,3);
  document.documentElement.style.setProperty('--zoom',String(Math.round(zoom*1000)/1000));
 }
-function fail(err){if(shownError)return;shownError=true;audio.update(run,false);console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine needs a fresh start. Retry with low graphics, or use a recent browser with hardware acceleration enabled.';$('reload-game').querySelector('strong').textContent='Retry with low graphics';$('reload-game').querySelector('small').textContent='A lighter view of the same mountain';$('reload-game').hidden=false;document.body.dataset.ready='error'}
+function fail(err){if(shownError)return;shownError=true;audio.update(run,false);console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine needs a fresh start. Retry with low graphics, or use a recent browser with hardware acceleration enabled.';$('reload-game').querySelector('strong').textContent='Try low graphics';$('reload-game').querySelector('small').textContent='A lighter view of the same mountain';$('reload-game').hidden=false;document.body.dataset.ready='error'}
 $('reload-game').onclick=()=>{prefs.quality='low';prefs.fx=false;write('endless-slope.settings',prefs);location.reload()};
 el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Graphics context lost; refresh to restart.'))});
 function frame(now){if(shownError)return;try{

@@ -69,7 +69,7 @@
    <img class="logo" src="./assets/ui/logo.png" width="272" height="146" alt="">
    <p class="eyebrow">ENDLESS SLOPE</p><h1>Finding the snow<span>.</span></h1>
    <div class="loader"><i></i></div><p id="load-message">Preparing the alpine wilderness</p>
-   <button id="reload-game" class="primary loading-retry" hidden><span><strong>Try the mountain again</strong><small>Reload the game</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+   <button id="reload-game" class="primary loading-retry" hidden><span><strong>Try again</strong><small>Reload the game</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
   </section>
 
   <section id="home" class="home" hidden aria-labelledby="home-title">
@@ -80,7 +80,7 @@
     <p class="hero-copy">The fire is lit and the kettle is on. When you are ready, fresh powder and a lantern-lit trail are right outside the door.</p>
     <div class="equipment-label"><span>YOUR EQUIPMENT</span><span id="gear-description">Fluid · expressive</span></div>
     <div class="equipment" role="group" aria-label="Equipment">
-     <button data-gear="board" class="gear selected" aria-pressed="true"><svg class="big"><use href="#b-board"/></svg><svg class="tiny"><use href="#i-board"/></svg><span>Snowboard<small>Wide, flowing lines</small></span><i></i></button>
+     <button data-gear="board" class="gear selected" aria-pressed="true"><svg class="big"><use href="#b-board"/></svg><svg class="tiny"><use href="#i-board"/></svg><span><span class="gear-snow">Snow</span><span class="gear-board">board</span><small>Wide, flowing lines</small></span><i></i></button>
      <button data-gear="ski" class="gear" aria-pressed="false"><svg class="big"><use href="#b-ski"/></svg><svg class="tiny"><use href="#i-ski"/></svg><span>Skis<small>Precise, quick turns</small></span><i></i></button>
     </div>
     <button class="primary" id="start"><span><strong>Begin descent</strong><small>Three chances · a little room to recover</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
@@ -99,17 +99,19 @@
   </section>
 
   <section id="hud" class="hud" hidden aria-label="Descent telemetry">
-   <div id="play-hint" class="play-hint" role="status" hidden>Make gentle turns. Brake before the trees. Your descent has begun.</div>
-   <div class="hud-panel distance-panel"><div class="eyebrow"><span class="dot"></span> DESCENT <span id="mode-label">ENDLESS</span></div><div class="distance-value"><span id="distance" data-meters="0">0</span><small>m</small></div><div class="hud-sub" id="region">Whispering Pines</div>
-    <div class="resolve" role="group" aria-label="Riding chances"><div class="resolve-row"><span id="resolve-meter" aria-hidden="true"><span class="resolve-pip"></span><span class="resolve-pip"></span><span class="resolve-pip"></span></span><span id="resolve-label">3 chances</span></div><div class="resolve-track" aria-hidden="true"><span id="resolve-progress"></span></div></div>
+   <div class="hud-panel distance-panel"><div class="eyebrow"><span class="dot"></span> <span class="eyebrow-word">DESCENT</span> <span id="mode-label">ENDLESS</span></div><div class="distance-value"><span id="distance" data-meters="0">0</span><small>m</small></div><div class="hud-sub" id="region">Whispering Pines</div>
+    <div class="resolve" role="group" aria-label="Riding chances"><div class="resolve-row"><span id="resolve-meter" aria-hidden="true"><span class="resolve-pip"></span><span class="resolve-pip"></span><span class="resolve-pip"></span></span><span id="resolve-label"><span id="resolve-count">3 chances</span><span id="resolve-next"></span></span></div><div class="resolve-track" aria-hidden="true"><span id="resolve-progress"></span></div></div>
    </div>
    <div class="hud-panel weather-panel"><svg><use href="#i-sun"/></svg><div><strong id="weather-label">Golden morning</strong><small id="surface-label">Fresh powder</small></div></div>
-   <div id="recovery-banner" class="recovery-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-   <button id="lodge-prompt" class="lodge-prompt" hidden><svg><use href="#i-cabin"/></svg><span>A warm cabin<strong>Step inside</strong></span><kbd>E</kbd></button>
    <div class="bottom-hud">
-    <div class="hud-panel speed-panel"><div class="eyebrow">VELOCITY</div><div><strong id="speed">0</strong><span> km/h</span></div><div class="speed-meter"><i id="speed-bar"></i></div></div>
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small></div>
+    <div class="hud-panel speed-panel"><div class="eyebrow">VELOCITY</div><div class="hud-value"><strong id="speed">0</strong><span> km/h</span></div><div class="speed-meter"><i id="speed-bar"></i></div></div>
+    <div class="hud-stack">
+     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+     <button id="lodge-prompt" class="lodge-prompt" hidden><svg><use href="#i-cabin"/></svg><span>A warm cabin<strong>Step inside</strong></span><kbd>E</kbd></button>
+     <div id="recovery-banner" class="recovery-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+     <div id="play-hint" class="play-hint" role="status" hidden>Make gentle turns. Brake before the trees. Your descent has begun.</div>
+    </div>
+    <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div class="hud-value"><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small></div>
    </div>
    <div class="keyboard-hint"><kbd>A</kbd><kbd>D</kbd> Carve <span>·</span> <kbd>W</kbd> Tuck <span>·</span> <kbd>S</kbd> Brake <span>·</span> <kbd>Space</kbd> Jump</div>
    <div class="touch-controls" aria-label="Touch controls">
@@ -119,36 +121,42 @@
   </section>
 
   <section id="pause-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="pause-title">
-   <div class="modal"><i class="deco cocoa emblem" aria-hidden="true"></i><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p>The mountain isn't going anywhere.</p>
-    <button id="resume" class="primary"><span><strong>Continue descent</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
-    <button class="secondary" id="pause-photo"><svg><use href="#i-camera"/></svg><span>Photo studio<small>Capture the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+   <div class="modal pause-modal"><i class="deco cocoa emblem" aria-hidden="true"></i>
+    <div class="modal-intro"><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p class="modal-note">The mountain isn't going anywhere.</p></div>
+    <div class="modal-actions">
+     <button id="resume" class="primary"><span><strong>Keep riding</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
+     <button class="secondary" id="pause-photo"><svg><use href="#i-camera"/></svg><span>Photo studio<small>Capture the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+     <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    </div>
     <div class="pause-links"><button class="text-button" id="pause-help">How to play</button><button class="text-button" id="end-run">End &amp; save run</button><button class="text-button" id="quit">Return to base camp</button></div>
    </div>
   </section>
 
   <section id="results" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="result-title">
-   <div class="modal result-modal"><i class="deco garland" aria-hidden="true"></i><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p id="result-note">Every line leaves a story.</p>
-    <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE</small><strong id="result-score">0</strong></div><div><small>TIME</small><strong id="result-time">0:00</strong></div><div><small>MARKERS</small><strong id="result-markers">0</strong></div></div>
-    <div class="result-recoveries"><span>Recoveries</span><strong id="result-crashes">0</strong></div>
-    <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
-    <button class="secondary share-run" id="share-run"><svg><use href="#i-compass"/></svg><span>Share this mountain<small>Copy a link to the same route</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
-    <button class="text-button" id="result-home">Return to base camp</button>
+   <div class="modal result-modal"><i class="deco garland" aria-hidden="true"></i>
+    <div class="modal-intro"><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p class="modal-note" id="result-note">Every line leaves a story.</p></div>
+    <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE</small><strong id="result-score">0</strong></div><div><small>TIME</small><strong id="result-time">0:00</strong></div><div><small>MARKERS</small><strong id="result-markers">0</strong></div><div><small>RECOVERIES</small><strong id="result-crashes">0</strong></div></div>
+    <div class="modal-actions">
+     <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+     <button class="secondary share-run" id="share-run"><svg><use href="#i-compass"/></svg><span>Share route<small>Copy a link to the same route</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+     <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
+     <button class="text-button" id="result-home">Return to base camp</button>
+    </div>
    </div>
   </section>
 
   <section id="settings-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="settings-title">
    <div class="modal settings-modal"><div class="modal-head"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-title">Preferences<span>.</span></h2></div><button class="small-icon" id="close-settings" aria-label="Close settings"><svg><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
     <label class="setting-label" for="quality">Visual fidelity <small>Resolution, soft shadows and light in the air</small></label>
-    <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — finest detail</option></select>
+    <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — max detail</option></select>
     <label class="setting-label" for="camera">Mountain view <small>Your perspective on the descent</small></label>
-    <select id="camera"><option value="classic">Classic — overhead (default)</option><option value="alpine">Alpine — optional panorama</option></select>
+    <select id="camera"><option value="classic">Classic overhead</option><option value="alpine">Alpine panorama</option></select>
     <fieldset class="condition-fieldset"><legend>THE MOUNTAIN</legend>
      <div class="condition-heading"><svg><use href="#i-sun"/></svg><span>Find your kind of light.</span><svg><use href="#i-moon"/></svg></div>
      <div class="condition-grid">
-      <div><label class="setting-label" for="time-of-day">Time of day</label><select id="time-of-day"><option value="auto">Mountain’s rhythm — day into night</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
-      <div><label class="setting-label" for="weather">Weather</label><select id="weather"><option value="auto">Mountain weather</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
+      <div><label class="setting-label" for="time-of-day">Time of day</label><select id="time-of-day"><option value="auto">Day into night</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
+      <div><label class="setting-label" for="weather">Weather</label><select id="weather"><option value="auto">As it comes</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
      </div>
      <p class="condition-note">Follow the mountain from morning through dusk, moonlight and dawn, or choose a moment to stay in.</p>
     </fieldset>
@@ -161,15 +169,25 @@
     </div>
     <label class="toggle"><span>Reduced motion<small>Steady framing and quieter visual accents</small></span><input id="reduced" type="checkbox"><i></i></label>
     <div class="setting-note"><svg><use href="#i-compass"/></svg><span>Settings and best runs stay on this device.</span></div>
-    <button class="primary" id="done-settings"><span><strong>Back to the mountain</strong></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+    </div>
+    <button class="primary" id="done-settings"><span><strong>All set</strong></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
    </div>
   </section>
   <section id="help-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="help-title">
    <div class="modal help-modal">
     <i class="deco skis" aria-hidden="true"></i>
     <div class="modal-head"><div><p class="eyebrow">YOUR FIRST TRACKS</p><h2 id="help-title">Find your line<span>.</span></h2></div><button class="small-icon" id="close-help" aria-label="Close how to play"><svg><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
     <p class="help-intro">You move downhill automatically. Make gentle turns, stay on the open snow, and brake when the mountain gets tight.</p>
-    <div class="control-sheet" aria-label="Keyboard controls">
+    <div class="control-sheet touch-sheet" aria-label="Touch controls">
+     <div><span><svg><use href="#i-left"/></svg><svg><use href="#i-right"/></svg></span><strong>Carve, or drag the snow</strong></div>
+     <div><span><svg><use href="#i-tuck"/></svg></span><strong>Tuck for speed</strong></div>
+     <div><span><svg><use href="#i-brake"/></svg></span><strong>Brake to slow down</strong></div>
+     <div><span><svg><use href="#i-jump"/></svg></span><strong>Jump · steer in the air to spin</strong></div>
+     <div><span><svg><use href="#i-cabin"/></svg></span><strong>Step into a cabin</strong></div>
+     <div><span><svg><use href="#i-pause"/></svg><svg><use href="#i-camera"/></svg></span><strong>Pause / photo studio</strong></div>
+    </div>
+    <div class="control-sheet key-sheet" aria-label="Keyboard controls">
      <div><span><kbd>A</kbd><kbd>D</kbd> <span class="control-alt">or</span> <kbd>←</kbd><kbd>→</kbd></span><strong>Carve left / right</strong></div>
      <div><span><kbd>W</kbd> <span class="control-alt">or</span> <kbd>↑</kbd></span><strong>Tuck for speed</strong></div>
      <div><span><kbd>S</kbd> <span class="control-alt">or</span> <kbd>↓</kbd></span><strong>Brake to slow down</strong></div>
@@ -177,16 +195,17 @@
      <div><span><kbd>E</kbd></span><strong>Step into a cabin when its door is offered</strong></div>
      <div><span><kbd>Esc</kbd><kbd>P</kbd></span><strong>Pause / photo studio</strong></div>
     </div>
-    <div class="help-platforms"><div><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On touchscreens, the on-screen buttons also let you carve, brake, tuck, and jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
+    <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On touchscreens, the on-screen buttons also let you carve, brake, tuck, and jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
     <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. A stumble slows you down and gives you a short protected recovery; the final chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Refuge cabins</strong> along the trail are open: warming up by the fire restores a chance.</p></div>
     <p class="help-daily">Choose your mountain view, light, weather, and lens character in Preferences. The Daily mountain keeps the same route until midnight UTC. Your best runs stay on this device.</p>
-    <button class="primary" id="done-help"><span><strong>Ready for the mountain</strong><small>Back to your descent</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+    </div>
+    <button class="primary" id="done-help"><span><strong>Ready to ride</strong><small>Back to your descent</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
    </div>
   </section>
   <section id="lodge-panel" class="lodge" hidden aria-labelledby="lodge-title">
    <div class="lodge-card">
     <i class="deco cat" aria-hidden="true"></i>
-    <p class="eyebrow"><span class="dot"></span> REFUGE <span id="lodge-place" class="lodge-place">Whispering Pines</span></p>
+    <p class="eyebrow"><span class="dot"></span> <span class="eyebrow-word">REFUGE</span> <span id="lodge-place" class="lodge-place">Whispering Pines</span></p>
     <h2 id="lodge-title">Come in from the cold<span>.</span></h2>
     <p class="lodge-copy">Boots off, hands to the fire. Stay as long as you like.</p>
     <div class="lodge-actions" role="group" aria-label="Things to do in the cabin">
@@ -206,23 +225,27 @@
    </header>
    <div class="photo-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
    <aside class="photo-tools">
-    <div class="eyebrow"><span class="dot"></span> FIELD PHOTOGRAPHY</div>
-    <h2 id="photo-title">Keep the light<span>.</span></h2><p id="photo-location">Whispering Pines · 0 m</p>
+    <div class="photo-head"><div class="eyebrow"><span class="dot"></span> FIELD PHOTOGRAPHY</div>
+    <h2 id="photo-title">Keep the light<span>.</span></h2><p id="photo-location">Whispering Pines · 0 m</p></div>
+    <div class="photo-controls">
     <label class="setting-label" for="photo-camera">Mountain view</label>
     <select id="photo-camera"><option value="inherit">Riding view</option><option value="alpine">Alpine panorama</option><option value="classic">Classic overhead</option></select>
     <div class="photo-range"><label for="photo-zoom">Framing <output id="photo-zoom-value">1.00×</output></label><input type="range" id="photo-zoom" min=".82" max="1.65" step=".01" value="1"></div>
     <div class="photo-range"><label for="photo-exposure">Exposure <output id="photo-exposure-value">0.00 EV</output></label><input type="range" id="photo-exposure" min="-.7" max=".7" step=".05" value="0"></div>
     <div class="photo-condition-grid">
-     <div><label class="setting-label" for="photo-time-of-day">Time of day</label><select id="photo-time-of-day"><option value="inherit">Riding conditions</option><option value="auto">Mountain’s rhythm</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
-     <div><label class="setting-label" for="photo-weather">Weather</label><select id="photo-weather"><option value="inherit">Riding conditions</option><option value="auto">Mountain weather</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
+     <div><label class="setting-label" for="photo-time-of-day">Time of day</label><select id="photo-time-of-day"><option value="inherit">Riding conditions</option><option value="auto">Day into night</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
+     <div><label class="setting-label" for="photo-weather">Weather</label><select id="photo-weather"><option value="inherit">Riding conditions</option><option value="auto">As it comes</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
     </div>
     <label class="setting-label" for="photo-atmosphere">Regional palette</label>
     <select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option><option value="5">Dusk in the pines</option><option value="6">Moonlit meadows</option><option value="7">Aurora basin</option><option value="8">Rose dawn</option><option value="9">First light</option></select>
     <div class="photo-range photo-lens-range"><label for="photo-lens">Lens character <output id="photo-lens-value" for="photo-lens">70%</output></label><input type="range" id="photo-lens" min="0" max="100" step="10" value="70"></div>
+    </div>
+    <div class="photo-foot">
     <div class="photo-tip"><svg><use href="#i-compass"/></svg><span>Drag the mountain to compose your frame.</span></div>
-    <button id="photo-save" class="primary"><span><strong>Save photograph</strong><small>Full canvas · PNG · no interface</small></span><span class="round-arrow"><svg><use href="#i-camera"/></svg></span></button>
-    <button id="photo-reset" class="text-button">Reset framing &amp; light</button>
+    <button id="photo-save" class="primary"><span><strong>Save photo</strong><small>Full canvas · PNG · no interface</small></span><span class="round-arrow"><svg><use href="#i-camera"/></svg></span></button>
+    <button id="photo-reset" class="text-button">Reset all</button>
     <div id="photo-status" role="status" aria-live="polite"></div>
+    </div>
    </aside>
   </section>
   <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.7.0 · ALPENGLOW</span></footer>

@@ -42,7 +42,7 @@ body[data-ready=true] #world.swap{animation:swap .7s cubic-bezier(.2,.6,.2,1) bo
 
 /* Art. */
 .hud-panel,.daily-card,.recovery-banner{border:12px solid transparent;border-image:url("./assets/ui/btn-walnut.png") 6 fill/12px/0 stretch;color:var(--cream)}
-.toast,.play-hint,.photo-light,.lodge-action,.result-stats>div,.control-sheet,.help-field-note,.setting-note,.condition-fieldset{border:12px solid transparent;border-image:url("./assets/ui/btn-paper.png") 6 fill/12px/0 stretch;color:var(--ink)}
+.toast,.play-hint,.photo-light,.lodge-action,.result-stats,.control-sheet,.help-field-note,.setting-note,.condition-fieldset{border:12px solid transparent;border-image:url("./assets/ui/btn-paper.png") 6 fill/12px/0 stretch;color:var(--ink)}
 .primary,.lodge-prompt{border:20px solid transparent;border-image:url("./assets/ui/btn-amber.png") 10 fill/20px/0 stretch;color:#4a2408}
 .primary:active,.lodge-prompt:active{border-image-source:url("./assets/ui/btn-amber-down.png")}
 .secondary{border-style:solid;border-color:transparent;border-width:0 20px;border-image:url("./assets/ui/btn-pine.png") 0 10 fill/0 20px/0 stretch;color:var(--ink)}
@@ -86,11 +86,17 @@ body[data-ready=true] #world.swap{animation:swap .7s cubic-bezier(.2,.6,.2,1) bo
 .wordmark small{display:none}
 .top-actions{display:flex;gap:6px;margin-left:auto;pointer-events:auto}
 body[data-state=home] .wordmark,body[data-state=loading] .topbar,body[data-state=photo] .topbar,body[data-state=photo] .footer,body[data-state=photo] .atmosphere{visibility:hidden}
+/* In a cabin the sound can still be muted; preferences wait until you are back outside. */
+body[data-state=lodge] #settings{display:none}
 
 /* Base camp. */
 .home{position:absolute;inset:0;z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:0 clamp(12px,round(4cqw,4px),64px) 6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent;background:linear-gradient(90deg,#0b0a1e99,#0b0a1e33 46%,#0b0a1e00 66%)}
 .hero{position:relative;flex-shrink:0;width:min(440px,100%);margin:116px 0 auto;padding:0 2px;pointer-events:auto;animation:arrive .3s steps(3) both}
 .hero .logo{position:absolute;left:50%;top:-188px;margin-left:-136px}
+/* The sign hangs from the rafters: wherever it sits, its two ropes run on up out of the picture. */
+.hero:before,.hero:after{content:"";position:absolute;left:50%;top:-1388px;width:12px;height:1200px;background:url("./assets/ui/rope.png") 0 100%/24px 16px repeat-y;pointer-events:none}
+.hero:before{margin-left:-84px}
+.hero:after{margin-left:72px;background-position:-12px 100%}
 .hero .cat{right:-42px;top:-96px}
 .hero-copy,.hero-footer,#gear-description{display:none}
 .equipment-label{color:var(--soft);margin:0 0 6px}
@@ -120,7 +126,8 @@ body[data-state=home] .wordmark,body[data-state=loading] .topbar,body[data-state
 .footer a{pointer-events:auto;color:var(--gold)}
 .footer-divider{margin:0 4px}
 .footer>span:first-child{display:none}
-body[data-state=playing] .footer,body[data-state=paused] .footer,body[data-state=lodge] .footer,body[data-state=results] .footer{display:none}
+/* The build line belongs to base camp alone; every board in front of the picture hides it. */
+body:not([data-state=home]) .footer{display:none}
 
 /* Riding. */
 .hud{position:absolute;inset:0;z-index:2}
@@ -130,12 +137,17 @@ body[data-state=playing] .footer,body[data-state=paused] .footer,body[data-state
 .dot{display:none}
 .distance-panel{top:calc(74px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:232px}
 #mode-label{margin-left:auto;color:var(--gold)}
+.hud-value{white-space:nowrap}
 .distance-value{font:400 32px/36px var(--display);margin:2px 0;white-space:nowrap}
 .distance-value small{font:400 16px/20px var(--pixel);margin-left:6px;color:#e0b47a}
 .hud-sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .resolve{margin-top:6px;padding-top:6px;border-top:2px dashed #8a5a36}
-.resolve-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
-#resolve-meter{display:inline-flex;gap:6px}
+.resolve-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
+#resolve-meter{display:inline-flex;gap:6px;margin:4px 0}
+/* The count sits beside the pips; how far to the next chance follows them, wrapping as one piece. */
+#resolve-label{display:contents}
+#resolve-next{color:#e0b47a;white-space:nowrap}
+#resolve-next:empty{display:none}
 .resolve-pip{display:block;width:12px;height:12px;background:#ff5b45;box-shadow:0 0 0 2px var(--edge),inset 2px 2px 0 #ff9f8a}
 .resolve-pip.spent,.resolve-pip[data-active=false]{background:#5a3a26;box-shadow:0 0 0 2px var(--edge)}
 #resolve-label{color:var(--cream)}
@@ -146,24 +158,26 @@ body[data-state=playing] .footer,body[data-state=paused] .footer,body[data-state
 .weather-panel div{min-width:0}
 .weather-panel strong{display:block;font-weight:400}
 .weather-panel small{display:block;color:#e0b47a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.bottom-hud{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.bottom-hud{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:stretch;gap:8px}
 .bottom-hud .hud-panel{position:relative}
-.speed-panel,.score-panel{width:168px}
+.speed-panel,.score-panel{min-width:168px}
 .speed-panel strong,.score-panel strong{font:400 32px/36px var(--display)}
 .speed-panel span{color:#e0b47a}
 .score-panel #combo{position:absolute;right:2px;top:0;color:var(--gold)}
 .score-panel small{display:none}
 .speed-meter{height:6px;margin:4px 0 2px;background:#3b2416;box-shadow:0 0 0 2px var(--edge)}
 .speed-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ff7a3d)}
-.toast,.play-hint,.recovery-banner{position:absolute;left:50%;width:max-content;max-width:calc(100% - 24px);padding:0 6px;text-align:center;pointer-events:none}
-.bottom-hud>.toast{bottom:100%;margin-bottom:10px;opacity:0;transform:translate(-50%,8px);transition:opacity .15s steps(3),transform .15s steps(3)}
-.bottom-hud>.toast.visible{opacity:1;transform:translate(-50%,0)}
-.play-hint,.recovery-banner{bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+/* Everything that speaks during a descent stacks upward from the bottom panels, so no two
+   notes ever sit on one another. The toast comes first: hidden, it only holds air above the rest. */
+.hud-stack{position:absolute;left:0;right:0;bottom:100%;margin-bottom:10px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast,.play-hint,.recovery-banner{max-width:min(100%,680px);padding:0 6px;text-align:center;pointer-events:none}
+.toast{opacity:0;transform:translateY(8px);transition:opacity .15s steps(3),transform .15s steps(3)}
+.toast.visible{opacity:1;transform:none}
 .keyboard-hint{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px;padding:0 10px;color:var(--cream);text-shadow:var(--outline)}
 .keyboard-hint span{margin:0 2px}
 kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;font:400 16px/20px var(--pixel);color:var(--ink);background:#fde9c1;box-shadow:0 0 0 2px var(--edge),inset -2px -2px 0 #d9b27a;text-shadow:none}
-.lodge-prompt{position:absolute;left:50%;bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:54px;white-space:nowrap;pointer-events:auto;animation:glow .8s steps(4) infinite alternate}
-.lodge-prompt:active{transform:translate(-50%,2px)}
+.lodge-prompt{display:flex;align-items:center;gap:8px;height:54px;white-space:nowrap;pointer-events:auto;animation:glow .8s steps(4) infinite alternate}
+.lodge-prompt:active{transform:translateY(2px)}
 .lodge-prompt>svg{margin:0 -4px 0 -10px}
 .lodge-prompt span{font-size:0}
 .lodge-prompt strong{font-size:16px}
@@ -172,29 +186,41 @@ kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 
 body[data-state=paused] .touch-controls,body[data-state=settings] .touch-controls,body[data-state=paused] .play-hint,body[data-state=paused] .recovery-banner,body[data-state=settings] .recovery-banner,body[data-state=paused] .lodge-prompt,body[data-state=settings] .lodge-prompt{display:none}
 
 /* Boards that stand in front of the picture. */
-.overlay{position:absolute;inset:0;z-index:8;display:flex;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#0b0a1eb0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent;pointer-events:auto}
+.overlay{position:absolute;inset:0;z-index:8;display:flex;overflow-x:hidden;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#0b0a1eb0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent;pointer-events:auto}
 .modal{position:relative;flex-shrink:0;width:min(440px,100%);margin:auto;padding:0 2px;text-align:center;animation:arrive .2s steps(3) both}
 .modal .eyebrow{justify-content:center}
 .modal h2,.lodge-card h2{font:400 32px/36px var(--display);margin:4px 0 8px}
 h1 span,h2 span{color:var(--accent)}
-.modal>p:not(.eyebrow){color:var(--soft);margin-bottom:12px}
+.modal-note{color:var(--soft);margin-bottom:12px}
 .emblem{position:absolute;left:50%;top:-112px;transform:translateX(-50%)}
 svg.emblem{top:-116px}
 .modal .garland{left:50%;top:-52px;margin-left:-171px}
 .pause-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;margin-top:6px}
-.result-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;text-align:left}
-.result-stats>div{padding:0 2px;min-width:0}
-.result-stats small{display:block;color:var(--soft);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.result-stats strong{display:block;font:400 32px/36px var(--display);white-space:nowrap}
-.result-recoveries{display:flex;justify-content:space-between;margin:0 4px 10px;color:var(--soft)}
+/* The run's numbers are a ledger: one paper card, a ruled line per figure, so long numbers always fit. */
+.result-stats{margin-bottom:10px;padding:0 4px;text-align:left}
+.result-stats>div{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
+.result-stats>div+div{border-top:2px dashed #c79a66}
+.result-stats small{color:var(--soft);white-space:nowrap}
+.result-stats strong{font:400 32px/36px var(--display);white-space:nowrap}
 .share-status{color:var(--accent);margin:8px 0 0;overflow-wrap:anywhere}
 .share-status:empty{display:none}
 .settings-modal,.help-modal{width:min(560px,100%);text-align:left}
+/* Long boards keep their frame, title and button still and scroll only the paper between. */
+.settings-modal,.help-modal{display:flex;flex-direction:column;max-height:100%}
+.modal-head,.settings-modal>.primary,.help-modal>.primary{flex-shrink:0}
+.modal-body{flex:1 1 auto;min-height:0;margin:0 -6px;padding:0 6px 2px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent}
+.settings-modal>.primary,.help-modal>.primary{margin-top:10px}
+/* Where the paper slides under the title or the button, a ruled line marks the edge. */
+.modal-body,.photo-controls{border-block:2px dashed transparent}
+@supports (animation-timeline:scroll()){
+ .modal-body,.photo-controls{animation:scroll-edges linear both;animation-timeline:scroll(self)}
+}
+@keyframes scroll-edges{0%{border-top-color:transparent;border-bottom-color:#c79a66}2%,98%{border-top-color:#c79a66;border-bottom-color:#c79a66}100%{border-top-color:#c79a66;border-bottom-color:transparent}}
 .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
 .modal-head .eyebrow{justify-content:flex-start}
 .setting-label{display:block;margin-top:8px}
 .setting-label small,.toggle small,.condition-note,.lens-endpoints,.lens-setting p,.help-daily{display:none}
-select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;min-height:44px;margin:4px 0 0;padding:0 40px 0 10px;border:0;border-radius:0;color:var(--ink);text-overflow:ellipsis;cursor:pointer;
+select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;min-height:44px;margin:4px 0 0;padding:0 32px 0 10px;border:0;border-radius:0;color:var(--ink);text-overflow:ellipsis;cursor:pointer;
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 0h12v2H0zM2 2h8v2H2zM4 4h4v2H4z' fill='%233b2416'/%3E%3C/svg%3E") right 12px center/12px 6px no-repeat,#fff3d6;box-shadow:0 0 0 2px var(--ink),inset -2px -2px 0 #e3c48f}
 select option{color:#3b2416;background:#fff3d6}
 input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;min-height:44px;margin:0;background:none;cursor:pointer}
@@ -229,6 +255,11 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 .control-sheet>div>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .control-sheet strong{font-weight:400}
 .control-alt{color:var(--soft)}
+/* A touchscreen is taught with the buttons it actually has; a keyboard sheet is for keyboards. */
+.touch-sheet{display:none}
+.control-sheet.touch-sheet>div{grid-template-columns:70px minmax(0,1fr);gap:6px;padding:2px 0}
+.touch-sheet>div>span{gap:2px}
+.touch-sheet+.key-sheet{margin-top:8px}
 .help-platforms{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
 .help-platforms p{color:var(--soft)}
 .help-field-note{display:flex;align-items:flex-start;gap:6px;margin-bottom:10px;padding:0 4px}
@@ -257,18 +288,20 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 .photo-actions{display:flex;gap:6px;pointer-events:auto}
 .photo-light{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 2px;white-space:nowrap;transition:transform .1s,filter .1s}
 .photo-light svg{margin:-8px -4px -8px -8px}
-.photo-tools{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:min(344px,calc(100% - 24px));max-height:calc(100cqh - 86px);padding:0 4px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent;pointer-events:auto}
+/* The photo desk keeps its title and its save button in place; only the controls between them scroll. */
+.photo-tools{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;width:min(344px,calc(100% - 24px));max-height:calc(100cqh - 86px);padding:0 4px;pointer-events:auto}
+.photo-head,.photo-foot{flex-shrink:0}
+.photo-controls{flex:1 1 auto;min-height:0;margin:0 -6px;padding:0 6px 2px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6240 transparent}
 .photo-tools h2{font-weight:700;margin:2px 0}
-.photo-tools>p{color:var(--soft);margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.photo-head>p{color:var(--soft);margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .photo-range{margin-top:6px}
 .photo-range label{display:flex;justify-content:space-between;gap:8px}
-.photo-condition-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px}
 .photo-condition-grid>div{min-width:0}
 .photo-tip{display:none}
 .photo-tools .primary{margin-top:10px}
 .photo-tools .text-button{display:block;margin:2px auto 0}
 #photo-status{color:var(--accent);text-align:center}
-.photo-reticle{position:absolute;inset:13% 15%;pointer-events:none}
+.photo-reticle{position:absolute;inset:max(13%,calc(max(10px,env(safe-area-inset-top)) + 66px)) 15% 13%;pointer-events:none}
 .photo-reticle i{position:absolute;width:24px;height:24px;border:solid var(--cream);border-width:0;filter:drop-shadow(2px 2px 0 var(--edge))}
 .photo-reticle i:nth-child(1){top:0;left:0;border-top-width:4px;border-left-width:4px}
 .photo-reticle i:nth-child(2){top:0;right:0;border-top-width:4px;border-right-width:4px}
@@ -277,7 +310,7 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 .photo-mode.preview .photo-tools,.photo-mode.preview .photo-reticle{display:none}
 
 /* Finding the snow. */
-.loading{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;color:var(--cream);background:radial-gradient(90% 70% at 50% 44%,#3b2c52 0%,#1f1c40 48%,#0f0f26 100%);pointer-events:auto}
+.loading{position:absolute;inset:0;z-index:10;display:flex;overflow-y:auto;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:10px;padding:16px;text-align:center;color:var(--cream);background:radial-gradient(90% 70% at 50% 44%,#3b2c52 0%,#1f1c40 48%,#0f0f26 100%);pointer-events:auto}
 .loading .eyebrow{display:none}
 .loading h1{font:400 32px/36px var(--display);text-shadow:0 4px 0 var(--edge)}
 .loading p{color:#f1cf95;max-width:440px;overflow-wrap:anywhere}
@@ -297,65 +330,118 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .touch-controls button span{display:none}
  .touch-steering>div,.touch-actions{display:flex;gap:6px}
  .bottom-hud{bottom:calc(74px + env(safe-area-inset-bottom))}
- .play-hint,.recovery-banner{bottom:calc(166px + env(safe-area-inset-bottom))}
- .lodge-prompt{bottom:calc(240px + env(safe-area-inset-bottom))}
+ .touch-sheet{display:block}
+}
+@media(pointer:coarse){
+ .key-sheet,.help-pointer{display:none}
+ .help-platforms{grid-template-columns:1fr}
 }
 
 /* Narrow screens. */
 @container (max-width:900px){.postcard{display:none}}
 @container (min-width:761px){.lodge-action svg.tiny{display:none}}
 @container (max-width:760px){
- .home{justify-content:center}
- .lodge{align-items:flex-end;justify-content:center;padding:66px 10px 8px;background:linear-gradient(180deg,#0b0a1e00 30%,#0b0a1ea8)}
+ /* Base camp: the sign and its board sit together in the middle of the room, clear of
+    the buttons above and the build line below (padding-top leaves room for the sign). */
+ .home{flex-direction:column;align-items:center;justify-content:flex-start;padding-top:calc(max(10px,env(safe-area-inset-top)) + 154px);padding-bottom:calc(max(6px,env(safe-area-inset-bottom)) + 26px)}
+ .hero{margin:auto 0}
+ .lodge{align-items:flex-end;justify-content:center;padding:calc(max(10px,env(safe-area-inset-top)) + 88px) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(180deg,#0b0a1e00 30%,#0b0a1ea8)}
  .lodge-card{margin:auto 0 0}
  .lodge-action{min-height:0;flex-direction:row;justify-content:flex-start;gap:6px;height:56px}
  .lodge-action svg.big{display:none}
  .lodge-action svg.tiny{display:block;margin:-8px -6px -8px -10px}
- .distance-panel{width:184px}
- .distance-panel .eyebrow>:first-child{display:none}
- .weather-panel{max-width:calc(100% - 208px)}
+ .distance-panel{width:196px}
+ .distance-panel .eyebrow-word{display:none}
+ #mode-label{margin-left:0}
+ .weather-panel{max-width:calc(100% - 228px)}
  .weather-panel svg,.weather-panel small{display:none}
- .speed-panel,.score-panel{width:136px}
+ .speed-panel,.score-panel{min-width:136px}
  .help-platforms{grid-template-columns:1fr}
  .control-sheet>div{grid-template-columns:1fr;gap:0;padding:4px 0}
 }
 @container (max-width:520px){
- .hero,.modal,.lodge-card{border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
- .home{padding-top:58px}
- .hero{margin-top:128px}
- .lodge-actions{grid-template-columns:1fr}
+ .hero,.lodge-card{border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
+ .home{padding-top:calc(max(10px,env(safe-area-inset-top)) + 166px)}
  .hero .logo{top:-164px}
+ .hero:before,.hero:after{top:-1364px}
  .hero .cat{right:-24px;top:-62px}
  .lodge-card .cat{right:-18px;top:-62px}
- .emblem{top:-78px}
- svg.emblem{top:-82px}
- .modal .garland{top:-30px}
- .help-modal .skis{display:none}
  .wordmark{display:none}
  body[data-state=home] .top-actions{margin-top:0}
- .mix-setting,.condition-grid,.photo-condition-grid{grid-template-columns:minmax(0,1fr)}
- .photo-brand .mark,.photo-brand small{display:none}
+ .mix-setting,.condition-grid{grid-template-columns:minmax(0,1fr)}
+ .photo-brand>span:not(.mark),.photo-head .eyebrow,#photo-location{display:none}
+ .photo-tools{max-height:min(calc(100cqh - 86px),62cqh)}
  .daily-date{display:none}
+ /* The weather is one small sign beside the distance: sun, moon or snow. */
+ .weather-panel{padding:0}
+ .weather-panel svg{display:block;margin:-4px}
+ .weather-panel div{display:none}
+ /* The cabin's four things to do sit two by two, so the room stays in view above them. */
+ .lodge-actions{grid-template-columns:1fr 1fr;gap:6px}
+ .lodge-action{height:auto;flex-direction:column;justify-content:center;gap:0;padding:2px 0}
+ .lodge-action svg.tiny{margin:-6px 0 -4px}
+}
+/* Where a tile is too narrow for "Snowboard", it simply says "Board". */
+@container (max-width:400px) or ((max-height:560px) and (min-width:540px) and (max-width:900px)){
+ .gear-snow{display:none}
+ .gear-board{text-transform:capitalize}
+}
+@container (max-width:385px){
+ .result-stats strong{font:700 16px/20px var(--pixel)}
+ .result-stats>div{min-height:32px}
+}
+@container (max-width:340px){
+ /* The narrowest phones: headings and running numbers drop to the bold face so every word fits. */
+ .modal h2,.lodge-card h2{font:700 16px/20px var(--pixel);margin:2px 0 8px}
+ .lodge-card{padding:0}
+ .lodge-card .eyebrow-word{display:none}
+ .speed-panel strong,.score-panel strong{font:700 16px/20px var(--pixel)}
 }
 @container (max-width:372px){
  .top-actions{gap:2px}
- .touch-controls{gap:4px;left:6px;right:6px}
+ .touch-controls{gap:4px;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
  .touch-controls button{width:52px}
  .touch-steering>div,.touch-actions{gap:4px}
- .result-stats strong{font:700 16px/20px var(--pixel)}
+ .lodge-actions{grid-template-columns:1fr}
+ .lodge-action{flex-direction:row;justify-content:flex-start;gap:6px;height:44px;padding:0}
+ .lodge-action svg.tiny{margin:-8px -6px -8px -10px}
+}
+/* Boards in front of the picture take the slim frame whenever room is short either way. */
+@container (max-width:520px) or (max-height:560px){
+ .modal{border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
+ .emblem{top:-78px}
+ svg.emblem{top:-82px}
+ .modal .garland{top:-44px}
+ .result-modal .modal-intro{padding-top:6px}
+ .help-modal .skis{display:none}
+ /* The close button hangs on the frame's corner post and leaves the title the whole paper. */
+ .modal-head .small-icon{position:absolute;top:-46px;right:-24px}
 }
 /* Short screens. */
+@container (max-height:600px) and (max-width:520px){
+ .equipment-label{display:none}
+ /* The build line gives its row back to the menu on the shortest phones. */
+ .footer{display:none}
+ .home{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@container (max-height:360px){
+ .modal h2{font:700 16px/20px var(--pixel);margin:2px 0 6px}
+ .modal-note{margin-bottom:8px}
+}
 @container (max-height:640px){
  .gear svg.big{display:none}
  .gear svg.tiny{display:block;margin:-4px 0}
+}
+@container (max-height:640px) and (min-width:521px){
  .lodge-action{min-height:0;flex-direction:row;justify-content:flex-start;gap:6px;height:56px}
  .lodge-action svg.big{display:none}
  .lodge-action svg.tiny{display:block;margin:-8px -6px -8px -10px}
 }
-@container (max-height:560px) and (min-width:600px){
- .home{padding-top:64px}
- .hero{width:min(680px,100%);margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start;border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
- .hero .logo,.hero .cat{display:none}
+@container (max-height:560px) and (min-width:540px){
+ .home{padding-top:calc(max(10px,env(safe-area-inset-top)) + 56px);padding-bottom:calc(max(6px,env(safe-area-inset-bottom)) + 24px)}
+ .equipment-label{display:none}
+ .hero{width:min(680px,100%);margin:auto 0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start;border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
+ .hero .logo,.hero .cat,.hero:before,.hero:after,.postcard{display:none}
  body[data-state=home] .wordmark{visibility:visible}
  .equipment-label,.equipment,.help-link{grid-column:1}
  .equipment{margin-bottom:0}
@@ -364,15 +450,47 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .hero #daily{grid-column:2;grid-row:4}
  .help-link{grid-row:3/5;align-self:center}
  .distance-panel,.weather-panel{top:calc(66px + env(safe-area-inset-top))}
- .lodge{align-items:flex-start;justify-content:flex-start;padding:66px 10px 8px}
+ .lodge{align-items:flex-start;justify-content:flex-start;padding:calc(max(10px,env(safe-area-inset-top)) + 58px) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
  .lodge-card{margin:0;border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
  .lodge-card .cat{display:none}
- .lodge-card h2{font:700 16px/20px var(--pixel);margin:2px 0 6px}
- .play-hint{display:none}
+ .lodge-card h2{font:700 16px/20px var(--pixel);margin:0 0 4px}
+ /* Short boards read across: what happened on the left, what to do next on the right. */
+ .pause-modal,.result-modal{width:min(720px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:center}
+ .pause-modal .pause-links{grid-column:1/-1}
+ .result-modal{grid-template-areas:"intro stats" "actions stats"}
+ .result-modal .modal-intro{grid-area:intro;align-self:end}
+ .result-modal .result-stats{grid-area:stats;margin:0}
+ .result-modal .modal-actions{grid-area:actions;align-self:start}
+ .photo-head{display:none}
+ .photo-tools{max-height:calc(100cqh - 76px)}
+ .lodge-action{height:44px}
+ .lodge-actions,.lodge-status{margin-bottom:6px}
+}
+@container (max-height:560px) and (min-width:540px) and (max-width:760px){
+ .result-stats strong{font:700 16px/20px var(--pixel)}
+ .result-stats>div{min-height:32px}
 }
 @container (max-height:430px){
  .distance-panel .resolve,.hud-sub{display:none}
  .bottom-hud .hud-panel{display:none}
+ /* Landscape: notes stand side by side rather than climbing into the distance panel. */
+ .hud-stack{flex-flow:row wrap-reverse;justify-content:center;align-items:flex-end}
+}
+@container (max-height:360px){
+ .loading .logo{display:none}
+ /* Too short for notes to clear the distance panel above them: they move to its right. */
+ .hud-stack{left:210px}
+}
+@media(any-pointer:coarse){
+ /* Landscape phones: speed and style ride along the bottom edge, between the two hands. */
+ @container (max-height:430px) and (min-width:740px){
+  .bottom-hud{bottom:calc(10px + env(safe-area-inset-bottom));left:calc(max(10px,env(safe-area-inset-left)) + 138px);right:calc(max(10px,env(safe-area-inset-right)) + 204px)}
+  .bottom-hud .hud-panel{display:block}
+  .bottom-hud .eyebrow,.speed-meter{display:none}
+  .speed-panel strong,.score-panel strong{line-height:30px}
+  .score-panel #combo{position:static;margin-left:8px}
+  .hud-stack{left:-138px;right:-204px}
+ }
 }
 body.reduced *,body.reduced *:before,body.reduced *:after{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
