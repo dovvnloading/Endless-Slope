@@ -6,11 +6,11 @@ import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
 const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js','/release.json','/LICENSE']);
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg'};
 export function runtimePath(pathname){
  const path=decodeURIComponent(pathname);
  if(path==='/')return '/index.html';
- return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)||/^\/assets\/icons\/[a-z0-9-]+\.png$/.test(path)?path:null;
+ return PUBLIC.has(path)||/^\/src\/[a-z0-9][a-z0-9.-]*\.js$/.test(path)||/^\/assets\/icons\/[a-z0-9-]+\.png$/.test(path)||/^\/assets\/audio\/(?:music|sfx)\/[a-z0-9-]+\.mp3$/.test(path)?path:null;
 }
 export async function createDevServer(root=ROOT,{basePath='/'}={}){
  if(!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))throw Error('basePath must be an absolute directory path ending in /');
@@ -29,8 +29,16 @@ export async function createDevServer(root=ROOT,{basePath='/'}={}){
    if(!file.startsWith(rootPath+sep)||!(await stat(file)).isFile())throw Error('not found');
    // No symlink aliases: only the named public file is served.
    if(file!==resolve(rootPath,'.'+p))throw Error('not found');
-   const data=await readFile(file);
-   res.writeHead(200,{'Content-Type':MIME[extname(file)]||'application/octet-stream','Content-Length':data.length});
+   const data=await readFile(file),type=MIME[extname(file)]||'application/octet-stream';
+   // Media elements request byte ranges; serve them as a static host would.
+   const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+   if(range&&(range[1]!==''||range[2]!=='')){
+    const start=range[1]!==''?Number(range[1]):Math.max(0,data.length-Number(range[2])),end=range[1]!==''&&range[2]!==''?Math.min(Number(range[2]),data.length-1):data.length-1;
+    if(!(start<=end&&start<data.length)){res.writeHead(416,{'Content-Range':'bytes */'+data.length});res.end();return}
+    res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+data.length,'Accept-Ranges':'bytes'});
+    res.end(req.method==='HEAD'?undefined:data.subarray(start,end+1));return;
+   }
+   res.writeHead(200,{'Content-Type':type,'Content-Length':data.length,'Accept-Ranges':'bytes'});
    res.end(req.method==='HEAD'?undefined:data);
   }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(req.method==='HEAD'?undefined:'Not found')}
  });

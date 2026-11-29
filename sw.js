@@ -1,7 +1,12 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.5.0';
+const CACHE='endless-slope-0.6.0';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webmanifest',
- './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/world.js','./src/voxel-art.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png'];
+ './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/world.js','./src/voxel-art.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
+ './assets/audio/music/basecamp.mp3','./assets/audio/music/descent-1.mp3','./assets/audio/music/descent-2.mp3','./assets/audio/music/zen.mp3',
+ './assets/audio/sfx/wind-loop.mp3','./assets/audio/sfx/carve-loop.mp3','./assets/audio/sfx/powder-loop.mp3','./assets/audio/sfx/ice-loop.mp3','./assets/audio/sfx/rush-loop.mp3',
+ './assets/audio/sfx/jump-1.mp3','./assets/audio/sfx/jump-2.mp3','./assets/audio/sfx/jump-3.mp3','./assets/audio/sfx/land-1.mp3','./assets/audio/sfx/land-2.mp3','./assets/audio/sfx/land-3.mp3','./assets/audio/sfx/spin-1.mp3','./assets/audio/sfx/spin-2.mp3','./assets/audio/sfx/collect-1.mp3',
+ './assets/audio/sfx/near-1.mp3','./assets/audio/sfx/near-2.mp3','./assets/audio/sfx/near-3.mp3','./assets/audio/sfx/brake-1.mp3','./assets/audio/sfx/brake-2.mp3','./assets/audio/sfx/stumble-1.mp3','./assets/audio/sfx/stumble-2.mp3','./assets/audio/sfx/crash-1.mp3','./assets/audio/sfx/crash-2.mp3',
+ './assets/audio/sfx/recovered-1.mp3','./assets/audio/sfx/region-1.mp3','./assets/audio/sfx/click-1.mp3','./assets/audio/sfx/start-1.mp3','./assets/audio/sfx/shutter-1.mp3','./assets/audio/sfx/best-1.mp3','./assets/audio/sfx/results-1.mp3'];
 const scope=self.registration.scope;
 const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
@@ -9,6 +14,13 @@ const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
 // an older open game must continue using its own immutable shell until closed.
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS)))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('endless-slope-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+// Media elements stream music with byte-range requests; answer them from the cached file.
+async function partial(response,range){
+ const blob=await response.blob(),size=blob.size,m=/^bytes=(\d*)-(\d*)$/.exec(range.trim());
+ let start=m&&m[1]!==''?Number(m[1]):m&&m[2]!==''?Math.max(0,size-Number(m[2])):NaN,end=m&&m[1]!==''&&m[2]!==''?Math.min(Number(m[2]),size-1):size-1;
+ if(!(start>=0&&start<=end))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+ return new Response(blob.slice(start,end+1),{status:206,statusText:'Partial Content',headers:{'Content-Type':response.headers.get('Content-Type')||'audio/mpeg','Content-Range':'bytes '+start+'-'+end+'/'+size,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes'}});
+}
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET')return;
  const url=new URL(e.request.url);
@@ -18,5 +30,5 @@ self.addEventListener('fetch',e=>{
  if(!allowed.has(key))return;
  // Once installed, keep the versioned app graph coherent instead of mixing
  // a freshly fetched module with an older cached dependency.
- e.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(key);return cached||fetch(e.request)})());
+ e.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(key);const range=e.request.headers.get('range');if(cached&&range)return partial(cached,range);return cached||fetch(e.request)})());
 });

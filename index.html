@@ -140,7 +140,11 @@
     </fieldset>
     <div class="lens-setting"><label class="setting-label" for="lens">Lens character <output id="lens-value" for="lens">70%</output></label><input id="lens" type="range" min="0" max="100" step="10" value="70" aria-describedby="lens-note"><div class="lens-endpoints" aria-hidden="true"><span>Natural</span><span>Cinematic</span></div><p id="lens-note">A softer glow and a more cinematic view.</p></div>
     <label class="toggle"><span>Optical effects<small>Light bloom, lens color and soft focus</small></span><input id="fx" type="checkbox"><i></i></label>
-    <label class="toggle"><span>Soundscape<small>Wind, snow and movement</small></span><input id="audio" type="checkbox"><i></i></label>
+    <label class="toggle"><span>Sound<small>Original score, wind, snow and movement</small></span><input id="audio" type="checkbox"><i></i></label>
+    <div class="mix-setting" role="group" aria-label="Sound mix">
+     <div class="lens-setting"><label class="setting-label" for="music-volume">Music <output id="music-volume-value" for="music-volume">70%</output></label><input id="music-volume" type="range" min="0" max="100" step="5" value="70"></div>
+     <div class="lens-setting"><label class="setting-label" for="sfx-volume">Effects <output id="sfx-volume-value" for="sfx-volume">85%</output></label><input id="sfx-volume" type="range" min="0" max="100" step="5" value="85"></div>
+    </div>
     <label class="toggle"><span>Reduced motion<small>Steady framing and quieter visual accents</small></span><input id="reduced" type="checkbox"><i></i></label>
     <div class="setting-note"><svg><use href="#i-compass"/></svg><span>Settings and best runs stay on this device.</span></div>
     <button class="primary" id="done-settings"><span><strong>Back to the mountain</strong></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
@@ -189,7 +193,7 @@
     <div id="photo-status" role="status" aria-live="polite"></div>
    </aside>
   </section>
-  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.5.0 · INTO THE ALPS</span></footer>
+  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.6.0 · ALPINE SOUND</span></footer>
  </main>
  <noscript><div class="no-script"><h1>A little JavaScript is needed.</h1><p>Enable JavaScript in your browser to play Endless Slope. The mountain runs entirely on your device.</p></div></noscript>
  <script type="module" src="./src/boot.js"></script>
