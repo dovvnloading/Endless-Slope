@@ -5,10 +5,10 @@
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  <meta name="theme-color" content="#35483e">
  <meta name="description" content="Play Endless Slope: a free alpine skiing and snowboarding game. Carve an endless mountain, find your daily line, or explore at your own pace in Zen mode.">
- <meta property="og:title" content="Endless Slope — Into the Alps">
- <meta property="og:description" content="A wider world of quiet peaks, open powder and frozen lakes. Find your line through the Alps.">
+ <meta property="og:title" content="Endless Slope — Alpenglow">
+ <meta property="og:description" content="Long winter shadows, glittering powder and a sky that turns from first light to aurora. Find your line through the Alps.">
  <meta property="og:type" content="website">
- <title>Endless Slope — Into the Alps</title>
+ <title>Endless Slope — Alpenglow</title>
  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
  <link rel="manifest" href="./manifest.webmanifest">
@@ -63,9 +63,9 @@
 
   <section id="home" class="home" hidden aria-labelledby="home-title">
    <div class="hero">
-    <div class="eyebrow hero-kicker"><span class="dot"></span> INTO THE ALPS <span class="edition">/ 05</span></div>
+    <div class="eyebrow hero-kicker"><span class="dot"></span> ALPENGLOW <span class="edition">/ 07</span></div>
     <h1 id="home-title">A little<br>further<span>.</span></h1>
-    <p class="hero-copy">Quiet peaks. Open powder. A frozen lake beyond the pines. Find your line and let the mountain unfold.</p>
+    <p class="hero-copy">Long shadows across fresh powder. A frozen lake beyond the pines. Ride from first light into the aurora.</p>
     <div class="equipment-label"><span>YOUR EQUIPMENT</span><span id="gear-description">Fluid · expressive</span></div>
     <div class="equipment" role="group" aria-label="Equipment">
      <button data-gear="board" class="gear selected" aria-pressed="true"><svg><use href="#i-board"/></svg><span>Snowboard<small>Wide, flowing lines</small></span><i></i></button>
@@ -126,20 +126,20 @@
 
   <section id="settings-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="settings-title">
    <div class="modal settings-modal"><div class="modal-head"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-title">Preferences<span>.</span></h2></div><button class="small-icon" id="close-settings" aria-label="Close settings"><svg><use href="#i-x"/></svg></button></div>
-    <label class="setting-label" for="quality">Visual fidelity <small>Image detail and shadow resolution</small></label>
-    <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — fine detail</option></select>
+    <label class="setting-label" for="quality">Visual fidelity <small>Resolution, soft shadows and light in the air</small></label>
+    <select id="quality"><option value="low">Low — efficient</option><option value="medium">Medium — balanced</option><option value="high">High — cinematic</option><option value="ultra">Ultra — finest detail</option></select>
     <label class="setting-label" for="camera">Mountain view <small>Your perspective on the descent</small></label>
     <select id="camera"><option value="classic">Classic — overhead (default)</option><option value="alpine">Alpine — optional panorama</option></select>
     <fieldset class="condition-fieldset"><legend>THE MOUNTAIN</legend>
      <div class="condition-heading"><svg><use href="#i-sun"/></svg><span>Find your kind of light.</span><svg><use href="#i-moon"/></svg></div>
      <div class="condition-grid">
-      <div><label class="setting-label" for="time-of-day">Time of day</label><select id="time-of-day"><option value="auto">Mountain’s rhythm</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
+      <div><label class="setting-label" for="time-of-day">Time of day</label><select id="time-of-day"><option value="auto">Mountain’s rhythm — day into night</option><option value="day">Alpine day</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Moonlit night</option></select></div>
       <div><label class="setting-label" for="weather">Weather</label><select id="weather"><option value="auto">Mountain weather</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
      </div>
-     <p class="condition-note">Follow the mountain, or choose a moment to stay in.</p>
+     <p class="condition-note">Follow the mountain from morning through dusk, moonlight and dawn, or choose a moment to stay in.</p>
     </fieldset>
     <div class="lens-setting"><label class="setting-label" for="lens">Lens character <output id="lens-value" for="lens">70%</output></label><input id="lens" type="range" min="0" max="100" step="10" value="70" aria-describedby="lens-note"><div class="lens-endpoints" aria-hidden="true"><span>Natural</span><span>Cinematic</span></div><p id="lens-note">A softer glow and a more cinematic view.</p></div>
-    <label class="toggle"><span>Optical effects<small>Light bloom, lens color and soft focus</small></span><input id="fx" type="checkbox"><i></i></label>
+    <label class="toggle"><span>Optical effects<small>Bloom, light shafts, soft focus and film grain</small></span><input id="fx" type="checkbox"><i></i></label>
     <label class="toggle"><span>Sound<small>Original score, wind, snow and movement</small></span><input id="audio" type="checkbox"><i></i></label>
     <div class="mix-setting" role="group" aria-label="Sound mix">
      <div class="lens-setting"><label class="setting-label" for="music-volume">Music <output id="music-volume-value" for="music-volume">70%</output></label><input id="music-volume" type="range" min="0" max="100" step="5" value="70"></div>
@@ -185,7 +185,7 @@
      <div><label class="setting-label" for="photo-weather">Weather</label><select id="photo-weather"><option value="inherit">Riding conditions</option><option value="auto">Mountain weather</option><option value="clear">Clear</option><option value="flurries">Light flurries</option><option value="snow">Snowfall</option></select></div>
     </div>
     <label class="setting-label" for="photo-atmosphere">Regional palette</label>
-    <select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option></select>
+    <select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option><option value="5">Dusk in the pines</option><option value="6">Moonlit meadows</option><option value="7">Aurora basin</option><option value="8">Rose dawn</option><option value="9">First light</option></select>
     <div class="photo-range photo-lens-range"><label for="photo-lens">Lens character <output id="photo-lens-value" for="photo-lens">70%</output></label><input type="range" id="photo-lens" min="0" max="100" step="10" value="70"></div>
     <div class="photo-tip"><svg><use href="#i-compass"/></svg><span>Drag the mountain to compose your frame.</span></div>
     <button id="photo-save" class="primary"><span><strong>Save photograph</strong><small>Full canvas · PNG · no interface</small></span><span class="round-arrow"><svg><use href="#i-camera"/></svg></span></button>
@@ -193,7 +193,7 @@
     <div id="photo-status" role="status" aria-live="polite"></div>
    </aside>
   </section>
-  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.6.1 · ALPINE SOUND</span></footer>
+  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.7.0 · ALPENGLOW</span></footer>
  </main>
  <noscript><div class="no-script"><h1>A little JavaScript is needed.</h1><p>Enable JavaScript in your browser to play Endless Slope. The mountain runs entirely on your device.</p></div></noscript>
  <script type="module" src="./src/boot.js"></script>

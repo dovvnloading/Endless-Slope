@@ -295,3 +295,47 @@ body[data-state=paused] .recovery-banner,body[data-state=settings] .recovery-ban
  .recovery-banner{bottom:calc(95px + env(safe-area-inset-bottom));max-width:270px;font-size:10px;padding:8px 12px}
 }
 @media(max-height:420px) and (max-width:599px){.recovery-banner{bottom:calc(168px + env(safe-area-inset-bottom));font-size:9px;padding:8px 11px}}
+
+/* 0.7 — Alpenglow: frosted alpine paper over a brighter, deeper mountain. */
+:root{--edge:#ffffffb0;--shadow:0 26px 70px #10242b36,0 3px 12px #10242b1a;--frost:blur(20px) saturate(1.28)}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+/* The picture carries its own grade and vignette now; keep only enough shade for the wordmark. */
+.atmosphere{background:linear-gradient(180deg,#0e222a3d 0%,#0e222a14 11%,transparent 24%,transparent 84%,#0e222a24)}
+.home{background:linear-gradient(90deg,#0f262d2e,transparent 58%)}
+/* The mountain arrives out of the mist rather than cutting in behind the menu. */
+body[data-ready=true] #world{animation:reveal 1.5s cubic-bezier(.2,.6,.2,1) both}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+.loading{background:radial-gradient(120% 95% at 50% 12%,#f6f3e9 0%,#e4eae0 55%,#cfdbd9 100%)}
+.loading-mark{background:linear-gradient(150deg,#e6ecdf,#d3ded2);box-shadow:0 12px 34px #24403a1f,inset 0 1px 0 #fffc}
+.hero,.postcard,.hud-panel,.modal,.photo-tools,.play-hint,.toast,.icon-button,.photo-light{-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost)}
+.hero{background:linear-gradient(150deg,#fbf7eee6,#f2eee1dc);border-color:var(--edge);box-shadow:var(--shadow),inset 0 1px 0 #ffffffd0}
+.hero:after{border-color:#b7bdaa2e}
+.postcard{background:linear-gradient(150deg,#f3f4e7d9,#e9ecdcd0);border-color:var(--edge);box-shadow:var(--shadow),inset 0 1px 0 #ffffffc0}
+.hud-panel{background:linear-gradient(150deg,#f7f4ebd4,#efecdfc8);border-color:#ffffffa6;box-shadow:0 10px 32px #10242b26,inset 0 1px 0 #ffffffb8}
+.modal{background:linear-gradient(150deg,#fcf8f0f2,#f0ecdfee);border-color:var(--edge);box-shadow:0 30px 90px #0c1f2666,inset 0 1px 0 #ffffffd8}
+.photo-tools{background:linear-gradient(150deg,#faf6ecec,#efebdee6);border-color:var(--edge);box-shadow:var(--shadow),inset 0 1px 0 #ffffffd0}
+.overlay{background:#12272e59;-webkit-backdrop-filter:blur(9px) saturate(1.1);backdrop-filter:blur(9px) saturate(1.1)}
+.icon-button,.photo-light{background:#f8f4ead6;border-color:#ffffff9c;box-shadow:0 6px 20px #10242b2b,inset 0 1px 0 #ffffffc4}
+.icon-button:hover,.photo-light:hover{background:#fffaf0f2}
+.mark{box-shadow:0 6px 20px #10242b2b,inset 0 1px 0 #fff}
+.wordmark{text-shadow:0 1px 8px #10242b8c}
+.footer{text-shadow:0 1px 6px #10242bb0}
+.toast{background:#f8f4eadc;border-color:#ffffffb0;box-shadow:0 10px 30px #10242b2e,inset 0 1px 0 #ffffffc4}
+.play-hint{background:#f8f4eadc;border-color:#ffffffb0;box-shadow:0 10px 30px #10242b26}
+.recovery-banner{background:linear-gradient(130deg,#3f5948ee,#2c483fee);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);box-shadow:0 12px 34px #0c1f2640,inset 0 1px 0 #ffffff30}
+.keyboard-hint{text-shadow:0 1px 5px #10242bb8}
+kbd{background:#f8f4eae0;box-shadow:0 2px 6px #10242b30}
+/* Primary actions catch a little of the evening light. */
+.primary{background:linear-gradient(125deg,#41604d,#2c463b 62%,#27403a);box-shadow:0 10px 24px #1f352b3d,inset 0 1px 0 #ffffff2e}
+.primary:hover{background:linear-gradient(125deg,#4a6b56,#335045 62%,#2c4840);box-shadow:0 14px 30px #1f352b4d,inset 0 1px 0 #ffffff3a}
+.round-arrow{background:#f7f4e32e;box-shadow:inset 0 0 0 1px #ffffff26}
+.gear,.secondary,.daily-card{transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
+.gear:hover,.secondary:hover,.daily-card:hover{box-shadow:0 6px 16px #1f352b1c;transform:translateY(-1px)}
+.gear.selected{box-shadow:inset 0 0 0 1px #71877366,0 4px 12px #1f352b14}
+.speed-meter i{background:linear-gradient(90deg,#7b957a,#b9a26a)}
+.distance-value{letter-spacing:-.065em}
+.hud-panel strong,.distance-value{color:#213a33}
+/* Frosting every HUD panel is costly on phones; keep them a touch more opaque instead. */
+@media(any-pointer:coarse){.hud-panel,.toast,.play-hint,.icon-button{-webkit-backdrop-filter:none;backdrop-filter:none}.hud-panel{background:#f5f2e9ee}.toast,.play-hint{background:#f7f4eaf2}.icon-button{background:#f8f4eaf0}}
+body.reduced .hero,body.reduced .postcard,body.reduced .hud-panel,body.reduced .modal,body.reduced .photo-tools,body.reduced .toast,body.reduced .play-hint,body.reduced .icon-button,body.reduced .photo-light,body.reduced .recovery-banner{-webkit-backdrop-filter:none;backdrop-filter:none}
+body.reduced .hero{background:linear-gradient(150deg,#fbf7eefa,#f2eee1f7)}body.reduced .hud-panel{background:#f5f2e9f5}body.reduced .postcard{background:#eef0e2f5}

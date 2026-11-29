@@ -51,29 +51,30 @@ function radial(out,rings,segments,shape,material){
 const tinted=(hex,variation)=>color(hex).map(v=>clamp(v*variation,0,1));
 export function spruce(variant,lod=false){
  const seed=371+variant*19,h=4.25+variant*.29,rad=1.38+(variant%3)*.20,out=[];
- const sectors=lod?10:18,tiers=lod?6:9,bend=y=>.09*Math.sin(y*.84+variant);
+ const per=lod?2:3,tiers=lod?6:9,bend=y=>.09*Math.sin(y*.84+variant);
  radial(out,[[.19,-.10],[.17,.14],[.12,h*.43],[.055,h+.10]],lod?6:9,
   (r,y,a)=>[bend(y)+Math.cos(a)*r,y,Math.sin(a)*r],
   (_,i)=>tinted(i%3===0?11:10,.88+hash(i,variant,seed)*.19));
  for(let t=0;t<tiers;t++){
   const q=t/(tiers-1),y=.72+q*(h-.78),reach=rad*Math.pow(1-q,.77)+.13;
+  const boughs=5+(t+variant)%2,sectors=boughs*per;
   const phase=hash(t,variant,seed)*TAU,span=(h-.78)/(tiers-1),thick=span*(.78+.24*(1-q));
-  // Hanging tips, staggered branches and pockets of green under snow pillows.
-  // The upper face is part of the same mesh, not a floating snow shell.
+  // Each tier is a star of boughs: a long drooping tip between two shoulders.
+  // Needles fringe the tier, snow pillows its centre, and the upper face is
+  // part of the same mesh, not a floating snow shell.
   const rings=[[.38,-.30],[.94,-.16],[1.0,-.06],[.72,.18],[.36,.48],[.045,.84]];
   radial(out,rings,sectors,(r,dy,a,j,i)=>{
-   const angle=a+phase;
-   const lobes=.81+.19*Math.cos(a*5+phase)+.10*Math.sin(a*3-phase);
-   const jitter=.91+hash(i,t,seed+12)*.17;
-   const radius=reach*r*lobes*jitter;
-   const droop=thick*(.18*Math.sin(a*5+phase)+.12*(hash(i,t,seed+13)-.5))*r;
+   const tip=i%per===0,angle=a+phase,outer=clamp((r-.3)/.7,0,1);
+   const star=1+((tip?1:per===3?.66:.58)-1)*outer*outer*(3-2*outer);
+   const radius=reach*r*star*(.95+hash(i,t,seed+12)*.10);
+   const droop=tip?-thick*.26*r:thick*.10*r*(hash(i,t,seed+13)-.2);
    const snowLift=j===3||j===4?thick*.08*(.5+hash(i,t,seed+14)):0;
    return [bend(y)+radius*Math.cos(angle),y+dy*thick+droop+snowLift,radius*Math.sin(angle)];
   },(j,i)=>{
-   const r=hash(i,t,seed+17),patch=hash(Math.floor(i/2),t,seed+21);
-   const snow=j>=3||(j===2&&patch>.24)||(j===1&&patch>.86);
-   const mat=snow?(j===1?6:r<.16?7:r<.66?8:9):(j===0?3:r>.73?4:r>.40?1:2);
-   return tinted(mat,.94+.09*r);
+   const r=hash(i,t,seed+17),flank=per===2||i%per!==1,laden=hash(Math.floor((i+1)/per)%boughs,t,seed+21)>.42;
+   const snow=j>=4||(j===3&&(flank||r>.3))||(j===2&&flank&&laden);
+   const mat=snow?(r<.20?7:r<.66?8:9):(j===0?3:j===1?(r>.5?4:1):r>.60?4:r>.25?1:2);
+   return tinted(mat,.95+.08*r);
   });
  }
  return new Float32Array(out);

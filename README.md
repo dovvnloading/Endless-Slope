@@ -23,7 +23,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
-Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. Lower visual fidelity if your device struggles to keep the descent smooth.
+Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; lower visual fidelity if your device still struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
@@ -39,9 +39,11 @@ The five regions now have distinct terrain: sheltered pine trails, broad powder 
 
 ### Light, snow, and the lens
 
-Open Preferences to choose the mountain's regional lighting, alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
+Left to its own rhythm, the mountain moves through a full day as you descend. The first lap of the five regions runs from a golden morning through clear alpine light, a glacial afternoon and highland flurries to an amber sunset. The second runs from dusk in the pines through moonlit meadows and an aurora over the glacial basin to a rose dawn and first light. The sun stays low, as it does in an alpine winter, so shadows are long and blue and the snow glitters.
 
-Lens character controls optical bloom, warm halation, subtle flare, peripheral depth of field, and the film treatment. Switch Optical effects off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
+Open Preferences to stay in one moment instead: alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
+
+Lens character controls optical bloom, warm halation, subtle flare, soft focus at the edge of the frame, and the film treatment. Optical effects also include light shafts through valley mist and ambient shading where trunks and boulders meet the snow; switch them off for a cleaner view. Reduced motion softens moving visual accents and limits drifting particles. Snowfall is layered and bounded by the selected graphics quality.
 
 ### Sound and score
 
@@ -117,7 +119,10 @@ The workflow uses the existing Pages settings and respects environment protectio
 ## Architecture and scope
 
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
-- `src/renderer.js`: WebGL 2 renderer, sculpted procedural geometry, directional shadows, filtered render target, particles, and optical composite.
+- `src/renderer.js`: WebGL 2 renderer. Scene-referred lighting with exposure keyed to the snow, multisampled high-range targets with an eight-bit fallback, two stable shadow cascades with contact-hardening penumbrae, instanced sprites, and adaptive resolution.
+- `src/shaders.js`: snow, ice, granite and canopy shading, the analytic sky with its far ranges, stars and aurora, and the optical passes.
+- `src/post.js`: ambient obscurance, light shafts, bloom, the filmic develop, and the final antialias and sharpen.
+- `src/weather.js`: the ten moods of the mountain's day, explicit light and weather, and their continuous blend.
 - `src/camera.js`: steady Alpine perspective and Classic orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
@@ -128,6 +133,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `styles.css`: responsive alpine interface.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles. Trail lanterns, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.7.0 — Alpenglow** rebuilds how the mountain is lit and drawn. Light is computed in a high dynamic range and developed through a filmic curve, with multisample antialiasing and a sharper internal resolution. Shadows are soft where they fall far from a tree and crisp at its trunk. Snow has wind-drifted relief, crystals that glitter at every distance, carved tracks, and cyan in its penumbrae; ice is glacial turquoise with fractures and frost; granite breaks into real outcrops. Pines are stars of needle-fringed boughs under snow, and the far forest matches them. The sky gains far ranges with alpenglow, sunlit cloud, a Milky Way and an aurora, and automatic light now follows a whole day into night and back. Powder, smoke, snowfall, glints and lamp halos are lit sprites. The interface is frosted alpine paper. Rendering stays deterministic in Photo Studio, and the offline shell includes the new optical module.
 
 **0.6.0 — Alpine Sound** adds an original score for base camp, the descent, and Zen, plus recorded wind, edge, and impact sounds that follow your speed, the snow surface, and every jump, landing, and marker. Preferences have separate music and effects volume. The offline shell now includes the audio, and the service worker answers byte-range requests so music streams offline.
 
