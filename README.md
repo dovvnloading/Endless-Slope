@@ -93,7 +93,7 @@ The upgrade test exercises a release transition with a deliberately fresh HTTP c
 
 The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
-The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. Main deployments are serialized. No separate hosting service or application server is needed.
+The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. A fresh browser then checks the public release commit, displayed version, camera choices, Zen, and Photo Studio. Main deployments are serialized. No separate hosting service or application server is needed.
 
 For each runtime release:
 
