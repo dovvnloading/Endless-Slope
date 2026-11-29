@@ -82,7 +82,9 @@ npm run build
 
 The build creates a clean `dist/` containing the browser app, assets, license, `.nojekyll`, and `release.json`. It checks relative module references, manifest icons, and the complete versioned offline shell before replacing a previous successful build. Repository internals, development tools, tests, dependencies, and screenshot artifacts are excluded.
 
-## Browser verification
+## Optional browser verification
+
+Run these checks only when a targeted browser or visual review is needed. They are not part of the normal merge or deployment gate.
 
 For the same staged build and repository subpath used by GitHub Pages:
 
@@ -101,7 +103,7 @@ The upgrade test exercises a release transition with a deliberately fresh HTTP c
 
 The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
-The **Verify and publish** workflow runs simulation, server, and package tests plus browser verification on pushes and pull requests. Only a passing `main` revision can deploy. The browser job uploads the exact `dist/` it tested; the Pages job waits for both verification jobs, then publishes that artifact through the `github-pages` environment. A fresh browser then checks the public release commit, displayed version, camera choices, Zen, and Photo Studio. Main deployments are serialized. No separate hosting service or application server is needed.
+The **Verify and publish** workflow runs only Node tests, JavaScript syntax checks, and a production build on pull requests targeting `main` and pushes to `main`. Only a passing `main` revision deploys. The same build job uploads `dist/` for Pages, and main deployments are serialized. Feature-branch pushes do not trigger a duplicate run. No browser installation, screenshot generation, or live-site browser check blocks a normal merge or deployment. The **Optional browser review** workflow is manually dispatched when a deep visual or browser check is wanted; it never deploys or gates normal changes. The live smoke script remains available for explicit troubleshooting.
 
 For each runtime release:
 
