@@ -1,0 +1,103 @@
+import {Run,STEP,route,clamp,biome,surface,REGIONS} from './world.js';
+import {Renderer} from './renderer.js';
+import {Soundscape} from './audio.js';
+import {weatherAt} from './weather.js';
+import {ChunkStream} from './chunk-stream.js';
+import {dailyKey,seedForDay,challengeRecord,parseSharedSeed} from './challenge.js';
+const $=id=>document.getElementById(id);
+const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel'),photo:$('photo-panel')};
+const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const stored=read('endless-slope.settings',{});const prefs={quality:'high',fx:true,audio:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,gear:'board',...stored};
+if(!['low','medium','high','ultra'].includes(prefs.quality))prefs.quality='high';if(!['ski','board'].includes(prefs.gear))prefs.gear='board';
+let record=Number(read('endless-slope.best',0))||0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null;
+const stream=new ChunkStream();
+const audio=new Soundscape();audio.setEnabled(prefs.audio);
+const keys=new Set(),touch={steer:0,brake:false,tuck:false,jump:false},input={jump:false};
+let pointer=null,padJump=false,lastIdleRender=0;
+const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=REGIONS,weatherNames=['Golden morning','Open snowfields','Glacial light','High alpine','Timberline'];
+const sharedSeed=parseSharedSeed(new URLSearchParams(location.search).get('seed'));
+const newSeed=()=>sharedSeed||Math.floor(Math.random()*2147483646)+1;
+let dailyDay=dailyKey(),dailyRecords=read('endless-slope.daily',{})||{},photoReturn='paused',photoDrag=null,photoDirty=false,photoOpts={zoom:1,panX:0,panZ:0,exposure:0,atmosphere:null},lastRegion=-1;
+const updateDaily=()=>{const day=dailyKey(),r=dailyRecords[day];$('daily-date').textContent=new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).toUpperCase();$('daily-best').textContent=r?'Your best · '+format(r.distance)+' m':'One mountain. A new day.'};
+function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);$('quality').value=prefs.quality;$('fx').checked=!!prefs.fx;$('audio').checked=!!prefs.audio;$('reduced').checked=!!prefs.reduced;$('sound').setAttribute('aria-label',prefs.audio?'Mute sound':'Unmute sound');$('sound').querySelector('use').setAttribute('href',prefs.audio?'#i-sound':'#i-mute');audio.setEnabled(prefs.audio);renderer?.settings(prefs);write('endless-slope.settings',prefs)}
+function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if(state==='home'&&run)run.gear=gear;write('endless-slope.settings',prefs)}
+function clearInput(){keys.clear();photoDrag=null;touch.steer=0;touch.brake=false;touch.tuck=false;touch.jump=false;input.jump=false;pointer=null;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
+function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
+ if(focus){const id={home:'start',paused:'resume',results:'retry',settings:'quality',photo:'photo-exit'}[next];if(id)$(id).focus({preventScroll:true})}
+}
+function resetRun(newMode,newWorld=true){mode=newMode;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');updateHUD()}
+function start(newMode=mode,keepDaily=false){if(newMode==='daily'&&!keepDaily)dailyDay=dailyKey();audio.unlock();resetRun(newMode);show('playing')}
+function toHome(){resetRun('zen');run.gear=gear;show('home',true);$('home-best').textContent=record?format(record)+' m':'—';updateDaily()}
+function pause(){if(state==='playing'){show('paused',true);audio.update(run,false)}else if(state==='paused'){show('playing');el.canvas.focus?.()}}
+function finish(){const distance=Math.round(run.distance);let isRecord=mode==='endless'&&distance>record;
+ if(isRecord){record=distance;write('endless-slope.best',record)}
+ if(mode==='daily'){const result=challengeRecord(dailyRecords,dailyDay,{distance,score:run.score,gear});dailyRecords=result.records;isRecord=result.best;write('endless-slope.daily',dailyRecords)}
+ $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';$('result-note').textContent=mode==='daily'?'Daily mountain · '+dailyDay+' UTC':mode==='zen'?'A quiet moment on the mountain.':'Every line leaves a story.';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);
+ updateHUD();show('results',true);audio.update(run,false)
+}
+function openSettings(){if(state==='loading'||state==='settings')return;previousState=state;settingsReturnFocus=document.activeElement;show('settings',true);audio.update(run,false)}
+function closeSettings(){const next=previousState==='playing'?'paused':previousState;show(next,true);if(next==='home'&&settingsReturnFocus instanceof HTMLElement)settingsReturnFocus.focus({preventScroll:true})}
+function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=weatherAt(run.z,run.seed).label;$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s]}
+function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');toastUntil=performance.now()+1450}
+function events(ev){for(const e of ev){audio.cue(e);if(e==='collect'){markerCount++;toast('✦  Trail marker +125')}else if(e==='land'&&state==='playing')toast('Clean landing +20');else if(e==='trick')toast('Air style +'+(20+run.lastTrick));else if(e==='near')toast('Close call +45')}}
+function openPhoto(){
+ if(!['playing','paused','home'].includes(state))return;
+ photoReturn=state==='home'?'home':'paused';photoOpts={zoom:1,panX:0,panZ:0,exposure:0,atmosphere:null};renderer.photo=photoOpts;renderer.atmosphere=null;photoDirty=true;
+ el.photo.classList.remove('preview');$('photo-preview').textContent='Hide tools';$('photo-preview').setAttribute('aria-pressed','false');
+ $('photo-seed').textContent='SEED / '+run.seed;$('photo-location').textContent=REGIONS[biome(run.z)]+' · '+format(run.distance)+' m';$('photo-status').textContent='';syncPhotoControls();show('photo',true);audio.update(run,false);
+}
+function syncPhotoControls(){$('photo-zoom').value=String(photoOpts.zoom);$('photo-zoom-value').textContent=photoOpts.zoom.toFixed(2)+'×';$('photo-exposure').value=String(photoOpts.exposure);$('photo-exposure-value').textContent=(photoOpts.exposure>0?'+':'')+photoOpts.exposure.toFixed(2)+' EV';$('photo-atmosphere').value=photoOpts.atmosphere===null?'auto':String(photoOpts.atmosphere)}
+function editPhoto(changes){Object.assign(photoOpts,changes);renderer.photo=photoOpts;renderer.atmosphere=photoOpts.atmosphere;syncPhotoControls();photoDirty=true}
+function closePhoto(){renderer.photo=null;renderer.atmosphere=null;photoDrag=null;show(photoReturn,true);photoDirty=true}
+function savePhoto(){
+ if(state!=='photo')return;$('photo-save').disabled=true;$('photo-status').textContent='Preparing your photograph…';
+ try{renderer.render(run,0,false);el.canvas.toBlob(blob=>{
+  $('photo-save').disabled=false;if(!blob){$('photo-status').textContent='Could not capture this frame.';return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='endless-slope-'+run.seed+'-'+Math.round(run.distance)+'m.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  $('photo-status').textContent='Photograph saved.';document.body.dataset.photoCaptured='true';
+ },'image/png')}catch(e){$('photo-save').disabled=false;$('photo-status').textContent='Capture failed. Try again.'}
+}
+$('photo').onclick=openPhoto;$('pause-photo').onclick=openPhoto;$('photo-exit').onclick=closePhoto;$('photo-save').onclick=savePhoto;
+$('photo-preview').onclick=()=>{const hidden=el.photo.classList.toggle('preview');$('photo-preview').textContent=hidden?'Show tools':'Hide tools';$('photo-preview').setAttribute('aria-pressed',String(hidden))};
+$('photo-zoom').oninput=e=>editPhoto({zoom:Number(e.target.value)});$('photo-exposure').oninput=e=>editPhoto({exposure:Number(e.target.value)});$('photo-atmosphere').onchange=e=>editPhoto({atmosphere:e.target.value==='auto'?null:Number(e.target.value)});
+$('photo-reset').onclick=()=>editPhoto({zoom:1,panX:0,panZ:0,exposure:0,atmosphere:null});
+const keyActions=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+window.addEventListener('keydown',e=>{
+ if(e.code==='Tab'&&['paused','settings','results'].includes(state)){const panel=state==='paused'?el.paused:state==='settings'?el.settings:el.results,focusable=[...panel.querySelectorAll('button:not([disabled]),input,select')];if(focusable.length){const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
+ if(e.code==='KeyP'&&!e.repeat&&['playing','paused','home'].includes(state)){e.preventDefault();openPhoto();return}
+ if(e.code==='Escape'){if(state==='photo'){e.preventDefault();closePhoto()}else if(state==='settings'){e.preventDefault();closeSettings()}else if(state==='playing'||state==='paused'){e.preventDefault();pause()}return}
+ if(state!=='playing'||!keyActions.has(e.code))return;e.preventDefault();if(e.code==='Space'&&!e.repeat)input.jump=true;keys.add(e.code)
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>{clearInput();if(state==='playing')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+el.canvas.addEventListener('pointerdown',e=>{if(state==='photo'){photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,panX:photoOpts.panX,panZ:photoOpts.panZ};el.canvas.setPointerCapture(e.pointerId);return}if(state!=='playing')return;if(e.pointerType==='mouse'&&e.button!==0)return;pointer={id:e.pointerId,x:e.clientX};el.canvas.setPointerCapture(e.pointerId);touch.steer=0});
+el.canvas.addEventListener('pointermove',e=>{if(state==='photo'&&photoDrag?.id===e.pointerId){const scale=43/(innerHeight*photoOpts.zoom);editPhoto({panX:clamp(photoDrag.panX-(e.clientX-photoDrag.x)*scale,-12,12),panZ:clamp(photoDrag.panZ-(e.clientY-photoDrag.y)*scale,-12,12)});return}if(pointer?.id===e.pointerId)touch.steer=clamp((e.clientX-pointer.x)/Math.min(100,innerWidth*.20),-1,1)});
+function stopPointer(e){if(photoDrag?.id===e.pointerId)photoDrag=null;if(pointer?.id===e.pointerId){pointer=null;touch.steer=0}}el.canvas.addEventListener('pointerup',stopPointer);el.canvas.addEventListener('pointercancel',stopPointer);el.canvas.addEventListener('lostpointercapture',stopPointer);
+for(const b of document.querySelectorAll('[data-touch]')){const action=b.dataset.touch;b.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='playing')return;b.setPointerCapture(e.pointerId);b.classList.add('held');if(action==='jump')input.jump=true;else touch[action]=true});const up=()=>{b.classList.remove('held');touch[action]=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('click',e=>{if(e.detail===0&&action==='jump')input.jump=true})}
+function controls(){const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');let steer=Number(right)-Number(left),brake=keys.has('KeyS')||keys.has('ArrowDown')||touch.brake,tuck=keys.has('KeyW')||keys.has('ArrowUp')||touch.tuck;
+ let p;try{p=[...navigator.getGamepads()].find(x=>x?.connected)}catch{}if(p){let axis=p.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;brake||=!!p.buttons[6]?.pressed;tuck||=!!p.buttons[7]?.pressed;const j=!!p.buttons[0]?.pressed;if(j&&!padJump)input.jump=true;padJump=j}
+ return {steer:Math.abs(touch.steer)>.03?touch.steer:steer,brake,tuck,jump:input.jump}
+}
+for(const b of document.querySelectorAll('[data-gear]'))b.addEventListener('click',()=>selectGear(b.dataset.gear));
+$('start').onclick=()=>start('endless');$('zen').onclick=()=>start('zen');$('daily').onclick=()=>start('daily');$('end-run').onclick=finish;$('pause').onclick=pause;$('resume').onclick=pause;$('restart').onclick=()=>start(mode,true);$('retry').onclick=()=>start(mode,true);$('quit').onclick=toHome;$('result-home').onclick=toHome;$('settings').onclick=openSettings;$('close-settings').onclick=closeSettings;$('done-settings').onclick=closeSettings;
+$('sound').onclick=()=>{prefs.audio=!prefs.audio;applyPrefs();if(prefs.audio)audio.unlock()};
+$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced'])$(id).onchange=e=>{prefs[id]=e.target.checked;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
+function fail(err){if(shownError)return;shownError=true;console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine could not start. Try enabling hardware acceleration or using a recent WebGL 2 browser, then refresh. '+(err?.message||'');document.body.dataset.ready='error'}
+el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Graphics context lost; refresh to restart.'))});
+function frame(now){if(shownError)return;try{
+ const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const active=state==='playing'||state==='home',ev=[];
+ if(active){acc=Math.min(acc+dt,.20);const c=state==='home'?{steer:clamp((route(run.z+13,run.seed)-run.x)*.13,-.72,.72),brake:run.speed>9.5}:controls();let first=true;
+ while(acc>=STEP){run.tick(STEP,{...c,jump:first&&c.jump});if(first&&state==='playing')input.jump=false;first=false;ev.push(...run.drain());acc-=STEP;if(run.crashed)break}
+ if(state==='playing')events(ev);if(run.crashed&&state==='playing'){renderer.render(run,dt,true,ev);finish();requestAnimationFrame(frame);return}
+ }else acc=0;
+ if(active||photoDirty||(state!=='photo'&&now-lastIdleRender>150)){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now;photoDirty=false}
+ if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='playing'){const b=biome(run.z);if(lastRegion>=0&&b!==lastRegion)toast('Entering '+REGIONS[b]);lastRegion=b;updateHUD()}else{const b=biome(run.z);$('postcard-region').textContent=REGIONS[b];$('postcard-weather').textContent=weatherAt(run.z,run.seed).label.toUpperCase();$('postcard-region-number').textContent='ALPINE REGION / '+String(b+1).padStart(2,'0')}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
+ if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
+ audio.update(run,state==='playing');requestAnimationFrame(frame)
+ }catch(e){fail(e)}}
+async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)seed=sharedSeed;await stream.prime(seed);run=new Run(seed,gear,'zen',stream);renderer.render(run,0,false);applyPrefs();selectGear(gear);$('home-best').textContent=record?format(record)+' m':'—';document.body.dataset.ready='true';updateDaily();show('home');requestAnimationFrame(frame)}catch(e){fail(e)}}
+requestAnimationFrame(boot);
+
+if('serviceWorker' in navigator&&isSecureContext)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir,readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+const server=spawn(process.execPath,['tools/serve.mjs'],{env:{...process.env,PORT:'4173'},stdio:'inherit'});
+const url='http://127.0.0.1:4173';
+let browser;
+try {
+ for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+ const page=await browser.newPage({viewport:{width:1000,height:650},deviceScaleFactor:1});
+ page.setDefaultTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await page.addInitScript(()=>localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'})));
+ await page.goto(url+'/?seed=1234',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
+ assert.equal(await page.locator('body').getAttribute('data-state'),'home');
+ await mkdir('artifacts',{recursive:true});
+ await page.screenshot({path:'artifacts/home.png'});
+ await page.locator('[data-gear="ski"]').click();
+ assert.equal(await page.locator('[data-gear="ski"]').getAttribute('aria-pressed'),'true');
+ await page.locator('#zen').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
+ assert.equal(await page.locator('body').getAttribute('data-state'),'playing');
+ await page.screenshot({path:'artifacts/descent.png'});
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>document.body.dataset.state==='paused');
+ await page.locator('#resume').click();
+ assert.equal(await page.locator('body').getAttribute('data-state'),'playing');
+ await page.locator('#settings').click();
+ await page.waitForFunction(()=>document.body.dataset.state==='settings');
+ await page.locator('#fx').uncheck({force:true});
+ await page.locator('#done-settings').click();
+ assert.equal(await page.locator('body').getAttribute('data-state'),'paused');
+ await page.locator('#quit').click();
+ assert.equal(await page.locator('body').getAttribute('data-state'),'home');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
+ // Verify the production high preset as well as the low-power path.
+ await page.locator('#settings').click();
+ await page.locator('#quality').selectOption('high');
+ await page.locator('#fx').check({force:true});
+ await page.locator('#done-settings').click();
+ await page.screenshot({path:'artifacts/home-high.png'});
+ await page.locator('#zen').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
+ await page.keyboard.down('KeyD');await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>12);await page.keyboard.up('KeyD');
+ await page.screenshot({path:'artifacts/descent-high.png'});
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
+ await page.locator('#photo').click();await page.waitForFunction(()=>document.body.dataset.state==='photo');
+ const distance=await page.locator('#distance').getAttribute('data-meters');
+ await page.locator('#photo-atmosphere').selectOption('4');
+ await page.locator('#photo-exposure').evaluate(e=>{e.value='.10';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.screenshot({path:'artifacts/photo-studio.png'});
+ const downloadPromise=page.waitForEvent('download');await page.locator('#photo-save').click();const download=await downloadPromise;await download.saveAs('artifacts/postcard.png');
+ // A successful download alone does not prove a valid rendered photograph.
+ const png=await readFile('artifacts/postcard.png');
+ const photo=await page.evaluate(async b64=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));const c=document.createElement('canvas');c.width=48;c.height=32;const ctx=c.getContext('2d');ctx.drawImage(image,0,0,48,32);const data=ctx.getImageData(0,0,48,32).data;let min=255,max=0;for(let i=0;i<data.length;i+=4){const y=(data[i]+data[i+1]+data[i+2])/3;min=Math.min(min,y);max=Math.max(max,y)}return {width:image.width,height:image.height,range:max-min}},png.toString('base64'));
+ assert.equal(photo.width,1000);assert.equal(photo.height,650);assert.ok(photo.range>35,'photograph must contain rendered scene detail');
+ assert.equal(await page.locator('#distance').getAttribute('data-meters'),distance);
+ await page.locator('#photo-exit').click();assert.equal(await page.locator('body').getAttribute('data-state'),'paused');
+ await page.locator('#quit').click();await page.locator('#daily').click();await page.waitForFunction(()=>document.querySelector('#mode-label').textContent==='DAILY');
+ await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1.5);
+ await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await page.locator('body').getAttribute('data-state'),'results');
+ assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('endless-slope.daily'))).length>0));
+ await page.locator('#result-home').click();
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true');
+ await page.evaluate(()=>navigator.serviceWorker.ready);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const cached=await page.evaluate(async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('endless-slope-')));return (await cache.keys()).map(r=>new URL(r.url).pathname)});
+ assert.ok(cached.includes('/src/terrain.worker.js'));assert.ok(cached.includes('/src/renderer.js'));
+ // Static assets should come from the installed shell even while online.
+ assert.equal(await page.evaluate(async()=>{const r=await fetch('/src/world.js');const cache=await caches.open('endless-slope-0.2.1');const c=await cache.match('/src/world.js');return (await r.text())===(await c.text())}),true);
+ await page.context().setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.ready==='true'||document.body.dataset.ready==='error');
+ assert.equal(await page.locator('body').getAttribute('data-ready'),'true','offline boot failed');await page.context().setOffline(false);
+ await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('#world').width===390);
+ assert.ok(await page.locator('#daily').isVisible());await page.screenshot({path:'artifacts/mobile-menu.png'});
+ assert.deepEqual(errors,[],'Browser errors: '+errors.join('; '));
+ console.log('Chromium smoke passed: WebGL context, home, gear, moving descent, pause, settings, persistence.');
+} finally {await browser?.close();server.kill()}
