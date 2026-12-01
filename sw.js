@@ -1,5 +1,5 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.7.0';
+const CACHE='endless-slope-0.7.1';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webmanifest',
  './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/post.js','./src/world.js','./src/scenery.js','./src/sculpt.js','./src/lodge.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
  './assets/audio/music/basecamp.mp3','./assets/audio/music/descent-1.mp3','./assets/audio/music/descent-2.mp3','./assets/audio/music/zen.mp3',
@@ -7,7 +7,7 @@ const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webm
  './assets/audio/sfx/jump-1.mp3','./assets/audio/sfx/jump-2.mp3','./assets/audio/sfx/jump-3.mp3','./assets/audio/sfx/land-1.mp3','./assets/audio/sfx/land-2.mp3','./assets/audio/sfx/land-3.mp3','./assets/audio/sfx/spin-1.mp3','./assets/audio/sfx/spin-2.mp3','./assets/audio/sfx/collect-1.mp3',
  './assets/audio/sfx/near-1.mp3','./assets/audio/sfx/near-2.mp3','./assets/audio/sfx/near-3.mp3','./assets/audio/sfx/brake-1.mp3','./assets/audio/sfx/brake-2.mp3','./assets/audio/sfx/stumble-1.mp3','./assets/audio/sfx/stumble-2.mp3','./assets/audio/sfx/crash-1.mp3','./assets/audio/sfx/crash-2.mp3',
  './assets/audio/sfx/recovered-1.mp3','./assets/audio/sfx/region-1.mp3','./assets/audio/sfx/click-1.mp3','./assets/audio/sfx/start-1.mp3','./assets/audio/sfx/shutter-1.mp3','./assets/audio/sfx/best-1.mp3','./assets/audio/sfx/results-1.mp3',
- './assets/ui/btn-amber-down.png','./assets/ui/btn-amber.png','./assets/ui/btn-paper.png','./assets/ui/btn-pine.png','./assets/ui/btn-walnut.png','./assets/ui/cat.png','./assets/ui/cocoa.png','./assets/ui/frame-s.png','./assets/ui/frame.png','./assets/ui/garland.png','./assets/ui/hearth-bold.woff2','./assets/ui/hearth-display.woff2','./assets/ui/hearth.woff2','./assets/ui/icons-s.png','./assets/ui/icons.png','./assets/ui/lantern.png','./assets/ui/logo.png','./assets/ui/nail.png','./assets/ui/paper.png','./assets/ui/pine.png','./assets/ui/pinecone.png','./assets/ui/plaque.png','./assets/ui/ribbon.png','./assets/ui/skis.png','./assets/ui/snowcap.png','./assets/ui/snowman.png','./assets/ui/tile-amber.png','./assets/ui/tile-wood.png'];
+ './assets/ui/btn-amber-down.png','./assets/ui/btn-amber.png','./assets/ui/btn-paper.png','./assets/ui/btn-pine.png','./assets/ui/btn-walnut.png','./assets/ui/cat.png','./assets/ui/cocoa.png','./assets/ui/frame-s.png','./assets/ui/frame.png','./assets/ui/garland.png','./assets/ui/hearth-bold.woff2','./assets/ui/hearth-display.woff2','./assets/ui/hearth.woff2','./assets/ui/icons-s.png','./assets/ui/icons.png','./assets/ui/lantern.png','./assets/ui/logo.png','./assets/ui/nail.png','./assets/ui/paper.png','./assets/ui/pine.png','./assets/ui/pinecone.png','./assets/ui/plaque.png','./assets/ui/ribbon.png','./assets/ui/rope.png','./assets/ui/skis.png','./assets/ui/snowcap.png','./assets/ui/snowman.png','./assets/ui/tile-amber.png','./assets/ui/tile-wood.png'];
 const scope=self.registration.scope;
 const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
@@ -15,6 +15,8 @@ const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
 // an older open game must continue using its own immutable shell until closed.
 // Bypass fresh HTTP-cache entries so a new shell cannot freeze older release bytes.
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS.map(path=>new Request(new URL(path,scope),{cache:'reload'})))))});
+// The page asks for this only when the player taps "Update ready" at base camp; it then reloads.
+self.addEventListener('message',e=>{if(e.data==='activate')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('endless-slope-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Media elements stream music with byte-range requests; answer them from the cached file.
 async function partial(response,range){

@@ -25,7 +25,9 @@ let visit=null,lodgeNear=null,lodgeDwell=0,padLodge=false,pictured='base';const 
 const base={id:'base',time:0,look:[0,0],gear,weather:null,hearts:[]};
 const baseWeather=()=>weatherAt(0,seed,null,{timeOfDay:prefs.timeOfDay==='auto'?'night':prefs.timeOfDay,weather:prefs.weather==='auto'?'clear':prefs.weather});
 const indoors=()=>state==='home'||(state==='settings'&&previousState==='home')||(state==='help'&&helpReturn==='home');
-const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=REGIONS;
+const format=n=>Math.round(n).toLocaleString('en-US'),
+// A running score has one small panel to live in: past a million it is written short (12.34M).
+compact=n=>(n=Math.round(n))<1e6?format(n):n<1e9?(Math.floor(n/1e4)/100).toFixed(2)+'M':(Math.floor(n/1e7)/100).toFixed(2)+'B',regionNames=REGIONS;
 const weatherIcon=w=>w.night>.2?'#i-moon':w.snow>.7?'#i-snow':'#i-sun';
 const sharedSeed=parseSharedSeed(new URLSearchParams(location.search).get('seed'));
 const newSeed=()=>sharedSeed||Math.floor(Math.random()*2147483646)+1;
@@ -36,7 +38,7 @@ function applyPrefs(){document.body.classList.toggle('reduced',!!prefs.reduced);
 function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}$('gear-description').textContent=gear==='ski'?'Precise · technical':'Fluid · expressive';if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;write('endless-slope.settings',prefs)}
 function clearInput(){keys.clear();touchPointers.clear();touchKeyboard.clear();photoDrag=null;touch.steer=0;touch.left=false;touch.right=false;touch.brake=false;touch.tuck=false;input.jump=false;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
 function show(next,focus=false){state=next;document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.lodge.hidden=next!=='lodge';$('lodge-prompt').hidden=true;el.home.hidden=next!=='home';el.hud.hidden=!['playing','paused'].includes(next)&&!(next==='settings'&&previousState==='playing');el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
- el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo','lodge'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
+ el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
  $('play-hint').hidden=next!=='playing';
  // Stepping through a door: when the picture changes place, let it arrive.
  const picture={home:'base',lodge:'room',playing:'slope',paused:'slope',results:'slope',photo:'slope'}[next];
@@ -55,7 +57,7 @@ function pause(){if(state==='playing'){show('paused',true);audio.update(run,fals
 function finish(){const distance=Math.round(run.distance);let isRecord=mode==='endless'&&distance>record;
  if(isRecord){record=distance;write('endless-slope.best',record)}
  if(mode==='daily'){const result=challengeRecord(dailyRecords,dailyDay,{distance,score:run.score,gear});dailyRecords=result.records;isRecord=result.best;write('endless-slope.daily',dailyRecords)}
- $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';$('result-note').textContent=mode==='daily'?'Daily mountain · '+dailyDay+' UTC':mode==='zen'?'A quiet moment on the mountain.':'Every line leaves a story.';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);$('result-crashes').textContent=String(Math.max(0,run.crashes-Number(run.crashed)));
+ $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';if(mode==='daily')$('result-note').replaceChildren('Daily mountain · ',Object.assign(document.createElement('span'),{className:'nowrap',textContent:dailyDay+' UTC'}));else $('result-note').textContent=mode==='zen'?'A quiet moment on the mountain.':'Every line leaves a story.';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);$('result-crashes').textContent=String(Math.max(0,run.crashes-Number(run.crashed)));
  $('share-status').textContent='';
  audio.ui(isRecord?'best':'results',{delay:run.crashed?.65:.12});
  updateHUD();show('results',true);audio.update(run,false)
@@ -99,12 +101,12 @@ $('lodge-gear').onclick=()=>{if(!visit)return;selectGear(gear==='ski'?'board':'s
 window.addEventListener('pointermove',e=>{const look=[clamp(e.clientX/innerWidth*2-1,-1,1),clamp(e.clientY/innerHeight*2-1,-1,1)];base.look=look;if(visit)visit.look=look});
 $('help').onclick=openHelp;$('pause-help').onclick=openHelp;$('close-help').onclick=closeHelp;$('done-help').onclick=closeHelp;
 $('share-run').onclick=async()=>{const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('seed',String(run.seed));try{await navigator.clipboard.writeText(url.href);$('share-status').textContent='Mountain link copied. Anyone with it can ride this seed.'}catch{$('share-status').textContent='Share this mountain: '+url.href}};
-function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed),w=weatherAt(run.z,run.seed,null,prefs);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=w.label;document.querySelector('.weather-panel use').setAttribute('href',weatherIcon(w));$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s];
+function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed),w=weatherAt(run.z,run.seed,null,prefs);{const d=format(run.distance);$('distance').textContent=d;const v=$('distance').parentElement;v.classList.toggle('wide',d.length>7);v.classList.toggle('long',d.length>9)}$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=compact(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=w.label;document.querySelector('.weather-panel use').setAttribute('href',weatherIcon(w));$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s];
  const zen=mode==='zen',recovering=run.recovery>0,missing=run.lives<run.maxLives;
  $('resolve-meter').hidden=zen;$('resolve-meter').setAttribute('aria-label',run.lives+' of '+run.maxLives+' chances');
  document.querySelectorAll('.resolve-pip').forEach((p,i)=>p.classList.toggle('spent',i>=run.lives));
  const remaining=Math.max(0,Math.ceil(run.recoveryTarget-run.cleanDistance));
- $('resolve-label').textContent=zen?'No rush. Keep riding.':run.lives+' '+(run.lives===1?'chance':'chances')+(missing?' · +1 in '+remaining+' m':'');
+ $('resolve-count').textContent=zen?'No rush.':run.lives+' '+(run.lives===1?'chance':'chances');$('resolve-next').textContent=zen?'Keep riding.':missing?'+1 in '+remaining+' m':'';
  $('resolve-label').title=zen?'Collisions never end a Zen descent.':run.lives+' of '+run.maxLives+' chances remaining'+(missing?'; '+remaining+' metres of clean riding to restore a chance.':'.');
  $('resolve-progress').style.width=(!zen&&missing?clamp(run.cleanDistance/run.recoveryTarget,0,1)*100:0)+'%';
  $('resolve-progress').parentElement.hidden=zen||!missing;
@@ -192,7 +194,7 @@ function fitInterface(){
  const zoom=clamp(Math.min(art/(2*dpr),width/320,height/480),1,3);
  document.documentElement.style.setProperty('--zoom',String(Math.round(zoom*1000)/1000));
 }
-function fail(err){if(shownError)return;shownError=true;audio.update(run,false);console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine needs a fresh start. Retry with low graphics, or use a recent browser with hardware acceleration enabled.';$('reload-game').querySelector('strong').textContent='Retry with low graphics';$('reload-game').querySelector('small').textContent='A lighter view of the same mountain';$('reload-game').hidden=false;document.body.dataset.ready='error'}
+function fail(err){if(shownError)return;shownError=true;audio.update(run,false);console.error(err);show('loading');el.loading.classList.add('error');el.loading.querySelector('h1').textContent='A little frost on the lens.';$('load-message').textContent='The graphics engine needs a fresh start. Retry with low graphics, or use a recent browser with hardware acceleration enabled.';$('reload-game').querySelector('strong').textContent='Try low graphics';$('reload-game').querySelector('small').textContent='A lighter view of the same mountain';$('reload-game').hidden=false;document.body.dataset.ready='error'}
 $('reload-game').onclick=()=>{prefs.quality='low';prefs.fx=false;write('endless-slope.settings',prefs);location.reload()};
 el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error('Graphics context lost; refresh to restart.'))});
 function frame(now){if(shownError)return;try{
@@ -221,7 +223,15 @@ async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)s
 requestAnimationFrame(boot);
 
 if('serviceWorker' in navigator&&isSecureContext){
- const register=()=>navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ // A new release installs in the background and then waits for every copy of the game to close.
+ // An installed app can stay open for days, so base camp offers the waiting build instead.
+ const sw=navigator.serviceWorker;let pending=null,reloading=false;
+ const offer=worker=>{if(!worker||!sw.controller)return;pending=worker;$('update').hidden=false};
+ const watch=reg=>{offer(reg.waiting);reg.addEventListener('updatefound',()=>{const next=reg.installing;next?.addEventListener('statechange',()=>{if(next.state==='installed')offer(next)})});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})};
+ $('update').onclick=()=>{if(!pending)return;reloading=true;$('update').disabled=true;pending.postMessage('activate')};
+ sw.addEventListener('controllerchange',()=>{if(reloading)location.reload()});
+ const register=()=>sw.register('./sw.js').then(watch).catch(()=>{});
  // The recoverable bootstrap imports this module asynchronously. It can arrive
  // after window.load, so registration must handle an already loaded document.
  if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});
