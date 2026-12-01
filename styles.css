@@ -42,7 +42,7 @@ body[data-ready=true] #world.swap{animation:swap .7s cubic-bezier(.2,.6,.2,1) bo
 
 /* Art. */
 .hud-panel,.daily-card,.recovery-banner{border:12px solid transparent;border-image:url("./assets/ui/btn-walnut.png") 6 fill/12px/0 stretch;color:var(--cream)}
-.toast,.play-hint,.photo-light,.lodge-action,.result-stats,.control-sheet,.help-field-note,.setting-note,.condition-fieldset{border:12px solid transparent;border-image:url("./assets/ui/btn-paper.png") 6 fill/12px/0 stretch;color:var(--ink)}
+.toast,.play-hint,.photo-light,.update-chip,.lodge-action,.result-stats,.control-sheet,.help-field-note,.setting-note,.condition-fieldset{border:12px solid transparent;border-image:url("./assets/ui/btn-paper.png") 6 fill/12px/0 stretch;color:var(--ink)}
 .primary,.lodge-prompt{border:20px solid transparent;border-image:url("./assets/ui/btn-amber.png") 10 fill/20px/0 stretch;color:#4a2408}
 .primary:active,.lodge-prompt:active{border-image-source:url("./assets/ui/btn-amber-down.png")}
 .secondary{border-style:solid;border-color:transparent;border-width:0 20px;border-image:url("./assets/ui/btn-pine.png") 0 10 fill/0 20px/0 stretch;color:var(--ink)}
@@ -86,6 +86,11 @@ body[data-ready=true] #world.swap{animation:swap .7s cubic-bezier(.2,.6,.2,1) bo
 .wordmark small{display:none}
 .top-actions{display:flex;gap:6px;margin-left:auto;pointer-events:auto}
 body[data-state=home] .wordmark,body[data-state=loading] .topbar,body[data-state=photo] .topbar,body[data-state=photo] .footer,body[data-state=photo] .atmosphere{visibility:hidden}
+/* A newer build has been fetched and is waiting: base camp says so, and a tap brings it in. */
+.update-chip{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));min-height:44px;padding:0 2px;white-space:nowrap;pointer-events:auto;animation:arrive .3s steps(3) both}
+.update-chip small{color:var(--soft)}
+body:not([data-state=home]) .update-chip{display:none}
+@container (max-width:700px){.update-chip small{display:none}}
 /* In a cabin the sound can still be muted; preferences wait until you are back outside. */
 body[data-state=lodge] #settings{display:none}
 
@@ -380,6 +385,17 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .photo-brand>span:not(.mark),.photo-head .eyebrow,#photo-location{display:none}
  .photo-tools{max-height:min(calc(100cqh - 86px),62cqh)}
  .daily-date{display:none}
+ /* On a phone the slope comes first: the distance board carries only the number, the chances and
+    the way back to a lost one; speed and style are two short plaques. */
+ .distance-panel{width:auto;min-width:0}
+ .distance-panel .eyebrow,.hud-sub,#resolve-count{display:none}
+ .distance-value{margin:0}
+ .resolve{margin-top:0;padding-top:0;border-top:0}
+ #resolve-meter{margin:2px 0 4px}
+ .resolve-track{margin:2px 0}
+ .speed-panel,.score-panel{min-width:0}
+ .speed-meter{display:none}
+ .speed-panel strong,.score-panel strong{font:700 16px/20px var(--pixel)}
  /* The weather is one small sign beside the distance: sun, moon or snow. */
  .weather-panel{padding:0}
  .weather-panel svg{display:block;margin:-4px}
@@ -455,6 +471,7 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .hero{width:min(680px,100%);margin:auto 0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start;border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
  .hero .logo,.hero .cat,.hero:before,.hero:after,.postcard{display:none}
  body[data-state=home] .wordmark{visibility:visible}
+ .update-chip{position:static;margin-left:8px}
  .equipment-label,.equipment,.help-link{grid-column:1}
  .equipment{margin-bottom:0}
  .hero #start{grid-column:2;grid-row:1/3;align-self:end}

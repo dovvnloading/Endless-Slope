@@ -223,7 +223,15 @@ async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)s
 requestAnimationFrame(boot);
 
 if('serviceWorker' in navigator&&isSecureContext){
- const register=()=>navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ // A new release installs in the background and then waits for every copy of the game to close.
+ // An installed app can stay open for days, so base camp offers the waiting build instead.
+ const sw=navigator.serviceWorker;let pending=null,reloading=false;
+ const offer=worker=>{if(!worker||!sw.controller)return;pending=worker;$('update').hidden=false};
+ const watch=reg=>{offer(reg.waiting);reg.addEventListener('updatefound',()=>{const next=reg.installing;next?.addEventListener('statechange',()=>{if(next.state==='installed')offer(next)})});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})};
+ $('update').onclick=()=>{if(!pending)return;reloading=true;$('update').disabled=true;pending.postMessage('activate')};
+ sw.addEventListener('controllerchange',()=>{if(reloading)location.reload()});
+ const register=()=>sw.register('./sw.js').then(watch).catch(()=>{});
  // The recoverable bootstrap imports this module asynchronously. It can arrive
  // after window.load, so registration must handle an already loaded document.
  if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});

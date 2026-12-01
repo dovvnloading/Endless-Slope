@@ -15,6 +15,8 @@ const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
 // an older open game must continue using its own immutable shell until closed.
 // Bypass fresh HTTP-cache entries so a new shell cannot freeze older release bytes.
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS.map(path=>new Request(new URL(path,scope),{cache:'reload'})))))});
+// The page asks for this only when the player taps "Update ready" at base camp; it then reloads.
+self.addEventListener('message',e=>{if(e.data==='activate')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('endless-slope-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Media elements stream music with byte-range requests; answer them from the cached file.
 async function partial(response,range){
