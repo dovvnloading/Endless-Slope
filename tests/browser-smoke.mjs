@@ -223,6 +223,34 @@ try{
  await desktop.close();
  console.log('Offline reload and moving descent passed.');
 
+ // The tricks course: its own display, a kicker that launches, and a results board of park figures.
+ {
+  const parkContext=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
+  await settings(parkContext);const park=await parkContext.newPage();park.setDefaultTimeout(90000);monitor(park);
+  await park.goto(url+'?seed=7',{waitUntil:'domcontentloaded'});await ready(park);
+  await park.locator('#park').click();assert.equal(await state(park),'playing');
+  assert.equal(await park.locator('#mode-label').textContent(),'PARK');assert.match(await park.locator('#resolve-next').textContent(),/^Chain ×1$/);
+  assert.equal(await park.locator('#region').textContent(),'to the finish');assert.equal(await park.locator('#resolve-meter').isVisible(),false);
+  // Ride straight at the first kicker: the trail is clear to it, and its lip sends the rider up.
+  const kicker=await park.evaluate(async()=>{const p=await import('./src/park.js');const o=p.parkFeatures(7).find(f=>f.type==='kicker');return {x:o.x,z:o.z}});
+  const deadline=Date.now()+150000;let flown=0;
+  while(Date.now()<deadline){
+   const at=await park.evaluate(()=>{const c=document.querySelector('#world');return {x:Number(c.dataset.x),z:Number(c.dataset.z),air:Number(c.dataset.air)}});
+   flown=Math.max(flown,at.air);if(at.z>kicker.z+30)break;
+   const error=kicker.x-at.x;await park.keyboard[error>.4?'down':'up']('KeyD');await park.keyboard[error<-.4?'down':'up']('KeyA');
+   await park.waitForTimeout(40);
+  }
+  await park.keyboard.up('KeyA');await park.keyboard.up('KeyD');
+  assert.ok(flown>1.2,'The first kicker launches the rider (highest air '+flown.toFixed(2)+' m)');
+  await park.screenshot({path:'artifacts/park-descent.png'});
+  await park.keyboard.press('Escape');await park.locator('#end-run').click();assert.equal(await state(park),'results');
+  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['SCORE','BEST TRICK','TIME','TRICKS','BAILS']);
+  await park.locator('#result-home').click();await park.locator('#start').click();await park.keyboard.press('Escape');await park.locator('#end-run').click();
+  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['DISTANCE','STYLE','TIME','MARKERS','RECOVERIES'],'Other descents keep their own figures');
+  await parkContext.close();
+  console.log('Tricks course passed.');
+ }
+
  const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await settings(mobile);const phone=await mobile.newPage();phone.setDefaultTimeout(90000);monitor(phone);
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
@@ -254,9 +282,10 @@ try{
  await phone.locator('#done-settings').click();await phone.locator('#resume').click();
  const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
  for(const selector of ['[data-touch="left"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
- const mobileX=Number(await phone.locator('#world').getAttribute('data-x'));
- await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1},{...brake,id:2}]});
- await phone.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+.5,mobileX);
+ // Steer back toward the middle of the mountain, so the world's edge can never stop the test.
+ const mobileX=Number(await phone.locator('#world').getAttribute('data-x')),inward=mobileX>0?await targetInView(phone,'[data-touch="left"]'):right;
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...inward,id:1},{...brake,id:2}]});
+ await phone.waitForFunction(x=>(Number(document.querySelector('#world').dataset.x)-x)*(x>0?-1:1)>.5,mobileX);
  assert.equal(await phone.locator('.touch-controls .held').count(),2);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  assert.equal(await phone.locator('.touch-controls .held').count(),0);

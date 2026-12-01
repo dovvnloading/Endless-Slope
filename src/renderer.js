@@ -200,11 +200,14 @@ export class Renderer{
    const distance=Math.hypot(o.x-bx,o.z-bz-8),far=alpine?distance>q.lod:!q.lod,vista=alpine&&distance>q.vista;
    if(o.type==='cabin')this.activeCabins.push(o);
    if(o.type==='marker')this.activeMarkers.push([o.x,o.y+1.66*o.scale,o.z,o.variant]);
+   // The gates' lights and the lamps on a kicker's poles warm the snow around them.
+   if(o.type==='gate')this.activeLights.push([o.x,o.y+3.4,o.z,1.2]);
+   if(o.type==='kicker')this.activeLights.push([o.x,o.y+2.4+o.variant*.5,o.z-.4,.7]);
    if(o.type==='cabin'||o.type==='lantern'){
     const front=o.type==='cabin'?2.25:0;
     this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
    }
-   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:o.type+o.variant;
+   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:o.model||o.type+o.variant;
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
   }
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
@@ -298,7 +301,7 @@ export class Renderer{
    {centre:[lookX,cy,lookZ-(alpine?14:0)],span,toward:alpine?240:210,depth:alpine?420:340},
    {centre:[lookX,cy+31,lookZ-190],span:560,toward:520,depth:900}
   ].slice(0,alpine?2:1).map((c,i)=>({...c,size:this.shadows[i].size,matrix:lightMatrix(sun,c.centre,c.span,c.toward,c.depth,this.shadows[i].size)}));
-  const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
+  const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+(run.lift||0)+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
   for(const m of this.riderMeshes.values())m.instances(riderInstance);
   const scene=(prog,shadow=0)=>{
    if(alpine&&shadow!==1){
@@ -314,7 +317,7 @@ export class Renderer{
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
   const fog=alpine?.0007+.0021*weather.fog:.0010+.0050*weather.fog;
   const recovery=clamp((run.recovery||0)/2.6,0,1)*(this.reduced?.90:.92+.08*Math.sin(run.time*3.2));
-  const ry=height(run.x,run.z,run.seed)+run.air+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
+  const ry=height(run.x,run.z,run.seed)+run.air+(run.lift||0)+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
   const tilt=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*tilt[2]-sun[2]*tilt[1],0]);
   this.draw({
    camera:{...camera,up:[0,0,-1]},time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,

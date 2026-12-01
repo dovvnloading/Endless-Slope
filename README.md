@@ -41,6 +41,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 - **Begin descent:** ride for distance and style, collect trail markers, and avoid trees and rocks.
 - **Zen descent:** explore the mountain without ending the run on a collision.
+- **Tricks course:** a 1.5 km park of snow kickers and log rails, different for every seed and the same each time you ride it again. Spin, flip and grab in the air, slide the rails, and land different tricks in a row to build a chain of up to ×3. There are no chances to lose here: an unfinished flip is a bail that costs the chain. Bronze, silver and gold medals are awarded at 3,500, 8,000 and 15,000 points, and your best score is kept on this device.
 - **Daily mountain:** ride the same seeded mountain for the UTC day and improve your personal daily record. Records are local; there is no online leaderboard.
 
 | Action | Keyboard | Touch | Gamepad |
@@ -49,6 +50,10 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Tuck | W or up arrow | Push up | Right trigger |
 | Brake | S or down arrow | Pull down | Left trigger |
 | Jump | Space | Tap | South button |
+| Spin (in the air) | A / D | Drag sideways | Left stick |
+| Backflip (in the air) | S | Pull down | Left trigger |
+| Grab (in the air) | W | Push up | Right trigger |
+| Pop off a kicker | Space on the lip | Tap on the lip | South button on the lip |
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
@@ -176,6 +181,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.8.0 — Tricks Course** adds a park of snow kickers and log rails. Spin, backflip and grab in the air, slide the rails, chain different tricks together and ride for a bronze, silver or gold medal. It brings two new pieces of music, new sounds for launches, landings, rails and medals, and new icons.
 
 **0.7.2** takes the buttons off the snow on touchscreens. You ride by gesture: drag sideways to carve, push up to tuck, pull down to brake, tap to jump. A small marker appears under your thumb only while it is down. The on-screen buttons remain as a preference.
 

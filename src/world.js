@@ -1,3 +1,4 @@
+import {PARK,KICKERS,RAIL,parkItems,local,featureLift,kickerSlope,trickPoints,trickName} from './park.js';
 export const CHUNK=48, HALF=96, STEP=1/120;
 export const MAX_LIVES=3, RECOVERY_SECONDS=2.6, RECOVERY_DISTANCE=300;
 
@@ -145,8 +146,10 @@ export function generateChunk(index,seed){
 }
 
 export class World{
- constructor(seed=1,stream=null){this.seed=seed;this.chunks=new Map();this.stream=stream}
- ensure(z){const n=Math.floor(z/CHUNK);if(n===this.lastCenter)return;this.lastCenter=n;for(let i=n-2;i<=n+3;i++)if(!this.chunks.has(i))this.chunks.set(i,this.stream?.take(i)||generateChunk(i,this.seed));for(const k of this.chunks.keys())if(k<n-2||k>n+3)this.chunks.delete(k);this.stream?.prepare(z,this.chunks)}
+ constructor(seed=1,stream=null,park=false){this.seed=seed;this.chunks=new Map();this.stream=stream;this.park=park}
+ // A park run lays its kickers, rails and gates over the same mountain; trail markers make way for them.
+ chunk(i){const c=this.stream?.take(i)||generateChunk(i,this.seed);if(!this.park)return c;const extra=parkItems(i,this.seed,CHUNK);return {...c,items:[...c.items.filter(o=>o.type!=='marker'&&!(o.type==='sign'&&o.z<PARK.finish+40)),...extra]}}
+ ensure(z){const n=Math.floor(z/CHUNK);if(n===this.lastCenter)return;this.lastCenter=n;for(let i=n-2;i<=n+3;i++)if(!this.chunks.has(i))this.chunks.set(i,this.chunk(i));for(const k of this.chunks.keys())if(k<n-2||k>n+3)this.chunks.delete(k);this.stream?.prepare(z,this.chunks)}
  nearby(x,z,r){const list=[];for(let k=Math.floor((z-r)/CHUNK);k<=Math.floor((z+r)/CHUNK);k++){const c=this.chunks.get(k);if(c)for(const o of c.items)if(Math.abs(o.x-x)<r+o.radius&&Math.abs(o.z-z)<r+o.radius)list.push(o)}return list}
 }
 
@@ -176,7 +179,7 @@ export function obstacleContact(o,x,z){
 }
 
 export class Run{
- constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.world=new World(seed,stream);this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.maxLives=MAX_LIVES;this.lives=MAX_LIVES;this.recovery=0;this.recoveryTarget=RECOVERY_DISTANCE;this.cleanDistance=0;this.crashes=0;this.recoverySteer=0;this.contacts=new Set();this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
+ constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.park=mode==='park';this.world=new World(seed,stream,this.park);this.lift=0;this.flip=0;this.grab=0;this.grind=null;this.railMetres=0;this.airTime=0;this.chain=1;this.tricks=0;this.bails=0;this.bestTrick=0;this.bestTrickName='';this.lastTrickName='';this.bestChain=1;this.finished=false;this.pop=-1;this.feature=null;this.featureZ=0;this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.maxLives=MAX_LIVES;this.lives=MAX_LIVES;this.recovery=0;this.recoveryTarget=RECOVERY_DISTANCE;this.cleanDistance=0;this.crashes=0;this.recoverySteer=0;this.contacts=new Set();this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];this.world.ensure(0)}
  resolveOverlap(contacts){
   // Project out of solid footprints, including small overlapping clusters.
   // The fixed pass count keeps collision work bounded even in dense scenery.
@@ -215,18 +218,36 @@ export class Run{
   this.time+=dt;this.land=Math.max(0,this.land-dt*3);this.turn=mix(this.turn,steer,1-Math.exp(-dt*9));this.tuck=mix(this.tuck,input.tuck?1:0,1-Math.exp(-dt*7));this.edge=mix(this.edge,input.brake?Math.sign(steer||this.heading)*.9:steer,1-Math.exp(-dt*8));
   const grip=(ice?.63:powder?.86:1)*(ski?1.2:1);
   const target=steer*(ski?1.03:1.15)*(input.brake?.9:1);
-  this.heading=mix(this.heading,target,1-Math.exp(-dt*(this.air>0?1.1:grip*3.1)));
+  // In the park, steering in the air spins the rider and leaves the line of flight alone.
+  if(!(this.park&&(this.air>0||this.grind)))this.heading=mix(this.heading,target,1-Math.exp(-dt*(this.air>0?1.1:grip*3.1)));
   const max=input.tuck?29:23,drag=powder?1.0:ice?.19:.48;
   const gradient=(height(this.x,this.z-.35,this.seed)-height(this.x,this.z+.35,this.seed))/.7;
   // Releasing tuck should shed speed smoothly, not instantly clamp 29 to 23.
   const excessDrag=Math.max(0,this.speed-max)*2.4;
   this.speed=clamp(this.speed+(2.5+Math.max(-.6,gradient)*8.2-drag-this.speed*.12-excessDrag-Math.abs(steer)*1.25-(input.brake?7.2:0)+(input.tuck?2.5:0))*dt,4.2,29);
-  if(input.jump&&this.air===0&&this.vy===0){this.vy=5.4;this.air=.01;this.spin=0;this.events.push('jump')}
-  if(this.air>0){this.spin+=steer*dt*5.1;this.vy-=11.5*dt;this.air+=this.vy*dt;if(this.air<=0){this.air=0;this.vy=0;this.land=1;const turns=Math.floor(Math.abs(this.spin)/Math.PI+.15);this.lastTrick=turns*65;this.score+=20+this.lastTrick;this.events.push(this.lastTrick?'trick':'land');this.spin=0}}
+  if(input.jump&&this.air===0&&this.vy===0){
+   // On a kicker the jump is saved for the lip: timed well, it adds pop to the launch.
+   if(this.park&&this.feature?.type==='kicker'&&!this.grind)this.pop=this.time+.32;
+   else{this.vy=5.4;this.air=Math.max(.01,this.lift);this.lift=0;this.grind=null;if(!this.park||!this.railMetres)this.spin=0;this.events.push('jump')}
+  }
+  if(this.air>0){this.spin+=steer*dt*5.1;this.vy-=11.5*dt;this.air+=this.vy*dt;
+   if(this.park){
+    this.airTime+=dt;if(input.tuck)this.grab+=dt;
+    // Pull back to flip. Once begun, a flip carries on round by itself, more slowly.
+    const whole=Math.PI*2,part=this.flip%whole;
+    if(input.brake)this.flip+=6.3*dt;else if(part>.02)this.flip=Math.min(this.flip+3.1*dt,this.flip-part+whole);
+   }
+   if(this.air<=0){this.air=0;this.vy=0;this.land=1;
+    if(this.park)this.touchDown();
+    else{const turns=Math.floor(Math.abs(this.spin)/Math.PI+.15);this.lastTrick=turns*65;this.score+=20+this.lastTrick;this.events.push(this.lastTrick?'trick':'land');this.spin=0}
+   }
+  }
+  else if(this.grind)this.spin+=steer*dt*3.4;
   const ox=this.x,oz=this.z;
   this.x=clamp(this.x+Math.sin(this.heading)*this.speed*dt,-HALF+6,HALF-6);this.z+=Math.cos(this.heading)*this.speed*dt;
   const intendedDistance=Math.hypot(this.x-ox,this.z-oz),contacts=new Set();let impact=null;
   this.world.ensure(this.z);
+  if(this.park)this.ridePark(intendedDistance);
   for(const o of this.world.nearby(this.x,this.z,4)){
    const d=Math.hypot(o.x-this.x,o.z-this.z);
    if(o.type==='marker'&&d<1.5&&!this.collected.has(o.id)){this.collected.add(o.id);this.score+=125;this.events.push('collect')}
@@ -240,8 +261,8 @@ export class Run{
   }
   if(contacts.size){
    this.cleanDistance=0;
-   if(this.mode==='zen'){
-    if(impact)this.speed=Math.max(5,this.speed*.9);
+   if(this.mode==='zen'||this.park){
+    if(impact){this.speed=Math.max(5,this.speed*.9);if(this.park&&this.chain>1){this.chain=1;this.events.push('bail')}}
    }else if(impact&&!this.recovery){
     this.crashes++;this.lives=Math.max(0,this.lives-1);this.combo=1;
     if(!this.lives){this.crashed=true;this.events.push('crash')}
@@ -261,9 +282,9 @@ export class Run{
   const travel=Math.min(intendedDistance,Math.hypot(this.x-ox,this.z-oz));
   this.distance+=travel;
   if(!contacts.size){
-   this.score+=travel*(.45+Math.abs(steer)*.35)*this.combo;
+   if(!this.park)this.score+=travel*(.45+Math.abs(steer)*.35)*this.combo;
    this.combo=mix(this.combo,1+Math.abs(steer)*2.2,dt*1.2);
-   if(this.mode!=='zen'&&this.lives<this.maxLives&&!this.recovery&&!this.crashed){
+   if(this.mode!=='zen'&&!this.park&&this.lives<this.maxLives&&!this.recovery&&!this.crashed){
     this.cleanDistance+=travel;
     if(this.cleanDistance>=this.recoveryTarget){
      this.lives++;this.cleanDistance=0;this.events.push('recovered');
@@ -274,6 +295,63 @@ export class Run{
   if(this.nearMisses.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.nearMisses)if(Number(id.split(':')[0])<min)this.nearMisses.delete(id)}
   this.trackClock+=dt;
   if(this.trackClock>=.037){this.trackClock=0;this.tracks.push({x:this.x,z:this.z,h:this.heading,air:this.air>0,edge:Math.abs(this.edge),surface:s,gear:this.gear});if(this.tracks.length>720)this.tracks.shift()}
+ }
+ // The park under the rider: ramps lift, lips launch, rails carry, and the finish arch ends the run.
+ ridePark(travel){
+  if(this.finished)return;
+  let lift=0,on=null,lz=0;
+  if(this.grind){
+   // Locked to the log: carried straight along it until it ends.
+   const o=this.grind,[,along]=local(o,this.x,this.z),c=Math.cos(o.rot),s=Math.sin(o.rot);
+   this.x=o.x+s*along;this.z=o.z+c*along;this.heading=o.rot;this.railMetres+=travel;
+   if(along>=RAIL.length/2){this.air=Math.max(.05,this.lift);this.vy=2.6;this.lift=0;this.grind=null;this.events.push('railoff')}
+   else this.lift=featureLift(o,this.x,this.z,this.seed);
+   this.feature=o;this.featureZ=along;
+  }else{
+   for(const o of this.world.nearby(this.x,this.z,12)){
+    if(o.type!=='kicker'&&o.type!=='rail')continue;
+    const [lx,along]=local(o,this.x,this.z);
+    if(o.type==='kicker'){
+     const k=KICKERS[o.variant];if(Math.abs(lx)>k.width/2||along<-k.length||along>1.5)continue;
+     // Crossing the lip on the snow sends the rider up; faster in, higher out.
+     if(this.air===0&&this.feature===o&&this.featureZ<0&&along>=0){
+      const pop=this.time<this.pop;
+      this.vy=clamp(this.speed*kickerSlope(o.variant)+(pop?2.3:0),3.8,11.5);this.air=Math.max(.05,this.lift);this.lift=0;this.spin=0;this.pop=-1;
+      this.events.push(pop?'pop':'launch');on=o;lz=along;break;
+     }
+     if(along<0){on=o;lz=along;if(this.air===0)lift=featureLift(o,this.x,this.z,this.seed)}
+    }else{
+     const start=-RAIL.length/2-RAIL.ramp;if(Math.abs(lx)>RAIL.reach||along<start||along>RAIL.length/2-1)continue;
+     const top=featureLift(o,this.x,this.z,this.seed);
+     // Ride up the snow ramp, or drop on to the log from the air: either way it takes you.
+     if(this.air===0||(this.vy<0&&this.air<=top+.3)){
+      on=o;lz=along;lift=top;
+      if(along>=-RAIL.length/2-.4){this.grind=o;this.air=0;this.vy=0;this.land=.4;this.x=o.x+Math.sin(o.rot)*along;this.z=o.z+Math.cos(o.rot)*along;this.heading=o.rot;lift=featureLift(o,this.x,this.z,this.seed);this.events.push('grind')}
+     }
+    }
+   }
+   if(this.air===0){
+    // Riding off the side of a ramp is a small drop, not a teleport.
+    if(lift<this.lift-.3&&!this.grind){this.air=this.lift;this.vy=0;this.lift=0}else this.lift=lift;
+   }
+   this.feature=on;this.featureZ=lz;
+  }
+  if(this.z>=PARK.finish&&this.air===0&&!this.grind){this.finished=true;this.events.push('finish')}
+ }
+ // A park landing: name the trick, pay it, grow the chain. An unfinished flip is a bail.
+ touchDown(){
+  const whole=Math.PI*2,part=this.flip%whole,upright=part<1.05||part>whole-1.05;
+  const trick={spins:Math.floor(Math.abs(this.spin)/Math.PI+.15),flips:Math.round(this.flip/whole),grab:this.grab,rail:this.railMetres,air:this.airTime};
+  const earned=trick.spins||trick.flips||trick.grab>=.3||trick.rail>=2,airTime=this.airTime;
+  this.spin=0;this.flip=0;this.grab=0;this.railMetres=0;this.airTime=0;
+  if(!upright){this.bails++;this.chain=1;this.lastTrick=0;this.lastTrickName='';this.speed=Math.max(6,this.speed*.55);this.recovery=1.1;this.events.push('bail');return}
+  if(!earned){this.lastTrick=0;if(airTime>.3)this.events.push('land');return}
+  // The same trick twice running pays less: the chain rewards a rider who mixes it up.
+  const name=trickName(trick),stale=name===this.lastLanded?.6:1;this.lastLanded=name;
+  const base=trickPoints(trick);this.lastTrick=Math.round(base*this.chain*stale);this.lastTrickName=name;this.score+=this.lastTrick;this.tricks++;
+  if(this.lastTrick>this.bestTrick){this.bestTrick=this.lastTrick;this.bestTrickName=this.lastTrickName}
+  this.chain=Math.min(3,this.chain+.25);this.bestChain=Math.max(this.bestChain,this.chain);
+  this.events.push('trick');
  }
  drain(){return this.events.splice(0)}
 }

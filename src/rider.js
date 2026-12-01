@@ -84,5 +84,8 @@ export function poseRider(run){
  }
  push('head',add(neck,[0,.025,.05]),turnMatrix(edge*.16,-edge*.08));
  push('scarf',add(neck,[-.03,-.015,-.12]),turnMatrix(angle+Math.sin(run.time*5)*.12-edge*.22));
+ // A backflip turns the whole rider about the hips, head going back first.
+ if(run.flip){const a=-run.flip,c=Math.cos(a),s=Math.sin(a),centre=.72,pitch=v=>[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c];
+  for(const part of parts){const o=pitch([part.offset[0],part.offset[1]-centre,part.offset[2]]);part.offset=[o[0],o[1]+centre,o[2]];const m=part.matrix;part.matrix=new Float32Array([...pitch([m[0],m[1],m[2]]),...pitch([m[3],m[4],m[5]]),...pitch([m[6],m[7],m[8]])])}}
  return parts;
 }
