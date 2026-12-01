@@ -135,11 +135,14 @@ body:not([data-state=home]) .footer{display:none}
 .eyebrow{display:flex;align-items:center;gap:8px;color:var(--soft)}
 .hud-panel .eyebrow{color:#e0b47a}
 .dot{display:none}
-.distance-panel{top:calc(74px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:232px}
+/* The distance panel is never narrower than its number: a long descent widens the board instead of spilling off it. */
+.distance-panel{top:calc(74px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:232px;min-width:min-content}
 #mode-label{margin-left:auto;color:var(--gold)}
 .hud-value{white-space:nowrap}
 .distance-value{font:400 32px/36px var(--display);margin:2px 0;white-space:nowrap}
 .distance-value small{font:400 16px/20px var(--pixel);margin-left:6px;color:#e0b47a}
+.distance-value.long #distance{font:700 16px/36px var(--pixel)}
+.nowrap{white-space:nowrap}
 .hud-sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .resolve{margin-top:6px;padding-top:6px;border-top:2px dashed #8a5a36}
 .resolve-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
@@ -163,7 +166,11 @@ body:not([data-state=home]) .footer{display:none}
 .speed-panel,.score-panel{min-width:168px}
 .speed-panel strong,.score-panel strong{font:400 32px/36px var(--display)}
 .speed-panel span{color:#e0b47a}
-.score-panel #combo{position:absolute;right:2px;top:0;color:var(--gold)}
+/* The multiplier shares the heading's line and takes its own width, so the two can never meet. */
+.score-panel{display:grid;grid-template-columns:auto auto;column-gap:8px;align-content:start}
+.score-panel .hud-value{display:contents}
+.score-panel #score{grid-column:1/-1;grid-row:2}
+.score-panel #combo{grid-column:2;grid-row:1;justify-self:end;color:var(--gold)}
 .score-panel small{display:none}
 .speed-meter{height:6px;margin:4px 0 2px;background:#3b2416;box-shadow:0 0 0 2px var(--edge)}
 .speed-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ff7a3d)}
@@ -191,17 +198,18 @@ body[data-state=paused] .touch-controls,body[data-state=settings] .touch-control
 .modal .eyebrow{justify-content:center}
 .modal h2,.lodge-card h2{font:400 32px/36px var(--display);margin:4px 0 8px}
 h1 span,h2 span{color:var(--accent)}
-.modal-note{color:var(--soft);margin-bottom:12px}
+.modal-note{color:var(--soft);margin-bottom:12px;text-wrap:balance}
 .emblem{position:absolute;left:50%;top:-112px;transform:translateX(-50%)}
 svg.emblem{top:-116px}
 .modal .garland{left:50%;top:-52px;margin-left:-171px}
 .pause-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;margin-top:6px}
 /* The run's numbers are a ledger: one paper card, a ruled line per figure, so long numbers always fit. */
 .result-stats{margin-bottom:10px;padding:0 4px;text-align:left}
-.result-stats>div{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
+.result-stats>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 8px;min-height:36px}
 .result-stats>div+div{border-top:2px dashed #c79a66}
 .result-stats small{color:var(--soft);white-space:nowrap}
-.result-stats strong{font:400 32px/36px var(--display);white-space:nowrap}
+/* A figure too long to share the line with its label drops to the next one, still set to the right. */
+.result-stats strong{font:400 32px/36px var(--display);white-space:nowrap;margin-left:auto}
 .share-status{color:var(--accent);margin:8px 0 0;overflow-wrap:anywhere}
 .share-status:empty{display:none}
 .settings-modal,.help-modal{width:min(560px,100%);text-align:left}
@@ -428,6 +436,10 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .modal h2{font:700 16px/20px var(--pixel);margin:2px 0 6px}
  .modal-note{margin-bottom:8px}
 }
+/* Landscape phones: the menu takes the full height, so the build line steps aside. */
+@container (max-height:370px){
+ .footer{display:none}
+}
 @container (max-height:640px){
  .gear svg.big{display:none}
  .gear svg.tiny{display:block;margin:-4px 0}
@@ -478,6 +490,8 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 }
 @container (max-height:360px){
  .loading .logo{display:none}
+ /* Notes pass beside the distance panel here, so a seven-figure distance keeps to the panel's usual width. */
+ .distance-value.wide #distance{font:700 16px/36px var(--pixel)}
  /* Too short for notes to clear the distance panel above them: they move to its right. */
  .hud-stack{left:210px}
 }
@@ -488,7 +502,9 @@ input[type=range]:disabled{opacity:.45;cursor:default}
   .bottom-hud .hud-panel{display:block}
   .bottom-hud .eyebrow,.speed-meter{display:none}
   .speed-panel strong,.score-panel strong{line-height:30px}
-  .score-panel #combo{position:static;margin-left:8px}
+  .score-panel{display:block}
+  .score-panel .hud-value{display:block}
+  .score-panel #combo{margin-left:8px}
   .hud-stack{left:-138px;right:-204px}
  }
 }

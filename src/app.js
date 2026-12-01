@@ -25,7 +25,9 @@ let visit=null,lodgeNear=null,lodgeDwell=0,padLodge=false,pictured='base';const 
 const base={id:'base',time:0,look:[0,0],gear,weather:null,hearts:[]};
 const baseWeather=()=>weatherAt(0,seed,null,{timeOfDay:prefs.timeOfDay==='auto'?'night':prefs.timeOfDay,weather:prefs.weather==='auto'?'clear':prefs.weather});
 const indoors=()=>state==='home'||(state==='settings'&&previousState==='home')||(state==='help'&&helpReturn==='home');
-const format=n=>Math.round(n).toLocaleString('en-US'),regionNames=REGIONS;
+const format=n=>Math.round(n).toLocaleString('en-US'),
+// A running score has one small panel to live in: past a million it is written short (12.34M).
+compact=n=>(n=Math.round(n))<1e6?format(n):n<1e9?(Math.floor(n/1e4)/100).toFixed(2)+'M':(Math.floor(n/1e7)/100).toFixed(2)+'B',regionNames=REGIONS;
 const weatherIcon=w=>w.night>.2?'#i-moon':w.snow>.7?'#i-snow':'#i-sun';
 const sharedSeed=parseSharedSeed(new URLSearchParams(location.search).get('seed'));
 const newSeed=()=>sharedSeed||Math.floor(Math.random()*2147483646)+1;
@@ -55,7 +57,7 @@ function pause(){if(state==='playing'){show('paused',true);audio.update(run,fals
 function finish(){const distance=Math.round(run.distance);let isRecord=mode==='endless'&&distance>record;
  if(isRecord){record=distance;write('endless-slope.best',record)}
  if(mode==='daily'){const result=challengeRecord(dailyRecords,dailyDay,{distance,score:run.score,gear});dailyRecords=result.records;isRecord=result.best;write('endless-slope.daily',dailyRecords)}
- $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';$('result-note').textContent=mode==='daily'?'Daily mountain · '+dailyDay+' UTC':mode==='zen'?'A quiet moment on the mountain.':'Every line leaves a story.';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);$('result-crashes').textContent=String(Math.max(0,run.crashes-Number(run.crashed)));
+ $('record-label').textContent=isRecord?'✦ NEW PERSONAL BEST':'DESCENT COMPLETE';if(mode==='daily')$('result-note').replaceChildren('Daily mountain · ',Object.assign(document.createElement('span'),{className:'nowrap',textContent:dailyDay+' UTC'}));else $('result-note').textContent=mode==='zen'?'A quiet moment on the mountain.':'Every line leaves a story.';$('result-distance').textContent=format(distance)+' m';$('result-score').textContent=format(run.score);$('result-time').textContent=Math.floor(run.time/60)+':'+String(Math.floor(run.time%60)).padStart(2,'0');$('result-markers').textContent=String(markerCount);$('result-crashes').textContent=String(Math.max(0,run.crashes-Number(run.crashed)));
  $('share-status').textContent='';
  audio.ui(isRecord?'best':'results',{delay:run.crashed?.65:.12});
  updateHUD();show('results',true);audio.update(run,false)
@@ -99,7 +101,7 @@ $('lodge-gear').onclick=()=>{if(!visit)return;selectGear(gear==='ski'?'board':'s
 window.addEventListener('pointermove',e=>{const look=[clamp(e.clientX/innerWidth*2-1,-1,1),clamp(e.clientY/innerHeight*2-1,-1,1)];base.look=look;if(visit)visit.look=look});
 $('help').onclick=openHelp;$('pause-help').onclick=openHelp;$('close-help').onclick=closeHelp;$('done-help').onclick=closeHelp;
 $('share-run').onclick=async()=>{const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('seed',String(run.seed));try{await navigator.clipboard.writeText(url.href);$('share-status').textContent='Mountain link copied. Anyone with it can ride this seed.'}catch{$('share-status').textContent='Share this mountain: '+url.href}};
-function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed),w=weatherAt(run.z,run.seed,null,prefs);$('distance').textContent=format(run.distance);$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=format(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=w.label;document.querySelector('.weather-panel use').setAttribute('href',weatherIcon(w));$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s];
+function updateHUD(){if(!run)return;const b=biome(run.z),s=surface(run.x,run.z,run.seed),w=weatherAt(run.z,run.seed,null,prefs);{const d=format(run.distance);$('distance').textContent=d;const v=$('distance').parentElement;v.classList.toggle('wide',d.length>7);v.classList.toggle('long',d.length>9)}$('distance').dataset.meters=String(run.distance);$('speed').textContent=format(run.speed*3.6);$('speed-bar').style.width=clamp(run.speed/29*100,0,100)+'%';$('score').textContent=compact(run.score);$('combo').textContent='×'+run.combo.toFixed(1);$('mode-label').textContent=mode==='zen'?'ZEN':mode==='daily'?'DAILY':'ENDLESS';$('region').textContent=regionNames[b];$('weather-label').textContent=w.label;document.querySelector('.weather-panel use').setAttribute('href',weatherIcon(w));$('surface-label').textContent={ice:'Glazed ice',powder:'Fresh powder',packed:'Packed snow'}[s];
  const zen=mode==='zen',recovering=run.recovery>0,missing=run.lives<run.maxLives;
  $('resolve-meter').hidden=zen;$('resolve-meter').setAttribute('aria-label',run.lives+' of '+run.maxLives+' chances');
  document.querySelectorAll('.resolve-pip').forEach((p,i)=>p.classList.toggle('spent',i>=run.lives));
