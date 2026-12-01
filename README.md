@@ -45,10 +45,10 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Carve | A / D or left / right arrows | Hold left / right, or drag across the slope | Left stick |
-| Tuck | W or up arrow | Tuck button | Right trigger |
-| Brake | S or down arrow | Brake button | Left trigger |
-| Jump | Space | Jump button | South button |
+| Carve | A / D or left / right arrows | Drag sideways across the slope | Left stick |
+| Tuck | W or up arrow | Push up | Right trigger |
+| Brake | S or down arrow | Pull down | Left trigger |
+| Jump | Space | Tap | South button |
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
@@ -176,6 +176,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.7.2** takes the buttons off the snow on touchscreens. You ride by gesture: drag sideways to carve, push up to tuck, pull down to brake, tap to jump. A small marker appears under your thumb only while it is down. The on-screen buttons remain as a preference.
 
 **0.7.1** is a pass over the interface on phones. Every screen was laid out again for small screens and checked with very large numbers, so a long descent or a high score no longer runs off its panel. While riding, a phone shows a smaller display that leaves the slope clear. When a new release has been downloaded, base camp offers it with one tap instead of waiting for the game to be closed.
 
