@@ -2,11 +2,11 @@
 // crossfading decks; ElevenLabs foley plays as crossfaded ambience loops and
 // varied one-shots. Everything is mixed through Web Audio buses and stays optional.
 const AUDIO_ROOT='../assets/audio/';
-export const MUSIC={basecamp:'music/basecamp.mp3','descent-1':'music/descent-1.mp3','descent-2':'music/descent-2.mp3',zen:'music/zen.mp3'};
-export const PLAYLISTS={home:['basecamp'],endless:['descent-1','descent-2'],daily:['descent-2','descent-1'],zen:['zen']};
-export const LOOPS=['wind','carve','powder','ice','rush'];
-export const SHOTS={jump:3,land:3,spin:2,collect:1,near:3,brake:2,stumble:2,crash:2,recovered:1,region:1,click:1,start:1,shutter:1,best:1,results:1};
-export const SCENES={home:'home',results:'home',endless:'endless',daily:'daily',zen:'zen'};
+export const MUSIC={basecamp:'music/basecamp.mp3','descent-1':'music/descent-1.mp3','descent-2':'music/descent-2.mp3',zen:'music/zen.mp3','park-1':'music/park-1.mp3','park-2':'music/park-2.mp3'};
+export const PLAYLISTS={home:['basecamp'],endless:['descent-1','descent-2'],daily:['descent-2','descent-1'],zen:['zen'],park:['park-1','park-2']};
+export const LOOPS=['wind','carve','powder','ice','rush','grind'];
+export const SHOTS={jump:3,land:3,spin:2,collect:1,near:3,brake:2,stumble:2,crash:2,recovered:1,region:1,click:1,start:1,shutter:1,best:1,results:1,launch:2,stomp:2,grab:2,flip:2,railon:2,bail:1,cheer:2,medal:1};
+export const SCENES={home:'home',results:'home',endless:'endless',daily:'daily',zen:'zen',park:'park'};
 export function audioFiles(){return [...Object.values(MUSIC),...LOOPS.map(n=>'sfx/'+n+'-loop.mp3'),...Object.entries(SHOTS).flatMap(([n,count])=>Array.from({length:count},(_,i)=>'sfx/'+n+'-'+(i+1)+'.mp3'))]}
 const assetURL=path=>new URL(AUDIO_ROOT+path,import.meta.url).href;
 const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -15,7 +15,7 @@ const LADDER=[0,2,4,7,9,12];
 const MUSIC_FADE=2.4,TRACK_TAIL=4.5;
 
 export class Soundscape{
- constructor(){this.ctx=null;this.enabled=true;this.music=.7;this.sfx=.85;this.list='home';this.index=0;this.muffled=false;this.hidden=false;this.decks=[];this.active=null;this.loops={};this.buffers=new Map();this.loading=null;this.recent={};this.duckUntil=0;this.braking=false;this.brakeAt=0;this.turns=0;this.collectAt=-9;this.collectStep=0}
+ constructor(){this.ctx=null;this.enabled=true;this.music=.7;this.sfx=.85;this.list='home';this.index=0;this.muffled=false;this.hidden=false;this.decks=[];this.active=null;this.loops={};this.buffers=new Map();this.loading=null;this.recent={};this.duckUntil=0;this.braking=false;this.brakeAt=0;this.turns=0;this.collectAt=-9;this.collectStep=0;this.flipping=false;this.grabbing=false}
  // Must run inside a user gesture: it creates the context and blesses the music decks.
  async unlock(){if(!this.enabled)return;try{
   if(!this.ctx||this.ctx.state==='closed')this.build();
@@ -65,7 +65,7 @@ export class Soundscape{
  // Scenes: home, results, endless, daily, zen, or paused (keeps the current piece, muffled).
  setScene(scene){
   this.muffled=scene==='paused';const list=SCENES[scene];
-  if(list&&list!==this.list){this.list=list;this.index=list==='endless'?Math.floor(Math.random()*PLAYLISTS.endless.length):0;this.playList(MUSIC_FADE,true)}
+  if(list&&list!==this.list){this.list=list;this.index=list==='endless'||list==='park'?Math.floor(Math.random()*PLAYLISTS[list].length):0;this.playList(MUSIC_FADE,true)}
   if(this.ctx)this.tone.frequency.setTargetAtTime(this.muffled?720:18000,this.ctx.currentTime,.12);
  }
  trackFor(index){const list=PLAYLISTS[this.list];return list[index%list.length]}
@@ -112,14 +112,25 @@ export class Soundscape{
   for(const [name,match] of [['carve','packed'],['powder','powder'],['ice','ice']]){set(L[name].g.gain,surface===match?carve:0,ground?.09:.025);set(L[name].f.frequency,ground?1800+s*8000+turn*3500:900,.12)}
   // A whoosh for each half rotation while airborne.
   if(riding&&run.air>0){const turns=Math.floor(Math.abs(run.spin)/Math.PI+.15);if(turns>this.turns)this.shot('spin',.55+Math.min(.25,turns*.08),{rate:1+turns*.03});this.turns=turns}else this.turns=0;
-  const braking=!!(riding&&ground&&info.brake);
+  // The park: a log under the board, a whoosh as a flip begins, a slap as a grab is taken.
+  set(L.grind.g.gain,riding&&run.grind?.20+s*.50:0,.04);set(L.grind.f.frequency,2600+s*5200,.1);
+  if(riding&&run.park&&run.air>0){const flipping=run.flip>.15,grabbing=run.grab>.28;if(flipping&&!this.flipping)this.shot('flip',.62);if(grabbing&&!this.grabbing)this.shot('grab',.7);this.flipping=flipping;this.grabbing=grabbing}else{this.flipping=false;this.grabbing=false}
+  const braking=!!(riding&&ground&&info.brake&&!run.grind);
   if(braking&&!this.braking&&s>.3&&t-this.brakeAt>.75){this.brakeAt=t;this.shot('brake',.45+s*.35)}
   this.braking=braking;
  }
- cue(event){
-  if(!this.ready())return;const t=this.ctx.currentTime;
+ cue(event,run){
+  if(!this.ready())return;const t=this.ctx.currentTime,park=!!run?.park;
   if(event==='jump')this.shot('jump',.7);
-  else if(event==='land')this.shot('land',.75);
+  else if(event==='launch')this.shot('launch',.78);
+  else if(event==='pop'){this.shot('launch',.86,{rate:1.07});this.shot('jump',.45)}
+  else if(event==='grind')this.shot('railon',.85);
+  else if(event==='railoff')this.shot('jump',.38,{rate:1.12});
+  else if(event==='bail'){this.shot('bail',.8);this.shot('stumble',.55);this.duck(1.1)}
+  else if(event==='finish')this.shot('cheer',.7);
+  else if(event==='land')this.shot(park?'stomp':'land',park?.62:.75);
+  // A park trick lands with a stomp and a chime that climbs with the chain; a big one draws cowbells.
+  else if(event==='trick'&&park){this.shot('stomp',.9);this.shot('collect',.34,{rate:Math.pow(2,LADDER[Math.min(LADDER.length-1,Math.round((run.chain-1)*2))]/12),delay:.07,jitter:0});if(run.lastTrick>=1400){this.shot('cheer',.5,{delay:.16});this.duck(1.3)}}
   else if(event==='trick'){this.shot('land',.9);this.shot('collect',.28,{rate:Math.pow(2,7/12),delay:.06})}
   else if(event==='collect'){this.collectStep=t-this.collectAt<2.4?Math.min(this.collectStep+1,LADDER.length-1):0;this.collectAt=t;this.shot('collect',.62,{rate:Math.pow(2,LADDER[this.collectStep]/12),jitter:0})}
   else if(event==='near')this.shot('near',.62,{pan:(Math.random()-.5)*.9});
@@ -130,8 +141,8 @@ export class Soundscape{
  // Interface and moment sounds: click, start, shutter, region, best, results.
  ui(name,{delay=0}={}){
   if(!this.ready())return;
-  const gain={click:.32,start:.6,shutter:.6,region:.5,best:.75,results:.62}[name]??.5;
-  if(name==='best'||name==='results')this.duck(3.4+delay);
+  const gain={click:.32,start:.6,shutter:.6,region:.5,best:.75,results:.62,medal:.8}[name]??.5;
+  if(name==='best'||name==='results'||name==='medal')this.duck(3.4+delay);
   this.shot(name,gain,{delay,jitter:name==='click'?.08:0});
  }
  shot(name,gain=1,o={}){

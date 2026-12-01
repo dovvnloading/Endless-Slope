@@ -48,6 +48,14 @@
   <symbol id="i-trophy" viewBox="85 51 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-trophy" viewBox="170 102 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
   <symbol id="i-lamp" viewBox="102 51 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-lamp" viewBox="204 102 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
   <symbol id="i-star" viewBox="119 51 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-star" viewBox="238 102 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
+  <symbol id="i-park" viewBox="0 0 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-park" viewBox="0 0 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-spin" viewBox="17 0 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-spin" viewBox="34 0 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-flip" viewBox="34 0 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-flip" viewBox="68 0 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-grab" viewBox="51 0 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-grab" viewBox="102 0 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-rail" viewBox="0 17 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-rail" viewBox="0 34 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-medal-bronze" viewBox="17 17 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-medal-bronze" viewBox="34 34 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-medal-silver" viewBox="34 17 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-medal-silver" viewBox="68 34 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
+  <symbol id="i-medal-gold" viewBox="51 17 17 17"><image href="./assets/ui/icons-park-s.png" width="68" height="34"/></symbol><symbol id="b-medal-gold" viewBox="102 34 34 34"><image href="./assets/ui/icons-park.png" width="136" height="68"/></symbol>
   <symbol id="i-arrow" viewBox="85 34 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol>
  </svg>
  <main id="game" aria-label="Endless Slope">
@@ -85,7 +93,8 @@
      <button data-gear="ski" class="gear" aria-pressed="false"><svg class="big"><use href="#b-ski"/></svg><svg class="tiny"><use href="#i-ski"/></svg><span>Skis<small>Precise, quick turns</small></span><i></i></button>
     </div>
     <button class="primary" id="start"><span><strong>Begin descent</strong><small>Three chances · a little room to recover</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
-    <button class="secondary" id="zen"><svg><use href="#i-leaf"/></svg><span>Zen descent<small>No crashes · room to find your feet</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    <button class="secondary" id="zen"><svg><use href="#i-leaf"/></svg><span>Zen<span class="long-label"> descent</span><small>No crashes · room to find your feet</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+    <button class="secondary" id="park"><svg><use href="#i-park"/></svg><span>Tricks<span class="long-label"> course</span><small>Kickers, rails and medals</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
     <button class="daily-card" id="daily"><span class="daily-icon"><svg><use href="#i-calendar"/></svg></span><span><strong>Daily mountain</strong><small id="daily-best">One mountain. A new day.</small></span><span class="daily-date" id="daily-date">TODAY</span></button>
     <button class="help-link" id="help"><svg><use href="#i-help"/></svg><span>First time on the mountain?<strong>How to play</strong></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
     <div class="hero-footer"><span><svg><use href="#i-compass"/></svg> PROCEDURALLY ENDLESS</span><span>NO ACCOUNT NEEDED</span></div>
@@ -136,7 +145,7 @@
 
   <section id="results" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="result-title">
    <div class="modal result-modal"><i class="deco garland" aria-hidden="true"></i>
-    <div class="modal-intro"><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p class="modal-note" id="result-note">Every line leaves a story.</p></div>
+    <div class="modal-intro"><svg id="result-medal" class="result-medal" aria-hidden="true" hidden><use href="#b-medal-gold"/></svg><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p class="modal-note" id="result-note">Every line leaves a story.</p></div>
     <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE</small><strong id="result-score">0</strong></div><div><small>TIME</small><strong id="result-time">0:00</strong></div><div><small>MARKERS</small><strong id="result-markers">0</strong></div><div><small>RECOVERIES</small><strong id="result-crashes">0</strong></div></div>
     <div class="modal-actions">
      <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
@@ -205,6 +214,14 @@
      <div><span><kbd>Space</kbd></span><strong>Jump · steer in the air to spin</strong></div>
      <div><span><kbd>E</kbd></span><strong>Step into a cabin when its door is offered</strong></div>
      <div><span><kbd>Esc</kbd><kbd>P</kbd></span><strong>Pause / photo studio</strong></div>
+    </div>
+    <div class="control-sheet park-sheet" aria-label="Tricks course">
+     <div><span><svg><use href="#i-park"/></svg></span><strong>Tricks course: ride a kicker to fly · jump on the lip for pop</strong></div>
+     <div><span><svg><use href="#i-spin"/></svg></span><strong>Carve in the air to spin</strong></div>
+     <div><span><svg><use href="#i-flip"/></svg></span><strong>Brake in the air to backflip · come round before you land</strong></div>
+     <div><span><svg><use href="#i-grab"/></svg></span><strong>Tuck in the air to grab</strong></div>
+     <div><span><svg><use href="#i-rail"/></svg></span><strong>Ride up the snow ramp to slide a rail</strong></div>
+     <div><span><svg><use href="#i-medal-gold"/></svg></span><strong>Land different tricks in a row to build your chain</strong></div>
     </div>
     <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On a touchscreen, push up to tuck, pull down to brake and tap to jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
     <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. A stumble slows you down and gives you a short protected recovery; the final chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Refuge cabins</strong> along the trail are open: warming up by the fire restores a chance.</p></div>

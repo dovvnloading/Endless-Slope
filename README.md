@@ -41,6 +41,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 - **Begin descent:** ride for distance and style, collect trail markers, and avoid trees and rocks.
 - **Zen descent:** explore the mountain without ending the run on a collision.
+- **Tricks course:** a 1.5 km park of snow kickers and log rails, different for every seed and the same each time you ride it again. Spin, flip and grab in the air, slide the rails, and land different tricks in a row to build a chain of up to ×3. There are no chances to lose here: an unfinished flip is a bail that costs the chain. Bronze, silver and gold medals are awarded at 3,500, 8,000 and 15,000 points, and your best score is kept on this device.
 - **Daily mountain:** ride the same seeded mountain for the UTC day and improve your personal daily record. Records are local; there is no online leaderboard.
 
 | Action | Keyboard | Touch | Gamepad |
@@ -49,6 +50,10 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Tuck | W or up arrow | Push up | Right trigger |
 | Brake | S or down arrow | Pull down | Left trigger |
 | Jump | Space | Tap | South button |
+| Spin (in the air) | A / D | Drag sideways | Left stick |
+| Backflip (in the air) | S | Pull down | Left trigger |
+| Grab (in the air) | W | Push up | Right trigger |
+| Pop off a kicker | Space on the lip | Tap on the lip | South button on the lip |
 | Pause | Escape or pause button | Pause button | Start / Menu button |
 | Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
