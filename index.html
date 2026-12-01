@@ -52,7 +52,7 @@
  </svg>
  <main id="game" aria-label="Endless Slope">
   <canvas id="world" tabindex="0" aria-label="Alpine ski slope" aria-describedby="game-instructions">Your browser needs WebGL 2 to render the mountain.</canvas>
-  <p id="game-instructions" class="visually-hidden">Move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag across the snow or use the steering buttons.</p>
+  <p id="game-instructions" class="visually-hidden">Move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag across the snow to steer, push up to tuck, pull down to brake and tap to jump; on-screen buttons can be turned on in Preferences.</p>
   <div class="atmosphere" aria-hidden="true"></div>
   <div id="ui" class="ui">
   <header class="topbar">
@@ -115,6 +115,7 @@
     <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div class="hud-value"><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small></div>
    </div>
    <div class="keyboard-hint"><kbd>A</kbd><kbd>D</kbd> Carve <span>·</span> <kbd>W</kbd> Tuck <span>·</span> <kbd>S</kbd> Brake <span>·</span> <kbd>Space</kbd> Jump</div>
+   <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><svg class="stick-tuck"><use href="#i-tuck"/></svg><i></i><svg class="stick-brake"><use href="#i-brake"/></svg></div>
    <div class="touch-controls" aria-label="Touch controls">
     <div class="touch-steering" role="group" aria-label="Steering"><span class="touch-hint">CARVE OR DRAG</span><div><button data-touch="left" aria-label="Steer left"><svg><use href="#i-left"/></svg></button><button data-touch="right" aria-label="Steer right"><svg><use href="#i-right"/></svg></button></div></div>
     <div class="touch-actions" role="group" aria-label="Rider actions"><button data-touch="brake" aria-label="Brake"><svg><use href="#i-brake"/></svg><span>Brake</span></button><button data-touch="tuck" aria-label="Tuck to go faster"><svg><use href="#i-tuck"/></svg><span>Tuck</span></button><button data-touch="jump" aria-label="Jump"><svg><use href="#i-jump"/></svg><span>Jump</span></button></div>
@@ -168,6 +169,7 @@
      <div class="lens-setting"><label class="setting-label" for="music-volume">Music <output id="music-volume-value" for="music-volume">70%</output></label><input id="music-volume" type="range" min="0" max="100" step="5" value="70"></div>
      <div class="lens-setting"><label class="setting-label" for="sfx-volume">Effects <output id="sfx-volume-value" for="sfx-volume">85%</output></label><input id="sfx-volume" type="range" min="0" max="100" step="5" value="85"></div>
     </div>
+    <label class="toggle touch-only"><span>On-screen buttons<small>Carve, brake, tuck and jump with buttons instead of gestures</small></span><input id="buttons" type="checkbox"><i></i></label>
     <label class="toggle"><span>Reduced motion<small>Steady framing and quieter visual accents</small></span><input id="reduced" type="checkbox"><i></i></label>
     <div class="setting-note"><svg><use href="#i-compass"/></svg><span>Settings and best runs stay on this device.</span></div>
     </div>
@@ -180,7 +182,15 @@
     <div class="modal-head"><div><p class="eyebrow">YOUR FIRST TRACKS</p><h2 id="help-title">Find your line<span>.</span></h2></div><button class="small-icon" id="close-help" aria-label="Close how to play"><svg><use href="#i-x"/></svg></button></div>
     <div class="modal-body">
     <p class="help-intro">You move downhill automatically. Make gentle turns, stay on the open snow, and brake when the mountain gets tight.</p>
-    <div class="control-sheet touch-sheet" aria-label="Touch controls">
+    <div class="control-sheet touch-sheet gesture-sheet" aria-label="Touch controls">
+     <div><span><svg><use href="#i-left"/></svg><svg><use href="#i-right"/></svg></span><strong>Drag sideways to carve</strong></div>
+     <div><span><svg><use href="#i-tuck"/></svg></span><strong>Push up to tuck for speed</strong></div>
+     <div><span><svg><use href="#i-brake"/></svg></span><strong>Pull down to brake</strong></div>
+     <div><span><svg><use href="#i-jump"/></svg></span><strong>Tap to jump · carve in the air to spin</strong></div>
+     <div><span><svg><use href="#i-cabin"/></svg></span><strong>Step into a cabin</strong></div>
+     <div><span><svg><use href="#i-pause"/></svg><svg><use href="#i-camera"/></svg></span><strong>Pause / photo studio</strong></div>
+    </div>
+    <div class="control-sheet touch-sheet button-sheet" aria-label="Touch buttons">
      <div><span><svg><use href="#i-left"/></svg><svg><use href="#i-right"/></svg></span><strong>Carve, or drag the snow</strong></div>
      <div><span><svg><use href="#i-tuck"/></svg></span><strong>Tuck for speed</strong></div>
      <div><span><svg><use href="#i-brake"/></svg></span><strong>Brake to slow down</strong></div>
@@ -196,7 +206,7 @@
      <div><span><kbd>E</kbd></span><strong>Step into a cabin when its door is offered</strong></div>
      <div><span><kbd>Esc</kbd><kbd>P</kbd></span><strong>Pause / photo studio</strong></div>
     </div>
-    <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On touchscreens, the on-screen buttons also let you carve, brake, tuck, and jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
+    <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On a touchscreen, push up to tuck, pull down to brake and tap to jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
     <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. A stumble slows you down and gives you a short protected recovery; the final chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Refuge cabins</strong> along the trail are open: warming up by the fire restores a chance.</p></div>
     <p class="help-daily">Choose your mountain view, light, weather, and lens character in Preferences. The Daily mountain keeps the same route until midnight UTC. Your best runs stay on this device.</p>
     </div>

@@ -229,10 +229,32 @@ try{
  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
  await phone.screenshot({path:'artifacts/mobile-menu.png'});
  await phone.locator('#zen').tap();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
+ // A phone rides by gesture: no buttons on the snow, only a small compass under the thumb while it is down.
+ const cdp=await mobile.newCDPSession(phone);
+ const stick=()=>phone.evaluate(()=>{const s=document.querySelector('#touch-stick');return s.hidden?'hidden':s.dataset.act||'idle'});
+ assert.equal(await phone.locator('.touch-controls').isVisible(),false,'Touch buttons are off by default');
+ await targetInView(phone,'#pause');
+ const gestureX=Number(await phone.locator('#world').getAttribute('data-x')),thumb={x:195,y:520};
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...thumb,id:1}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:thumb.x+70,y:thumb.y+50,id:1}]});
+ await phone.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+.5,gestureX);
+ assert.equal(await stick(),'brake','Pulling down brakes');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:thumb.x+70,y:thumb.y-40,id:1}]});
+ assert.equal(await stick(),'tuck','Pushing up tucks');
+ // Interruption clears an active gesture.
+ await phone.locator('#pause').click();assert.equal(await state(phone),'paused');assert.equal(await stick(),'hidden');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await phone.locator('#resume').click();
+ await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)===0);
+ await phone.touchscreen.tap(thumb.x,thumb.y);await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
+ assert.equal(await stick(),'hidden');
+ await phone.screenshot({path:'artifacts/mobile-descent-gestures.png'});
+ // Buttons remain a preference.
+ await phone.locator('#settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
+ await phone.locator('#done-settings').click();await phone.locator('#resume').click();
  const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
  for(const selector of ['[data-touch="left"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
  const mobileX=Number(await phone.locator('#world').getAttribute('data-x'));
- const cdp=await mobile.newCDPSession(phone);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1},{...brake,id:2}]});
  await phone.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+.5,mobileX);
  assert.equal(await phone.locator('.touch-controls .held').count(),2);

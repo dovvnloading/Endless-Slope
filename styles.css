@@ -195,6 +195,14 @@ kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 
 .lodge-prompt strong{font-size:16px}
 .lodge-prompt kbd{margin-right:-8px}
 .touch-controls{display:none}
+/* The compass under the thumb. It has no size of its own: its marks hang around the point the finger landed on. */
+.touch-stick{position:absolute;width:0;height:0;pointer-events:none}
+.touch-stick i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;background:var(--cream);box-shadow:0 0 0 2px var(--edge);opacity:.7}
+.touch-stick svg{position:absolute;left:-17px;opacity:.5;filter:drop-shadow(0 2px 0 var(--edge))}
+.touch-stick .stick-tuck{top:-92px}
+.touch-stick .stick-brake{top:58px}
+.touch-stick[data-act=tuck] .stick-tuck,.touch-stick[data-act=brake] .stick-brake{opacity:1;background:var(--gold);box-shadow:0 0 0 2px var(--edge),0 0 0 4px var(--gold),0 0 0 6px var(--edge);filter:none}
+.touch-only,.button-sheet.touch-sheet{display:none}
 body[data-state=paused] .touch-controls,body[data-state=settings] .touch-controls,body[data-state=paused] .play-hint,body[data-state=paused] .recovery-banner,body[data-state=settings] .recovery-banner,body[data-state=paused] .lodge-prompt,body[data-state=settings] .lodge-prompt{display:none}
 
 /* Boards that stand in front of the picture. */
@@ -337,13 +345,18 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 /* Touch. */
 @media(any-pointer:coarse){
  .keyboard-hint,.lodge-prompt kbd,.touch-hint{display:none}
- .touch-controls{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}
+ .buttons .touch-controls{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}
  .touch-controls button{display:grid;place-items:center;width:60px;height:54px;flex-shrink:0;touch-action:none;pointer-events:auto}
  .touch-controls button svg{margin:-12px}
  .touch-controls button span{display:none}
  .touch-steering>div,.touch-actions{display:flex;gap:6px}
- .bottom-hud{bottom:calc(74px + env(safe-area-inset-bottom))}
- .touch-sheet{display:block}
+ /* With no buttons to clear, speed and style sit on the bottom edge. */
+ .bottom-hud{bottom:calc(10px + env(safe-area-inset-bottom))}
+ .buttons .bottom-hud{bottom:calc(74px + env(safe-area-inset-bottom))}
+ .gesture-sheet{display:block}
+ .buttons .gesture-sheet{display:none}
+ .buttons .button-sheet.touch-sheet{display:block}
+ .touch-only{display:flex}
 }
 @media(pointer:coarse){
  .key-sheet,.help-pointer{display:none}
@@ -515,14 +528,20 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 @media(any-pointer:coarse){
  /* Landscape phones: speed and style ride along the bottom edge, between the two hands. */
  @container (max-height:430px) and (min-width:740px){
-  .bottom-hud{bottom:calc(10px + env(safe-area-inset-bottom));left:calc(max(10px,env(safe-area-inset-left)) + 138px);right:calc(max(10px,env(safe-area-inset-right)) + 204px)}
-  .bottom-hud .hud-panel{display:block}
+  .buttons .bottom-hud{bottom:calc(10px + env(safe-area-inset-bottom));left:calc(max(10px,env(safe-area-inset-left)) + 138px);right:calc(max(10px,env(safe-area-inset-right)) + 204px)}
+  .buttons .hud-stack{left:-138px;right:-204px}
+ }
+ /* Short landscape screens: speed and style are one line each along the bottom edge. */
+ @container (max-height:430px){
+  .bottom-hud .hud-panel.speed-panel,.bottom-hud .hud-panel.score-panel{display:block}
   .bottom-hud .eyebrow,.speed-meter{display:none}
   .speed-panel strong,.score-panel strong{line-height:30px}
-  .score-panel{display:block}
   .score-panel .hud-value{display:block}
   .score-panel #combo{margin-left:8px}
-  .hud-stack{left:-138px;right:-204px}
+ }
+ /* With buttons on a short screen too narrow to fit the plaques between the hands, they stay away. */
+ @container (max-height:430px) and (max-width:739px){
+  .buttons .bottom-hud .hud-panel.speed-panel,.buttons .bottom-hud .hud-panel.score-panel{display:none}
  }
 }
 body.reduced *,body.reduced *:before,body.reduced *:after{animation-duration:.001ms!important;transition-duration:.001ms!important}
