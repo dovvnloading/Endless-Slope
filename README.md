@@ -182,6 +182,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
+**0.8.0 — Tricks Course** adds a park of snow kickers and log rails. Spin, backflip and grab in the air, slide the rails, chain different tricks together and ride for a bronze, silver or gold medal. It brings two new pieces of music, new sounds for launches, landings, rails and medals, and new icons.
+
 **0.7.2** takes the buttons off the snow on touchscreens. You ride by gesture: drag sideways to carve, push up to tuck, pull down to brake, tap to jump. A small marker appears under your thumb only while it is down. The on-screen buttons remain as a preference.
 
 **0.7.1** is a pass over the interface on phones. Every screen was laid out again for small screens and checked with very large numbers, so a long descent or a high score no longer runs off its panel. While riding, a phone shows a smaller display that leaves the slope clear. When a new release has been downloaded, base camp offers it with one tap instead of waiting for the game to be closed.
