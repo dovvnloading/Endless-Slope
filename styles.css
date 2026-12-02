@@ -362,6 +362,14 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .buttons .button-sheet.touch-sheet{display:block}
  .touch-only{display:flex}
 }
+/* A phone keeps the slope clear while you ride. The figures show for a moment when one of them
+   changes; touching the top edge of the screen brings them and the buttons back for a few seconds. */
+@media(any-pointer:coarse){
+ body[data-state=playing]:not(.steady-display) .hud-panel,body[data-state=playing]:not(.steady-display) .top-actions,body[data-state=playing]:not(.steady-display) .wordmark{opacity:0;transition:opacity .35s steps(4)}
+ body[data-state=playing]:not(.steady-display) .top-actions{pointer-events:none}
+ body[data-state=playing].peek-info .hud-panel,body[data-state=playing].peek-all .top-actions,body[data-state=playing].peek-all .wordmark{opacity:1;transition:opacity .12s steps(2)}
+ body[data-state=playing].peek-all .top-actions{pointer-events:auto}
+}
 @media(pointer:coarse){
  .key-sheet,.help-pointer{display:none}
  .help-platforms{grid-template-columns:1fr}
