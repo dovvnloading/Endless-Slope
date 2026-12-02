@@ -1,5 +1,5 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.8.1';
+const CACHE='endless-slope-0.8.2';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webmanifest',
  './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/post.js','./src/world.js','./src/scenery.js','./src/sculpt.js','./src/lodge.js','./src/rider.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./src/park.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
  './assets/audio/music/basecamp.mp3','./assets/audio/music/descent-1.mp3','./assets/audio/music/descent-2.mp3','./assets/audio/music/zen.mp3','./assets/audio/music/park-1.mp3','./assets/audio/music/park-2.mp3',

@@ -411,11 +411,12 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .photo-tools{max-height:min(calc(100cqh - 86px),62cqh)}
  .daily-date{display:none}
  /* On a phone the two side trips share a row, so the menu is no taller for having both. */
- .hero #zen,.hero #park{float:left;width:calc(50% - 4px);gap:0}
+ .hero #zen,.hero #park{float:left;width:calc(50% - 4px);gap:6px}
  .hero #zen{margin-right:8px}
  .hero #zen,.hero #park{margin-bottom:8px}
  .hero #daily{clear:both;margin-top:0}
- .hero #zen>svg:first-child,.hero #park>svg:first-child{margin:0 -4px 0 -12px}
+ /* The picture keeps clear of its word: it gives up only the empty margin on its outer side. */
+ .hero #zen>svg:first-child,.hero #park>svg:first-child{margin:0 0 0 -12px}
  .hero #zen>span,.hero #park>span{overflow:visible;margin-right:-10px}
  .hero #zen .long-label,.hero #park .long-label,.hero #zen .end-arrow,.hero #park .end-arrow{display:none}
  /* On a phone the slope comes first: the distance board carries only the number, the chances and
@@ -455,6 +456,10 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .speed-panel strong,.score-panel strong{font:700 16px/20px var(--pixel)}
 }
 @container (max-width:372px){
+ /* Too narrow for a picture and a word side by side: the word stands alone, centred. */
+ .hero #zen>svg:first-child,.hero #park>svg:first-child{display:none}
+ .hero #zen,.hero #park{justify-content:center;text-align:center}
+ .hero #zen>span,.hero #park>span{margin-right:0}
  .top-actions{gap:2px}
  .touch-controls{gap:4px;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
  .touch-controls button{width:52px}
