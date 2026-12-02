@@ -261,6 +261,13 @@ try{
  const cdp=await mobile.newCDPSession(phone);
  const stick=()=>phone.evaluate(()=>{const s=document.querySelector('#touch-stick');return s.hidden?'hidden':s.dataset.act||'idle'});
  assert.equal(await phone.locator('.touch-controls').isVisible(),false,'Touch buttons are off by default');
+ // While riding, a phone shows no buttons or figures; touching the top edge brings them back.
+ const reveal=()=>phone.touchscreen.tap(60,20);
+ await phone.waitForFunction(()=>getComputedStyle(document.querySelector('.top-actions')).opacity==='0'&&getComputedStyle(document.querySelector('.distance-panel')).opacity==='0',null,{timeout:30000});
+ assert.equal(await phone.locator('.top-actions').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+ const airBefore=Number(await phone.locator('#world').getAttribute('data-air'));await reveal();
+ await phone.waitForFunction(()=>getComputedStyle(document.querySelector('.top-actions')).opacity==='1');
+ assert.equal(Number(await phone.locator('#world').getAttribute('data-air')),airBefore,'Touching the top edge is not a jump');
  await targetInView(phone,'#pause');
  const gestureX=Number(await phone.locator('#world').getAttribute('data-x')),thumb={x:195,y:520};
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...thumb,id:1}]});
@@ -270,6 +277,7 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:thumb.x+70,y:thumb.y-40,id:1}]});
  assert.equal(await stick(),'tuck','Pushing up tucks');
  // Interruption clears an active gesture.
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:thumb.x+70,y:thumb.y-40,id:1},{x:60,y:20,id:9}]});
  await phone.locator('#pause').click();assert.equal(await state(phone),'paused');assert.equal(await stick(),'hidden');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await phone.locator('#resume').click();
@@ -278,10 +286,11 @@ try{
  assert.equal(await stick(),'hidden');
  await phone.screenshot({path:'artifacts/mobile-descent-gestures.png'});
  // Buttons remain a preference.
- await phone.locator('#settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
+ await reveal();await phone.locator('#settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
  await phone.locator('#done-settings').click();await phone.locator('#resume').click();
  const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
- for(const selector of ['[data-touch="left"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
+ await reveal();await targetInView(phone,'#pause');
+ for(const selector of ['[data-touch="left"]','[data-touch="tuck"]','[data-touch="jump"]'])await targetInView(phone,selector);
  // Steer back toward the middle of the mountain, so the world's edge can never stop the test.
  const mobileX=Number(await phone.locator('#world').getAttribute('data-x')),inward=mobileX>0?await targetInView(phone,'[data-touch="left"]'):right;
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...inward,id:1},{...brake,id:2}]});
@@ -292,7 +301,7 @@ try{
  await phone.locator('[data-touch="jump"]').tap();await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
  await phone.screenshot({path:'artifacts/mobile-descent.png'});
  // Interruption clears an active pointer; returning to play cannot leave it held.
- await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1},{x:60,y:20,id:9}]});
  await phone.locator('#pause').click();assert.equal(await state(phone),'paused');
  assert.equal(await phone.locator('.touch-controls .held').count(),0);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -309,9 +318,10 @@ try{
   await phone.locator('#time-of-day').scrollIntoViewIfNeeded();await phone.screenshot({path:'artifacts/settings-'+viewport.width+'x'+viewport.height+'.png'});
   await phone.locator('#done-settings').click();
   await phone.locator('#zen').click();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
-  for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]','#pause'])await targetInView(phone,selector);
+  await reveal();await targetInView(phone,'#pause');
+  for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]'])await targetInView(phone,selector);
   await phone.screenshot({path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
-  await phone.locator('#photo').click();assert.equal(await state(phone),'photo');
+  await reveal();await phone.locator('#photo').click();assert.equal(await state(phone),'photo');
   for(const selector of ['#photo-camera','#photo-time-of-day','#photo-weather','#photo-atmosphere','#photo-lens','#photo-save'])await targetInView(phone,selector,true);
   await phone.locator('#photo-time-of-day').selectOption('blue');await phone.locator('#photo-time-of-day').scrollIntoViewIfNeeded();
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Photo tools cannot scroll horizontally');

@@ -54,7 +54,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Backflip (in the air) | S | Pull down | Left trigger |
 | Grab (in the air) | W | Push up | Right trigger |
 | Pop off a kicker | Space on the lip | Tap on the lip | South button on the lip |
-| Pause | Escape or pause button | Pause button | Start / Menu button |
+| Pause | Escape or pause button | Touch the top edge, then the pause button | Start / Menu button |
 | Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
 
@@ -181,6 +181,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.8.1** clears the screen while you ride on a touchscreen. The figures and buttons show for the first seconds of a run, return for a moment when you lose or regain a chance, and come back whenever you touch the top edge of the screen. A preference keeps them on for riders who want them.
 
 **0.8.0 — Tricks Course** adds a park of snow kickers and log rails. Spin, backflip and grab in the air, slide the rails, chain different tricks together and ride for a bronze, silver or gold medal. It brings two new pieces of music, new sounds for launches, landings, rails and medals, and new icons.
 
