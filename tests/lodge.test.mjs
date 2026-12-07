@@ -96,37 +96,47 @@ test('lamps and sprites are bounded, deterministic and keep the weather outside'
  }
 });
 
-test('the cutaway exposes the entry, open shelves and a readable desktop interior',()=>{
+// First mesh surface hit by a horizontal ray facing the back wall.
+function frontSurface(mesh,x,y,zMin,zMax){
+ let front=-Infinity;
+ for(let i=0;i<mesh.length;i+=27){
+  const ax=mesh[i],ay=mesh[i+1],az=mesh[i+2],bx=mesh[i+9],by=mesh[i+10],bz=mesh[i+11],
+   cx=mesh[i+18],cy=mesh[i+19],cz=mesh[i+20];
+  if(Math.max(az,bz,cz)<zMin||Math.min(az,bz,cz)>zMax)continue;
+  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+  if(Math.abs(det)<1e-9)continue;
+  const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;
+  if(u>=0&&v>=0&&w>=0){
+   const z=u*az+v*bz+w*cz;
+   if(z>=zMin&&z<=zMax)front=Math.max(front,z);
+  }
+ }
+ return front;
+}
+test('the cutaway exposes the entry, open shelves and a readable interior',()=>{
  const {shell}=createLodge();
- // The foreground wall must not grow back into a tall obstruction over the
- // entry and dining area. The lanterns and door frame sit outside this strip.
- let lip=-Infinity;
+ let lip=-Infinity,sideFront=-Infinity,sideBack=-Infinity;
  for(let i=0;i<shell.length;i+=9){
   const [x,y,z]=shell.subarray(i,i+3);
   if(x>2.2&&x<4.75&&z>3.55&&z<4.08)lip=Math.max(lip,y);
- }
- assert.ok(lip>.9&&lip<1.25,'the foreground cutaway remains low');
- // Trace a ray into the deliberately empty slot on the second shelf. A solid
- // cabinet would have a front surface here; only the back panel should hit.
- const x=-1.85,y=1.05;
- let front=-Infinity;
- for(let i=0;i<shell.length;i+=27){
-  const ax=shell[i],ay=shell[i+1],az=shell[i+2];
-  const bx=shell[i+9],by=shell[i+10],bz=shell[i+11];
-  const cx=shell[i+18],cy=shell[i+19],cz=shell[i+20];
-  if(Math.max(az,bz,cz)<-3.56||Math.min(az,bz,cz)>-2.9)continue;
-  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
-  if(Math.abs(det)<1e-9)continue;
-  const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det;
-  const v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;
-  if(u>=0&&v>=0&&w>=0){
-   const z=u*az+v*bz+w*cz;
-   if(z>=-3.56&&z<=-2.9)front=Math.max(front,z);
+  if(Math.abs(x)>5.53&&Math.abs(x)<5.94){
+   if(z>2.5&&z<3.3)sideFront=Math.max(sideFront,y);
+   // The last, tallest exposed log terminates here.
+   if(z>-1&&z<-.50)sideBack=Math.max(sideBack,y);
   }
  }
- assert.ok(front>-3.56&&front<-3.40,'the shelf has real open depth');
+ assert.ok(lip>.9&&lip<1.25,'the foreground cutaway remains low');
+ assert.ok(sideFront<1.4&&sideBack>2,'the side walls step down toward the entrance');
+ const shelf=frontSurface(shell,-1.85,1.05,-3.56,-2.9);
+ assert.ok(shelf>-3.56&&shelf<-3.40,'the shelf has real open depth');
+ const firebox=frontSurface(shell,0,.91,-3.57,-2.5);
+ assert.ok(firebox>-3.57&&firebox<-3.25,'the hearth remains open to its dark back wall');
+ assert.ok(frontSurface(shell,.96,.91,-3.57,-2.5)>-3.0,'the masonry jambs stand in front of the firebox');
  const camera=lodgeCamera(16/9,0,[0,0],true);
  const left=project(camera.vp,[-5.6,0,0])[0],right=project(camera.vp,[5.6,0,0])[0];
- assert.ok((right-left)/2>.45,'the lodge fills more of the available desktop picture');
- assert.ok((left+right)/2>.26,'the lodge stays right of the action panel');
+ assert.ok((right-left)/2>.45,'the lodge fills the desktop picture');
+ assert.ok((left+right)/2>.30,'the lodge stays right of the action panel');
+ assert.ok(Math.abs(camera.eyeOffset[2]/camera.eyeOffset[1]-ROOM_SLOPE)<1e-9,'the snow mask matches the camera');
+ const phone=lodgeCamera(390/844,0,[0,0],true),[x,y]=project(phone.vp,[0,.13,0]);
+ assert.ok(Math.abs(x)<.05&&y>.32,'the portrait room sits above the controls');
 });
