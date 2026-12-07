@@ -39,10 +39,17 @@ test('the lodge is a complete, finite, deterministic place built from the mounta
  for(const [material,range] of lodge.surfaceRanges.entries()){
   assert.equal(range.material,material);assert.equal(range.first,first);
   assert.ok(range.count>0&&range.count%3===0);first+=range.count;
-  if(material>0)for(let i=range.first*9+6;i<first*9;i+=9)
+  if(material>0&&material<4)for(let i=range.first*9+6;i<first*9;i+=9)
    assert.ok(Math.max(lodge.shell[i],lodge.shell[i+1],lodge.shell[i+2])<=1,'cloth, glass and leather do not self-illuminate');
  }
- assert.equal(lodge.surfaceRanges.length,4);assert.equal(first,lodge.shell.length/9);
+ assert.equal(lodge.surfaceRanges.length,5);assert.equal(first,lodge.shell.length/9);
+ const structure=lodge.surfaceRanges[4];let floorVertices=0,wallVertices=0;
+ for(let i=structure.first*9;i<(structure.first+structure.count)*9;i+=9){
+  const [x,y,z]=lodge.shell.subarray(i,i+3);
+  if(Math.abs(x)<5&&Math.abs(z)<3&&Math.abs(y-.132)<.002)floorVertices++;
+  if(Math.abs(x)<5.5&&z<-3.56&&y>.25&&y<2.8)wallVertices++;
+ }
+ assert.ok(floorVertices>1000&&wallVertices>1000,'floor and log wall share the indoor finish');
  const {props,lights,glows}=lodge.grounds;
  for(const p of props){
   assert.ok(models.has(p.model),p.model+' is a model the renderer has');

@@ -1,12 +1,13 @@
 // Fixed cabin frames using the actual shipped WebGL renderer. The PNGs
 // are review artifacts, not fragile platform-specific golden hashes.
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 import {createDevServer} from '../tools/serve.mjs';
 
 const basePath=process.env.BASE_URL_PATH||'/';
+const layoutHTML=(await readFile(resolve(process.env.STATIC_DIRECTORY||'.','index.html'),'utf8')).replace(/<script type="module" src="\.\/src\/boot\.js"><\/script>/,'');
 const server=await createDevServer(resolve(process.env.STATIC_DIRECTORY||'.'),{basePath});
 await new Promise((done,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',done)});
 const origin='http://127.0.0.1:'+server.address().port,url=origin+basePath;
@@ -32,7 +33,7 @@ try{
    await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));
    await page.goto(url,{waitUntil:'load'});
    const result=await page.evaluate(async spec=>{
-    const [{Renderer},{weatherAt}]=await Promise.all([import('./src/renderer.js'),import('./src/weather.js')]);
+    const [{Renderer},{weatherAt},{lodgeCamera,ROOM},{Run,route}]=await Promise.all([import('./src/renderer.js'),import('./src/weather.js'),import('./src/lodge.js'),import('./src/world.js')]);
     const canvas=document.querySelector('#scene'),renderer=new Renderer(canvas,{quality:spec.quality,fx:true,lens:.45,reduced:true});
     const visit={id:'review',time:12,look:[0,0],gear:spec.gear,weather:weatherAt(0,1234,null,spec),hearts:[]};
     renderer.renderRoom(visit,0);
@@ -49,7 +50,17 @@ try{
     const stride=png.width*4,pixels=new Uint8ClampedArray(rgba.length);
     for(let y=0;y<png.height;y++)pixels.set(rgba.subarray((png.height-1-y)*stride,(png.height-y)*stride),y*stride);
     png.getContext('2d').putImageData(new ImageData(pixels,png.width,png.height),0,0);
-    return {width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.room.shell.count,png:png.toDataURL('image/png').split(',')[1]};
+    const frame=lodgeCamera(renderer.w/renderer.h,visit.time*.35,visit.look,true),m=frame.vp;
+    const focusPoints=[ROOM.fire,ROOM.cat].map(p=>[(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]+1)*.5*png.width,(1-(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]))*.5*png.height]);
+    const report={width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.room.shell.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
+    if(spec.name==='cabin-night-desktop'){
+     const run=new Run(1234,'board','zen');run.z=80;run.x=route(run.z,1234);run.world.ensure(run.z);
+     renderer.render(run,0,false);
+     report.downhillError=g.getError();
+     report.roomExposureAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomExposure);
+     report.roomMaterialAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomMaterial);
+    }
+    return report;
    },spec);
    const {png,...summary}=result;summaries.push({name:spec.name,...summary});
    await writeFile('artifacts/'+spec.name+'.png',Buffer.from(png,'base64'));
@@ -58,6 +69,35 @@ try{
    assert.equal(result.width,spec.width);assert.equal(result.height,spec.height);
    assert.ok(result.contrast>35,spec.name+' must not be a blank frame');
    assert.ok(result.shellVertices>0&&result.shellVertices<400000,spec.name+' mesh budget');
+   if(spec.name==='cabin-night-desktop'){
+    assert.equal(result.downhillError,0,'leaving the room restores downhill rendering');
+    assert.equal(result.roomExposureAfterExit,0);assert.equal(result.roomMaterialAfterExit,0);
+   }
+   // Actual production HTML and CSS, layered over the captured game frame.
+   // This fixture checks layout/hit testing, not the gameplay state machine.
+   const layoutUrl=url+'?cabin-layout';
+   await page.route(layoutUrl,route=>route.fulfill({contentType:'text/html',body:layoutHTML}));
+   await page.goto(layoutUrl,{waitUntil:'load'});
+   const layout=await page.evaluate(async ({png,width,height,focusPoints})=>{
+    const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+    const canvas=document.querySelector('#world');canvas.width=width;canvas.height=height;
+    canvas.getContext('2d').drawImage(img,0,0);
+    document.body.dataset.state='lodge';document.body.dataset.ready='true';document.body.classList.add('reduced');
+    document.querySelector('#loading').hidden=true;document.querySelector('#lodge-panel').hidden=false;
+    document.querySelector('#lodge-place').textContent='Whispering Pines';
+    document.querySelector('#lodge-status').textContent='The fire restores a chance.';
+    await document.fonts.ready;
+    const rect=document.querySelector('.lodge-card').getBoundingClientRect(),covers=focusPoints.some(([x,y])=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
+    return {covers,card:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom}};
+   },{png,width:spec.width,height:spec.height,focusPoints:result.focusPoints});
+   await page.screenshot({path:'artifacts/'+spec.name+'-layout.png',animations:'disabled'});
+   assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat');
+   for(const id of ['lodge-warm','lodge-cocoa','lodge-cat','lodge-gear','lodge-leave']){
+    const button=page.locator('#'+id);await button.scrollIntoViewIfNeeded();
+    const target=await button.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,height:b.height,clear:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}});
+    assert.ok(target.width>=40&&target.height>=40&&target.clear,spec.name+' '+id+' is usable');
+   }
+   summary.layout=layout;
   }finally{await context.close()}
  }
  assert.notEqual(summaries[0].fingerprint,summaries[1].fingerprint,'day and night must render differently');

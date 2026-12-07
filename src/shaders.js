@@ -241,7 +241,9 @@ void main(){
  // Bright, cool vertex colours are snow; warm cream paint and timber are not.
  float snow=smoothstep(.56,.80,brightest)*(1.0-smoothstep(.10,.15,tint.r-tint.b));
  bool room=uRoomExposure>0.0;
- float inside=float(room&&uKind>.5&&uKind<2.5&&abs(vWorld.x)<5.66&&vWorld.z>-3.58&&vWorld.z<3.64&&vWorld.y>.08&&vWorld.y<3.0);
+ // Interior/exterior membership is authored in the mesh, including the
+ // walls, rather than guessed by position. No discontinuities across logs.
+ float inside=float(room&&uRoomMaterial>.5);
  snow*=1.0-inside;
  float ice=0.0,cracks=0.0,groove=0.0,stone=0.0;
  vec2 p=vWorld.xz;
@@ -302,9 +304,9 @@ void main(){
   if(uRoomMaterial>.5&&uRoomMaterial<1.5){
    float fibre=sin(at.x*83.0+at.y*35.0)*sin(at.z*83.0+at.y*29.0);
    albedo*=1.0+detail*(.023*fibre+.055*(fine-.5));
-  }else if(uRoomMaterial>2.5){
+  }else if(uRoomMaterial>2.5&&uRoomMaterial<3.5){
    albedo*=1.0+detail*.06*(fine-.5);
-  }else if(uRoomMaterial<.5){
+  }else if(uRoomMaterial>3.5){
    float grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0+at.z*14.0));
    albedo*=1.0+detail*.09*(grain-.5);
   }
@@ -342,7 +344,7 @@ void main(){
  vec3 lit=albedo*(uSunLight*wrapped*ramp*mix(1.0,vCanopy,.55)+dome);
  if(inside>.5){
   // Neutral interior bounce; cool daylight is confined near the rear windows.
-  vec3 fill=mix(vec3(.60,.62,.66),vec3(.32,.35,.40),uNight);
+  vec3 fill=mix(vec3(.94,.91,.85),vec3(.63,.58,.51),uNight);
   float windowPool=0.0;
   for(int k=0;k<2;k++){
    vec3 windowPos=vec3(k==0?-4.35:3.86,1.86,-3.38);
@@ -350,8 +352,8 @@ void main(){
    float spread=pow(max(1.0-d/3.2,0.0),1.5);
    windowPool+=spread*(.32+.68*max(0.0,dot(n,delta/max(d,.01))));
   }
-  vec3 daylight=vec3(.59,.75,1.0)*windowPool*mix(1.1,.14,uNight);
-  lit=albedo*(fill*(.64+.36*max(n.y,0.0))+daylight)*uRoomExposure;
+  vec3 daylight=vec3(.59,.75,1.0)*windowPool*mix(1.40,.18,uNight);
+  lit=albedo*(fill*(.76+.24*max(n.y,0.0))+daylight)*uRoomExposure;
  }
 
  vec3 halfway=normalize(uSun+view);
@@ -400,12 +402,12 @@ void main(){
   float diffuse=max(dot(n,dir),0.0);
   if(inside>.5){
    if(i>=6)continue; // path lights do not shine through the walls
-   float radius=i==0?4.1:2.75;
+   float radius=i==0?4.6:3.35;
    float falloff=pow(max(1.0-reach/radius,0.0),2.0)/(1.0+reach*reach*.065);
-   vec3 warmth=i==0?vec3(1.0,.68,.38):vec3(1.0,.86,.66);
+   vec3 warmth=i==0?vec3(1.0,.73,.45):vec3(1.0,.90,.74);
    vec3 source=warmth*falloff*strength*uRoomExposure*mix(.80,1.0,uNight);
    lit+=albedo*source*(.24+diffuse*.76);
-   if(uRoomMaterial>2.5){float shine=pow(max(dot(n,normalize(dir+view)),0.0),23.0);lit+=source*shine*.045;}
+   if(uRoomMaterial>2.5&&uRoomMaterial<3.5){float shine=pow(max(dot(n,normalize(dir+view)),0.0),23.0);lit+=source*shine*.045;}
   }else{
    if(room&&i<6)continue; // keep the hearth off the snow
    float radius=room?4.1+strength*1.7:7.0+strength*2.2;

@@ -172,7 +172,7 @@ function grounds(lean){
 
 // Rebuilt for each visit: the windows take the colour of the sky outside.
 export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
- const solid=new Sculpt(),fabric=new Sculpt(),glass=new Sculpt(),leather=new Sculpt(),shade=new Sculpt(),g=[];
+ const solid=new Sculpt(),fabric=new Sculpt(),glass=new Sculpt(),leather=new Sculpt(),interior=new Sculpt(),shade=new Sculpt(),g=[];
  let s=solid;
  const pick=(list,i,j=0)=>list[Math.floor(hash(i,j,77)*list.length)%list.length];
  const plank=(c,size,colour,soft=.22)=>s.block(c,size,colour,{soft,around:12,up:6});
@@ -237,6 +237,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  // Oiled timber: long, staggered boards with fine seams and contact
  // shading in their vertices so the furniture has weight even on low quality.
  s.block([0,-.10,0],[W*2+.9,.42,D*2+.9],null,{soft:.20,around:20,up:6,paint:pebble});
+ s=interior;
  flat([-W,.120,-D],[W,.120,-D],[W,.120,D],[-W,.120,D],seam);
  const footprints=[[-4.25,-2.5,.88,1.05],[-5.18,.45,.31,.80],[-2.05,-1.25,.49,1.05],[2.05,-1.25,.49,1.05],
   [0,-1.25,.41,.70],[3.55,.85,1.05,.55],[3.86,-3.16,.88,.37],[5.12,-3.14,.36,.36],[-3.85,.78,.54,.54],[-3.1,2.91,.87,.26]];
@@ -296,11 +297,13 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(let i=0;i<5;i++)log([-2.85,.30+i*.30,-D],[-2.85,.30+i*.30,-1.12],i+9);
  plank([-2.85,.82,-1.05],[.28,1.62,.28],timber,.16);
  plank([-2.85,1.68,-2.36],[.37,.15,2.72],cut,.18);
+ s=solid;
  const rearRoof=p=>[p[0],p[1]+(p[2]+D+.20)*.39,p[2]];
  s.block([0,2.98,-D-.84],[W*2+1.72,.17,1.35],timber,{soft:.20,around:24,up:6,warp:rearRoof});
  s.block([0,3.12,-D-.84],[W*2+1.82,.20,1.40],null,{soft:.34,around:24,up:6,warp:p=>rearRoof([p[0],p[1]+.035*Math.sin(p[0]*2.2),p[2]]),paint:drifted});
  plank([0,2.91,-D-.16],[W*2+1.70,.15,.14],WALNUT,.19);
  for(let k=0;k<15;k++)plank([-W-.53+k*.87,2.83,-D-.17],[.15,.21,.36],timber,.16);
+ s=interior;
  // Deep reveals, sills, and a tiny alpine landscape in the glass,
  // following the colour of the sky rather than glowing like stickers.
  for(const x of [-4.35,3.86]){
@@ -323,7 +326,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
     for(const p of [[x+dx-r,a,z+.045],[x+dx+r,a,z+.045],[x+dx,top,z+.045]])s.data.push(...p,0,0,1,...c);
    }
   }
-  s=solid;
+  s=interior;
   for(const side of [-1,1]){
    plank([x+side*.64,wy,z+.065],[.105,1.15,.11],OAK[1],.16);
    fabric.block([x+side*.76,wy+.025,z+.10],[.23,1.09,.17],null,{soft:.28,around:10,up:8,paint:p=>blend(RUST,RUST_DEEP,.42+.30*Math.sin(p[0]*42))});
@@ -334,15 +337,17 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
   plank([x,wy-.59,z+.12],[1.46,.105,.32],cut,.16);
   s.limb([x-.88,wy+.66,z+.12],[x+.88,wy+.66,z+.12],.024,.024,IRON,{around:6});
  }
+ s=solid;
  // Low cutaway windows preserve the exterior silhouette without hiding the
  // entry and dining area behind a full-height foreground wall.
  for(const x of [-4.3,-2.5,2.5,4.3]){
-  plank([x,.60,D+.30],[1.14,.64,.10],WALNUT,.18);plank([x,.60,D+.36],[.92,.46,.06],GLASS,.18);
+  plank([x,.60,D+.30],[1.14,.64,.10],WALNUT,.18);plank([x,.60,D+.36],[.92,.46,.06],blend([1.46,.88,.42],[.77,.67,.48],daylight),.18);
   s.limb([x,.38,D+.40],[x,.82,D+.40],.025,.025,DARK,{around:5});
   s.limb([x-.44,.60,D+.40],[x+.44,.60,D+.40],.025,.025,DARK,{around:5});
   plank([x,.28,D+.44],[1.20,.12,.27],OAK[1],.18);
  }
  for(const x of [-1.22,1.22]){s.limb([x,1.50,D+.26],[x,1.50,D+.46],.02,.02,COAL,{around:5});s.ball([x,1.36,D+.46],[.10,.13,.10],LAMP,{around:10,up:7});s.lathe([[0,0],[.13,0],[.06,.07],[0,.08]],COAL,{base:[x,1.49,D+.46],around:8})}
+ s=interior;
  // A single open ledged door on its left hinge, not two leaves
  // sticking into the path. Its boards and braces share the room's oak.
  const door=new Sculpt();
@@ -351,9 +356,11 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  door.limb([.10,.38,-.075],[1.40,1.56,-.075],.047,.047,timber,{around:5});
  door.ball([1.29,1.01,-.084],.043,BRASS,{around:8,up:5});
  s.place(door.finish(),[-.77,.14,D+.13],1.36);
+ s=solid;
  s.block([0,.02,D+.80],[2.3,.26,1.1],null,{soft:.25,around:14,up:6,paint:pebble});
  s.block([0,-.06,D+1.50],[2.0,.20,.7],null,{soft:.25,around:14,up:6,paint:pebble});
  weave(12,7,(i,j)=>[-.66+i*.11,.150,D-1.03+j*.11],(i,j)=>i<1||i>10||j<1||j>5?WALNUT:j===2||j===4?LINEN:MOSS);
+ s=interior;
  // Mudroom: a freestanding anchored equipment rack and a boot bench
  // with room to sit, a slatted shelf below and boots drying underneath.
  for(const x of [1.30,2.28]){
@@ -371,11 +378,13 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
   s.block([x,.37,2.58],[.15,.23,.15],c,{soft:.30,around:8,up:6});
   s.ring([x,.48,2.58],.056,.017,LINEN,{around:8,across:4});
  }
+ s=solid;
  // Snow-heavy shrubs with winter berries along the front wall.
  for(const x of [-5.2,-3.4,-1.75,1.75,3.4,5.2]){
   s.ball([x,.34,D+.90],[.50,.48,.40],null,{around:12,up:8,warp:(p,d)=>[x+(p[0]-x)*(1+.12*Math.sin(d[2]*5+x)),p[1],p[2]],paint:(p,d)=>blend(blend([.10,.25,.18],[.20,.42,.28],.5+.5*Math.sin(d[0]*9+d[2]*7+x)),blend(SNOW_SHADE,SNOW,d[1]),ease(.30,.70,d[1]+.16*Math.sin(d[0]*6+x)))});
   for(let k=0;k<6;k++)s.ball([x+Math.cos(k*1.9)*.36,.30+.12*Math.sin(k*2.3),D+1.22+.05*Math.sin(k)],.038,CHERRY,{around:5,up:3});
  }
+ s=interior;
  // Hearth and chimney: individually cut masonry around a genuinely open
  // firebox, with dark mortar, a flat lintel and a broad stone hearth slab.
  const mortar=[.36,.34,.32],rock=[.60,.57,.52],rockDeep=[.43,.43,.41];
@@ -397,16 +406,20 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  plank([0,.77,-D+.13],[1.28,1.19,.20],[.13,.12,.11],.15);
  plank([0,1.46,front-.14],[2.56,.32,.67],mortar,.16);
  for(let i=0;i<5;i++)masonry([-1.01+i*.505,1.48,front],[.49,.30,.55],60+i);
- plank([0,2.87,-D+.23],[1.46,2.40,.56],mortar,.16);
+ plank([0,2.34,-D+.23],[1.46,1.34,.56],mortar,.16);
+ s=solid;plank([0,3.56,-D+.23],[1.46,1.10,.56],mortar,.16);
  for(let row=0;row<9;row++){
   const y=1.83+row*.252,split=row%2?.55:.73,edges=[-.73,-.73+split,.73];
+  s=y<3.0?interior:solid;
   for(let k=0;k<2;k++){
    const a=edges[k],b=edges[k+1];
    masonry([(a+b)/2,y,-D+.36],[b-a-.018,.238,.50],90+row*2+k);
   }
  }
+ s=solid;
  plank([0,4.06,-D+.31],[1.63,.18,.76],rockDeep,.16);
  s.block([0,4.18,-D+.31],[1.62,.15,.73],null,{soft:.35,around:16,up:6,paint:drifted});
+ s=interior;
  s.block([0,.20,-D+.88],[2.70,.16,1.16],rock,{soft:.18,around:16,up:6});
  for(const x of [-.50,.50])s.limb([x,.27,-D+.56],[x,.27,-D+.98],.026,.026,IRON,{around:6});
  for(const z of [-D+.58,-D+.79,-D+.96])s.limb([-.51,.31,z],[.51,.31,z],.026,.026,IRON,{around:6});
@@ -553,6 +566,10 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  }
  s.limb([2.06,2.16,-D+.05],[3.02,2.16,-D+.05],.014,.014,IRON,{around:4});
  for(let k=0;k<3;k++){const x=2.24+k*.33,y=1.94-k*.03;s.lathe([[0,0],[.12+k*.018,0],[.13+k*.018,.04],[0,.045]],COPPER,{base:[x,y,-D+.04],axis:[0,0,1],around:12});s.limb([x,y+.12,-D+.06],[x,2.16,-D+.06],.014,.014,IRON,{around:4})}
+ // A small, low-contrast dining rug anchors the table and chair legs.
+ weave(26,24,(i,j)=>[2.34+i*.10,.149,-.34+j*.10],(i,j)=>{
+  const edge=Math.min(i,25-i,j,23-j);return edge===0?MOSS_DEEP:edge===1?[.54,.52,.42]:edge===2?MOSS_DEEP:[.35,.37,.33];
+ });
  // A solid oak table with a narrow woven runner and exposed timber edges.
  s.block([3.55,.86,.85],[2.10,.08,1.10],OAK[2],{soft:.18,around:16,up:6});
  weave(10,20,(i,j)=>[2.54+j*.101,.905,.62+i*.046],runner);
@@ -571,8 +588,9 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(let k=1;k<48;k+=4)s.ball([swag[k][0],swag[k][1]-.05,-D+.03],[.04,.052,.04],[1.9,1.32,.68],{around:7,up:5});
  // What keeps the moon and sun out of the rooms: the missing roof, in shadow only.
  shade.block([0,3.2,0],[W*2+1.2,.2,D*2+1.2],[0,0,0],{soft:.2,around:8,up:4});
- // One GPU buffer, four contiguous material ranges. Depth draws it once.
- const parts=[solid,fabric,glass,leather],shell=new Float32Array(parts.reduce((n,p)=>n+p.data.length,0)),surfaceRanges=[];
+ // One GPU buffer, five explicit material ranges: exterior, cloth, glazing,
+ // leather and interior solid. No spatial guessing at the cutaway walls.
+ const parts=[solid,fabric,glass,leather,interior],shell=new Float32Array(parts.reduce((n,p)=>n+p.data.length,0)),surfaceRanges=[];
  let offset=0;
  for(let material=0;material<parts.length;material++){
   const data=parts[material].data; shell.set(data,offset);
@@ -595,7 +613,7 @@ export function lodgeCamera(aspect,time=0,look=[0,0],reduced=false){
 // flickers; the lanterns outside were placed with the grounds.
 export function lodgeLamps(grounds,time=0,reduced=false){
  const flicker=reduced?1:.86+.10*Math.sin(time*9.1)*Math.sin(time*5.3)+.05*Math.sin(time*23.7);
- return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.46,FIRE[2]+.40,2.5*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.13,-3.04,.92],[3.8,1.7,-2.9,.7],[-3.10,1.73,.81,.95],...grounds.lights].slice(0,16)};
+ return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.46,FIRE[2]+.40,2.75*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.13,-3.04,1.18],[3.8,1.7,-2.9,.7],[-3.10,1.73,.81,1.22],...grounds.lights].slice(0,16)};
 }
 
 const SOFT=0,GLOW=3,HEART=4,FIRE_TONGUE=5;

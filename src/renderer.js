@@ -366,6 +366,7 @@ export class Renderer{
     g.uniform1f(u.uRoomMaterial,0);
    }
    for(const m of this.room.props)m.draw();if(shadow)this.room.shade.draw();
+   if(!shadow)g.uniform1f(u.uRoomMaterial,4);
    g.uniformMatrix3fv(u.uPoseMatrix,false,breath);g.uniform3fv(u.uPoseOffset,ROOM.cat);this.room.cat.draw();
    if(u.uKind)g.uniform1f(u.uKind,2);
    for(const part of pose){
@@ -373,6 +374,7 @@ export class Renderer{
     g.uniformMatrix3fv(u.uPoseMatrix,false,part.matrix);g.uniform3fv(u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw();
    }
    g.uniformMatrix3fv(u.uPoseMatrix,false,LEAN);g.uniform3f(u.uPoseOffset,0,.84,0);this.riderMeshes.get(equipment).draw();
+   if(!shadow)g.uniform1f(u.uRoomMaterial,0);
   };
   const size=this.shadows[0].size,vp=camera.vp,fw=vp[3]*seat[0]+vp[7]+vp[11]*seat[2]+vp[15],focus=(vp[2]*seat[0]+vp[6]+vp[10]*seat[2]+vp[14])/fw*.5+.5;
   const lens=this.fx?this.lens:0;
