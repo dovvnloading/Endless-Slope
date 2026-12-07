@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Run,route} from '../src/world.js';
 import {createModels} from '../src/assets.js';
-import {PORCH,REACH,THRESHOLD,GENTLE,ROOM,doorOf,nearestCabin,invited,createLodge,lodgeCamera,lodgeLamps,lodgeSprites} from '../src/lodge.js';
+import {PORCH,REACH,THRESHOLD,GENTLE,ROOM,ROOM_SLOPE,doorOf,nearestCabin,invited,createLodge,lodgeCamera,lodgeLamps,lodgeSprites} from '../src/lodge.js';
 
 const finite=data=>{for(const v of data)if(!Number.isFinite(v))return false;return true};
 const project=(m,p)=>{const w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return [(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w,(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w,(m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14])/w]};
@@ -90,7 +90,7 @@ test('lamps and sprites are bounded, deterministic and keep the weather outside'
   const {soft}=lodgeSprites(time,1,[],1,glows);
   for(let i=0;i<soft.length;i+=12){
    if(soft[i+3]>.07||soft[i+7]<=0)continue;
-   const covers=soft[i+2]-soft[i+1]*.534,inside=Math.abs(soft[i])<5.6&&covers>-3.6&&covers<3.6;
+   const covers=soft[i+2]-soft[i+1]*ROOM_SLOPE,inside=Math.abs(soft[i])<5.6&&covers>-3.6&&covers<3.6;
    if(inside)assert.ok(soft[i+1]<2.2,'snow is falling into the lodge at '+time);
   }
  }

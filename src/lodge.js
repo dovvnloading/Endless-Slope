@@ -26,7 +26,10 @@ export function nearestCabin(world,x,z,range=REACH){
 export function invited(found,speed){return !!found&&found.distance<=THRESHOLD&&speed<=GENTLE}
 
 // Half-width and half-depth of the floor, and where things stand on it.
-const W=5.6,D=3.6,FIRE=[0,.42,-3.24],CAT=[1.02,.27,-2.10];
+const W=5.6,D=3.6,FIRE=[0,.42,-3.00],CAT=[1.02,.27,-2.10];
+// The camera and snow mask must share the same projection slope.
+const ROOM_EYE=[0,52,34];
+export const ROOM_SLOPE=ROOM_EYE[2]/ROOM_EYE[1];
 export const ROOM={fire:FIRE,cat:CAT,seat:[-.74,0,-2.18],gear:[1.78,0,2.36],aim:[0,.6,1.9]};
 const WOOD=[[.60,.44,.31],[.54,.39,.27],[.65,.48,.34],[.50,.35,.25]],LOG=[[.55,.40,.28],[.49,.35,.25],[.60,.44,.32]],DEEP=[.26,.19,.15],DARK=[.36,.26,.20];
 const STONE=[.60,.59,.57],STONE_DARK=[.42,.42,.44],CHERRY=[.78,.24,.21],PINE=[.22,.44,.31],CREAM=[.96,.90,.77],MUSTARD=[.93,.70,.28],SKY=[.34,.50,.66],BRASS=[.86,.66,.36],COAL=[.14,.13,.14],COCOA=[.36,.22,.16],GINGER=[.90,.56,.26],GINGER_DEEP=[.76,.42,.18];
@@ -154,7 +157,13 @@ function grounds(lean){
 // Rebuilt for each visit: the windows take the colour of the sky outside.
 export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  const s=new Sculpt(),shade=new Sculpt(),g=[],pick=(list,i,j=0)=>list[Math.floor(hash(i,j,77)*list.length)%list.length];
- const plank=(c,size,colour,soft=.22)=>s.block(c,size,colour,{soft,around:12,up:6}),log=(a,b,i)=>s.limb(a,b,.156,.156,pick(LOG,i,2),{around:8});
+ const plank=(c,size,colour,soft=.22)=>s.block(c,size,colour,{soft,around:12,up:6});
+ const log=(a,b,i)=>s.limb(a,b,.156,.156,pick(LOG,i,2),{around:10});
+ const timber=[.48,.33,.22],cut=[.74,.55,.35],seam=[.48,.34,.23];
+ const cutEnd=(x,y,z,r=.13)=>{
+  s.lathe([[0,0],[r,0],[r,.012],[0,.012]],cut,{base:[x,y,z],axis:[0,0,1],around:12});
+  for(const radius of [r*.38,r*.74])s.ring([x+.012,y,z+.014],radius,.007,blend(cut,timber,.46),{axis:[0,0,1],around:12,across:4});
+ };
  // Flat pieces of one colour each. Boards, tiles and woven cloth keep their
  // edges crisp when the picture is drawn in pixels.
  const flat=(a,b,c,d,colour)=>{
@@ -207,50 +216,103 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  }
  s.ball([-7.92,.70,3.42],[.62,.10,.44],SNOW,{around:12,up:5});
 
- // Floor: narrow boards with staggered joints over a stone footing.
- s.block([0,-.10,0],[W*2+.9,.42,D*2+.9],null,{soft:.25,around:20,up:6,paint:pebble});
- flat([-W,.120,-D],[W,.120,-D],[W,.120,D],[-W,.120,D],DEEP);
+ // Oiled timber: long, staggered boards with fine seams and contact
+ // shading in their vertices so the furniture has weight even on low quality.
+ s.block([0,-.10,0],[W*2+.9,.42,D*2+.9],null,{soft:.20,around:20,up:6,paint:pebble});
+ flat([-W,.120,-D],[W,.120,-D],[W,.120,D],[-W,.120,D],seam);
+ const footprints=[[-4.25,-2.5,.88,1.05],[-5.18,.45,.31,.80],[-2.05,-1.25,.49,1.05],[2.05,-1.25,.49,1.05],
+  [0,-1.25,.41,.70],[3.55,.85,1.05,.55],[3.86,-3.16,.88,.37],[5.12,-3.14,.36,.36],[-3.85,.78,.54,.54],[-3.1,2.91,.87,.26]];
+ const floorShade=(x,z)=>{
+  let contact=0;
+  for(const [cx,cz,rx,rz] of footprints){
+   const d=Math.hypot(Math.max(0,Math.abs(x-cx)-rx),Math.max(0,Math.abs(z-cz)-rz));
+   contact=Math.max(contact,1-ease(0,.36,d));
+  }
+  const edge=1-ease(0,.42,Math.min(W-Math.abs(x),D-Math.abs(z)));
+  return 1-.17*contact-.13*edge;
+ };
  for(let r=0;r<30;r++){
-  const z0=-D+r*.24;let x=-W-hash(r,0,61)*1.6;
+  const z0=-D+r*.24;let x=-W-hash(r,0,61)*2.6;
   for(let k=0;x<W;k++){
-   const next=x+1.2+hash(r,k,62)*1.6,a=Math.max(-W,x)+.014,b=Math.min(W,next)-.014;
-   if(b>a)flat([a,.132,z0+.014],[b,.132,z0+.014],[b,.132,z0+.226],[a,.132,z0+.226],blend(pick(OAK,r*7+k,3),WALNUT,hash(r,k,63)*.13));
+   const next=x+1.85+hash(r,k,62)*1.95,a=Math.max(-W,x)+.006,b=Math.min(W,next)-.006;
+   if(b>a){
+    const colour=blend(pick(OAK,r*7+k,3),OAK[1],.60),steps=Math.max(1,Math.ceil((b-a)/.42));
+    const put=(xx,zz)=>{
+     const grain=1+.025*Math.sin(zz*47+r*.9+.7*Math.sin(xx*1.5+k))+.012*Math.sin(xx*3.8+r);
+     s.data.push(xx,.132,zz,0,1,0,...colour.map(v=>v*grain*floorShade(xx,zz)));
+    };
+    for(let i=0;i<steps;i++){
+     const x0=mix(a,b,i/steps),x1=mix(a,b,(i+1)/steps),z1=z0+.006,z2=z0+.234;
+     put(x0,z1);put(x1,z1);put(x1,z2);put(x0,z1);put(x1,z2);put(x0,z2);
+    }
+   }
    x=next;
   }
  }
- // Log walls. The back wall stands tall, the sides step down, and the front
- // is cut low so the rooms can be seen over it.
+ // Architectural cutaway: retain the rear elevation, step each side
+ // wall down toward the entrance, and expose the cut timber. Only the
+ // intact rear roof carries snow; the revealed edges are timber.
  const pane=sky.map(v=>v/Math.max(...sky,.01)*(1.09+daylight*.85));
  for(let i=0;i<9;i++){
   const y=.30+i*.30;
   log([-W-.3,y,-D-.12],[W+.3,y,-D-.12],i);
-  if(i<7)for(const x of [-W-.12,W+.12])log([x,y,-D-.3],[x,y,D+.3],i+3);
+  if(i<7)for(const x of [-W-.12,W+.12]){
+   const end=i<3?D+.19:D+.19-(i-2)*1.14;
+   log([x,y,-D-.27],[x,y,end],i+3);
+   if(i>=3)cutEnd(x,y,end+.156);
+  }
   if(i<3)for(const [x0,x1] of [[-W-.3,-.92],[.92,W+.3]])log([x0,y,D+.12],[x1,y,D+.12],i+6);
  }
  plank([0,1.5,-D-.26],[W*2+.5,2.9,.10],DEEP,.12);
- for(const x of [-W-.12,W+.12])for(const z of [-D-.12,D+.12])s.limb([x,.1,z],[x,z<0?3.0:1.16,z],.20,.20,DARK,{around:10});
- for(const x of [-.86,.86])s.limb([x,.1,D+.12],[x,2.25,D+.12],.13,.13,DARK,{around:8});
- s.limb([-.98,2.25,D+.12],[.98,2.25,D+.12],.13,.13,DARK,{around:8});s.ball([0,2.40,D+.12],[1.0,.065,.16],SNOW,{around:12,up:5});
- // A partition closes off the sleeping corner.
- for(let i=0;i<7;i++)log([-2.85,.30+i*.30,-D],[-2.85,.30+i*.30,-1.05],i+9);
- s.ball([-2.85,2.27,-2.3],[.17,.05,1.2],DARK,{around:8,up:4});
- // What is left of the roof: deep snow on the rear slope and over both eaves,
- // sawn away above the rooms so that the rafter ends show.
- s.block([0,3.06,-D-1.05],[W*2+2.9,.36,1.72],null,{soft:.45,around:22,up:8,warp:p=>[p[0],p[1]+(p[2]+D+.2)*.44+.05*Math.sin(p[0]*1.9),p[2]],paint:drifted});
- plank([0,2.93,-D-.22],[W*2+2.6,.15,.13],DARK,.3);
- for(let k=0;k<17;k++)plank([-W-.9+k*.81,2.86,-D-.20],[.13,.20,.26],WOOD[3],.3);
+ for(const x of [-W-.12,W+.12])for(const z of [-D-.12,D+.12])
+  plank([x,z<0?1.55:.54,z],[.32,z<0?2.95:1.08,.32],timber,.19);
+ for(const x of [-.88,.88])plank([x,1.13,D+.12],[.19,2.08,.25],timber,.16);
+ plank([0,2.19,D+.12],[1.94,.18,.27],timber,.16);
+ plank([0,.19,-D+.08],[W*2,.14,.12],timber,.16);
  for(const side of [-1,1]){
-  const edge=W-.13;
-  s.block([side*(W+.62),2.45,0],[1.5,.34,D*2+1.7],null,{soft:.45,around:20,up:8,warp:p=>[p[0],p[1]-(Math.abs(p[0])-edge)*.38+.04*Math.sin(p[2]*2.1),p[2]],paint:drifted});
-  plank([side*(edge+.03),2.31,0],[.13,.15,D*2+1.5],DARK,.3);
-  for(let k=0;k<10;k++)plank([side*(edge+.05),2.24,-D-.5+k*.9],[.26,.20,.13],WOOD[3],.3);
+  plank([side*(W-.08),.19,0],[.12,.14,D*2],timber,.16);
+  plank([side*W,1.04,2.12],[.32,.12,3.12],cut,.18);
  }
- for(const [x0,x1] of [[-W-.2,-1.1],[1.1,W+.2]])s.block([(x0+x1)/2,1.10,D+.12],[x1-x0,.18,.50],null,{soft:.5,around:26,up:6,warp:p=>[p[0],p[1]+.045*Math.sin(p[0]*2.6)+.03*Math.sin(p[0]*5.9+1),p[2]],paint:drifted});
- // A window in the back wall of each end room, looking out at the weather.
+ for(const [x0,x1] of [[-W-.18,-1.0],[1.0,W+.18]])
+  plank([(x0+x1)/2,1.045,D+.12],[x1-x0,.17,.36],cut,.16);
+ for(let i=0;i<5;i++)log([-2.85,.30+i*.30,-D],[-2.85,.30+i*.30,-1.12],i+9);
+ plank([-2.85,.82,-1.05],[.28,1.62,.28],timber,.16);
+ plank([-2.85,1.68,-2.36],[.37,.15,2.72],cut,.18);
+ const rearRoof=p=>[p[0],p[1]+(p[2]+D+.20)*.39,p[2]];
+ s.block([0,2.98,-D-.84],[W*2+1.72,.17,1.35],timber,{soft:.20,around:24,up:6,warp:rearRoof});
+ s.block([0,3.12,-D-.84],[W*2+1.82,.20,1.40],null,{soft:.34,around:24,up:6,warp:p=>rearRoof([p[0],p[1]+.035*Math.sin(p[0]*2.2),p[2]]),paint:drifted});
+ plank([0,2.91,-D-.16],[W*2+1.70,.15,.14],WALNUT,.19);
+ for(let k=0;k<15;k++)plank([-W-.53+k*.87,2.83,-D-.17],[.15,.21,.36],timber,.16);
+ // Deep reveals, sills, and a tiny alpine landscape in the glass,
+ // following the colour of the sky rather than glowing like stickers.
  for(const x of [-4.35,3.86]){
-  plank([x,1.72,-D+.06],[1.12,1.12,.10],[.66,.50,.36],.3);plank([x,1.72,-D+.10],[.90,.90,.06],pane,.3);
-  s.limb([x,1.28,-D+.14],[x,2.16,-D+.14],.026,.026,[.66,.50,.36],{around:5});s.limb([x-.44,1.72,-D+.14],[x+.44,1.72,-D+.14],.026,.026,[.66,.50,.36],{around:5});
-  for(const side of [-1,1])s.block([x+side*.64,1.70,-D+.14],[.20,1.20,.12],null,{soft:.55,around:10,up:8,paint:p=>blend(CHERRY,[.90,.38,.30],.5+.5*Math.sin(p[0]*40))});
+  const z=-D+.16,wy=1.86;
+  plank([x,wy,z-.06],[1.38,1.18,.16],WALNUT,.17);
+  flat([x-.57,wy-.48,z+.026],[x+.57,wy-.48,z+.026],[x+.57,wy+.48,z+.026],[x-.57,wy+.48,z+.026],pane.map(v=>v*.77));
+  const ridge=[[-.57,-.20],[-.40,.09],[-.25,-.03],[-.05,.30],[.10,.11],[.27,.25],[.57,-.06]];
+  const distant=blend(pane.map(v=>Math.min(v*.58,.85)),[.31,.43,.57],.38);
+  for(let k=0;k<ridge.length-1;k++){
+   const [a,h]=ridge[k],[b,j]=ridge[k+1];
+   flat([x+a,wy-.48,z+.032],[x+b,wy-.48,z+.032],[x+b,wy+j,z+.032],[x+a,wy+h,z+.032],distant);
+  }
+  const snowview=blend(pane.map(v=>Math.min(v*.77,1.08)),[.65,.73,.81],.35);
+  for(const [a,h,b,j,c] of [[-.40,.09,-.25,-.03,-.48],[-.05,.30,.10,.11,-.20],[.27,.25,.44,.05,.13]])
+   flat([x+c,wy-.02,z+.038],[x+a,wy+h,z+.038],[x+b,wy+j,z+.038],[x+a,wy-.04,z+.038],snowview);
+  for(const [dx,h] of [[-.43,.20],[-.31,.13],[.36,.25],[.48,.17]]){
+   const c=[.22,.34,.38],base=wy-.47;
+   for(let k=0;k<2;k++){const a=base+k*h*.33,r=h*(.34-k*.07),top=a+h*.68;
+    for(const p of [[x+dx-r,a,z+.045],[x+dx+r,a,z+.045],[x+dx,top,z+.045]])s.data.push(...p,0,0,1,...c);
+   }
+  }
+  for(const side of [-1,1]){
+   plank([x+side*.64,wy,z+.065],[.105,1.15,.11],OAK[1],.16);
+   s.block([x+side*.76,wy+.025,z+.10],[.23,1.09,.17],null,{soft:.28,around:10,up:8,paint:p=>blend(RUST,RUST_DEEP,.42+.30*Math.sin(p[0]*42))});
+  }
+  for(const y of [wy-.52,wy+.52])plank([x,y,z+.065],[1.32,.10,.12],OAK[1],.17);
+  plank([x,wy,z+.065],[.045,1.0,.055],OAK[1],.15);
+  plank([x,wy,z+.065],[1.18,.045,.055],OAK[1],.15);
+  plank([x,wy-.59,z+.12],[1.46,.105,.32],cut,.16);
+  s.limb([x-.88,wy+.66,z+.12],[x+.88,wy+.66,z+.12],.024,.024,IRON,{around:6});
  }
  // Low cutaway windows preserve the exterior silhouette without hiding the
  // entry and dining area behind a full-height foreground wall.
@@ -261,47 +323,86 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
   plank([x,.28,D+.44],[1.20,.12,.27],OAK[1],.18);
  }
  for(const x of [-1.22,1.22]){s.limb([x,1.50,D+.26],[x,1.50,D+.46],.02,.02,COAL,{around:5});s.ball([x,1.36,D+.46],[.10,.13,.10],LAMP,{around:10,up:7});s.lathe([[0,0],[.13,0],[.06,.07],[0,.08]],COAL,{base:[x,1.49,D+.46],around:8})}
- // The door stands open on a stone step, with a wreath.
- plank([-.78,1.06,D+.62],[.10,1.96,1.0],WOOD[0],.28);plank([.78,1.06,D+.62],[.10,1.96,1.0],WOOD[0],.28);
- s.ring([.86,1.50,D+.72],.21,.055,null,{axis:[1,0,0],around:16,across:6,paint:(p,a)=>blend(PINE,[.31,.56,.40],.5+.5*Math.sin(a*9))});
- s.block([0,.02,D+.80],[2.3,.26,1.1],null,{soft:.35,around:14,up:6,paint:pebble});s.block([0,-.06,D+1.50],[2.0,.20,.7],null,{soft:.35,around:14,up:6,paint:pebble});
+ // A single open ledged door on its left hinge, not two leaves
+ // sticking into the path. Its boards and braces share the room's oak.
+ const door=new Sculpt();
+ for(let k=0;k<6;k++)door.block([.132+k*.248,1.01,0],[.238,1.92,.078],OAK[k%4],{soft:.16,around:8,up:4});
+ for(const y of [.30,1.64])door.block([.75,y,-.065],[1.46,.13,.08],timber,{soft:.15,around:8,up:4});
+ door.limb([.10,.38,-.075],[1.40,1.56,-.075],.047,.047,timber,{around:5});
+ door.ball([1.29,1.01,-.084],.043,BRASS,{around:8,up:5});
+ s.place(door.finish(),[-.77,.14,D+.13],1.36);
+ s.block([0,.02,D+.80],[2.3,.26,1.1],null,{soft:.25,around:14,up:6,paint:pebble});
+ s.block([0,-.06,D+1.50],[2.0,.20,.7],null,{soft:.25,around:14,up:6,paint:pebble});
  weave(12,7,(i,j)=>[-.66+i*.11,.150,D-1.03+j*.11],(i,j)=>i<1||i>10||j<1||j>5?WALNUT:j===2||j===4?LINEN:MOSS);
- // A rack inside the door, where skis and boards wait for morning.
- for(const x of [1.36,2.20])s.limb([x,.13,2.72],[x,1.16,2.72],.045,.04,DARK,{around:6});
- s.limb([1.30,1.12,2.72],[2.26,1.12,2.72],.04,.04,WOOD[1],{around:6});
- // Two pairs of boots drying inside the door.
- for(const [x,c] of [[-.62,[.42,.27,.18]],[-.42,[.42,.27,.18]],[.50,CHERRY],[.68,CHERRY]]){s.block([x,.24,D-1.05],[.13,.22,.30],c,{soft:.6,around:8,up:6});s.ball([x,.36,D-1.16],[.07,.03,.08],CREAM,{around:6,up:3})}
+ // Mudroom: a freestanding anchored equipment rack and a boot bench
+ // with room to sit, a slatted shelf below and boots drying underneath.
+ for(const x of [1.30,2.28]){
+  plank([x,.64,2.77],[.10,1.02,.10],WALNUT,.15);
+  plank([x,.22,2.87],[.19,.15,.55],timber,.16);
+ }
+ plank([1.79,1.14,2.77],[1.18,.13,.13],OAK[1],.16);
+ plank([1.79,.27,2.77],[1.18,.09,.13],timber,.16);
+ for(const x of [-3.85,-2.35])for(const z of [2.72,3.08])plank([x,.30,z],[.10,.34,.10],WALNUT,.16);
+ plank([-3.10,.50,2.90],[1.72,.13,.62],OAK[2],.18);
+ plank([-3.10,.25,2.90],[1.58,.08,.48],timber,.16);
+ s.block([-3.10,.59,2.90],[1.35,.08,.44],MOSS,{soft:.40,around:12,up:6});
+ for(const [x,c] of [[-3.53,RUST_DEEP],[-3.32,RUST_DEEP],[-2.91,IRON],[-2.70,IRON]]){
+  s.block([x,.24,2.68],[.15,.20,.32],c,{soft:.35,around:8,up:6});
+  s.block([x,.37,2.58],[.15,.23,.15],c,{soft:.30,around:8,up:6});
+  s.ring([x,.48,2.58],.056,.017,LINEN,{around:8,across:4});
+ }
  // Snow-heavy shrubs with winter berries along the front wall.
  for(const x of [-5.2,-3.4,-1.75,1.75,3.4,5.2]){
   s.ball([x,.34,D+.90],[.50,.48,.40],null,{around:12,up:8,warp:(p,d)=>[x+(p[0]-x)*(1+.12*Math.sin(d[2]*5+x)),p[1],p[2]],paint:(p,d)=>blend(blend([.10,.25,.18],[.20,.42,.28],.5+.5*Math.sin(d[0]*9+d[2]*7+x)),blend(SNOW_SHADE,SNOW,d[1]),ease(.30,.70,d[1]+.16*Math.sin(d[0]*6+x)))});
   for(let k=0;k<6;k++)s.ball([x+Math.cos(k*1.9)*.36,.30+.12*Math.sin(k*2.3),D+1.22+.05*Math.sin(k)],.038,CHERRY,{around:5,up:3});
  }
- // Fireplace: rounded fieldstone around a deep firebox, with a broad hearth.
- const stone=(c,size)=>s.block(c,size,null,{soft:.5,around:10,up:6,paint:pebble});
- for(let i=0;i<7;i++)for(let j=0;j<5;j++){
-  const x=-1.22+j*.61+(i%2)*.14,y=.15+i*.30;
-  if(y<1.35&&x>-.82&&x<.70)continue;
-  stone([x-.07,y+.15,-D+.32],[.63,.33,.62]);
+ // Hearth and chimney: individually cut masonry around a genuinely open
+ // firebox, with dark mortar, a flat lintel and a broad stone hearth slab.
+ const mortar=[.36,.34,.32],rock=[.60,.57,.52],rockDeep=[.43,.43,.41];
+ const masonry=(c,size,i)=>{
+  const tone=blend(rockDeep,rock,.28+hash(i,9,51)*.66);
+  s.block(c,size,null,{soft:.19+hash(i,3,51)*.09,around:10,up:6,
+   warp:p=>[p[0]+.015*Math.sin(p[1]*17+i),p[1]+.013*Math.sin(p[0]*15+i*2),p[2]+.015*Math.sin(p[0]*11+p[1]*7+i)],
+   paint:p=>blend(tone,rockDeep,.12+.10*Math.sin(p[0]*13+p[1]*9+p[2]*11))});
+ };
+ const front=-D+.58;
+ for(const side of [-1,1]){
+  plank([side*.96,.81,front-.16],[.65,1.31,.65],mortar,.16);
+  for(let row=0;row<4;row++){
+   const y=.29+row*.32;
+   masonry([side*.96,y,front],[.61,.30,.51],row+side*7+18);
+   if(row%2===0)masonry([side*1.06,y+.015,front-.30],[.43,.29,.28],row+side*7+40);
+  }
  }
- for(let i=7;i<13;i++)for(let j=0;j<3;j++)stone([-.62+j*.60+(i%2)*.10,.30+i*.30,-D+.26],[.63,.33,.50]);
- s.ball([0,4.10,-D+.26],[.98,.11,.34],SNOW,{around:12,up:5});
- plank([0,.76,-D+.14],[1.56,1.24,.26],[.13,.10,.09],.2);
- s.block([0,.19,-D+.74],[2.7,.14,.64],null,{soft:.4,around:16,up:6,paint:pebble});
- s.limb([-.32,.34,-D+.40],[.30,.38,-D+.48],.085,.075,[.25,.17,.13],{around:8});s.limb([.34,.34,-D+.38],[-.20,.44,-D+.50],.08,.07,[.21,.14,.11],{around:8});s.limb([-.24,.50,-D+.40],[.24,.54,-D+.40],.07,.065,[.25,.17,.13],{around:8});
- s.ball([0,.28,-D+.46],[.44,.07,.20],EMBER,{around:12,up:5});s.ball([.08,.47,-D+.44],[.16,.04,.07],[2.4,.6,.14],{around:8,up:4});
- // Mantel: candles, a garland, three stockings and a wreath on the chimney breast.
- plank([0,1.66,-D+.56],[2.90,.14,.68],[.42,.30,.22],.4);
- for(const [x,h] of [[-1.10,.22],[-.90,.30],[.94,.26],[1.12,.18]]){
-  s.lathe([[0,0],[.038,0],[.038,h],[0,h+.004]],CREAM,{base:[x,1.73,-D+.56],around:8});s.ball([x,1.73+h+.045,-D+.56],[.022,.04,.022],FLAME,{around:6,up:4});
+ plank([0,.77,-D+.13],[1.28,1.19,.20],[.13,.12,.11],.15);
+ plank([0,1.46,front-.14],[2.56,.32,.67],mortar,.16);
+ for(let i=0;i<5;i++)masonry([-1.01+i*.505,1.48,front],[.49,.30,.55],60+i);
+ plank([0,2.87,-D+.23],[1.46,2.40,.56],mortar,.16);
+ for(let row=0;row<9;row++){
+  const y=1.83+row*.252,split=row%2?.55:.73,edges=[-.73,-.73+split,.73];
+  for(let k=0;k<2;k++){
+   const a=edges[k],b=edges[k+1];
+   masonry([(a+b)/2,y,-D+.36],[b-a-.018,.238,.50],90+row*2+k);
+  }
  }
- s.rope(Array.from({length:13},(_,k)=>[-1.30+k*.217,1.64-.07*Math.sin(k/12*Math.PI*3),-D+.90]),.058,null,{around:7,paint:t=>blend(PINE,[.30,.54,.38],.5+.5*Math.sin(t*60))});
- for(const x of [-.94,-.42,.10,.62,1.02])s.ball([x,1.58,-D+.94],.036,CHERRY,{around:6,up:4});
- for(const [x,colour] of [[-.56,CHERRY],[0,PINE],[.56,CHERRY]]){
-  s.limb([x,1.50,-D+.93],[x,1.20,-D+.93],.075,.085,colour,{around:8});s.ball([x+.07,1.16,-D+.93],[.14,.085,.085],colour,{around:8,up:5});s.ring([x,1.51,-D+.93],.07,.04,CREAM,{around:8,across:5});
+ plank([0,4.06,-D+.31],[1.63,.18,.76],rockDeep,.16);
+ s.block([0,4.18,-D+.31],[1.62,.15,.73],null,{soft:.35,around:16,up:6,paint:drifted});
+ s.block([0,.20,-D+.88],[2.70,.16,1.16],rock,{soft:.18,around:16,up:6});
+ for(const x of [-.50,.50])s.limb([x,.27,-D+.56],[x,.27,-D+.98],.026,.026,IRON,{around:6});
+ for(const z of [-D+.58,-D+.79,-D+.96])s.limb([-.51,.31,z],[.51,.31,z],.026,.026,IRON,{around:6});
+ for(const [a,b] of [[[-.38,.38,-D+.64],[.36,.40,-D+.86]],[[.34,.40,-D+.64],[-.29,.49,-D+.89]],[[-.29,.48,-D+.70],[.24,.54,-D+.79]]])
+  s.limb(a,b,.075,.066,[.28,.18,.12],{around:8});
+ s.ball([0,.32,-D+.83],[.42,.055,.18],EMBER,{around:12,up:5});
+ for(let k=0;k<7;k++)s.ball([-.32+k*.10,.36+hash(k,2,21)*.045,-D+.82+hash(k,4,21)*.10],[.052,.026,.044],k%2?EMBER:FLAME,{around:6,up:4});
+ // A substantial oak mantel, restrained greenery and two candles.
+ plank([0,1.69,front-.10],[2.72,.16,.70],OAK[1],.17);
+ for(const [x,h] of [[-1.02,.21],[1.02,.28]]){
+  s.lathe([[0,0],[.075,0],[.075,.025],[0,.025]],IRON,{base:[x,1.77,front-.04],around:10});
+  s.lathe([[0,0],[.038,0],[.038,h],[0,h+.004]],LINEN,{base:[x,1.80,front-.04],around:8});
+  s.ball([x,1.83+h,front-.04],[.022,.04,.022],FLAME,{around:6,up:4});
  }
- s.ring([0,2.42,-D+.66],.30,.085,null,{axis:[0,0,1],around:18,across:6,paint:(p,a)=>blend(PINE,[.31,.56,.40],.5+.5*Math.sin(a*11))});
- for(let k=0;k<7;k++)s.ball([Math.cos(k*.9+.3)*.30,2.42+Math.sin(k*.9+.3)*.30,-D+.75],.034,CHERRY,{around:5,up:3});
- for(const side of [-1,1])s.ball([side*.09,2.13,-D+.76],[.10,.06,.03],CHERRY,{around:8,up:4});
+ s.ring([0,2.37,-D+.66],.27,.064,null,{axis:[0,0,1],around:20,across:6,paint:(p,a)=>blend(MOSS_DEEP,MOSS,.5+.5*Math.sin(a*11))});
+ for(let k=0;k<5;k++)s.ball([Math.cos(k*1.3+.3)*.27,2.37+Math.sin(k*1.3+.3)*.27,-D+.71],.028,RUST,{around:5,up:3});
  // Firewood stacked beside the hearth.
  for(let k=0;k<7;k++){
   const x=1.52+(k%3)*.20+(k>2?.10:0),y=.24+(k>5?.36:k>2?.18:0);
@@ -346,7 +447,14 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  s.ball([bx,1.065,bz+.085],[.05,.04,.04],[.90,.80,.64],{around:6,up:4});
  s.lathe([[0,0],[.24,0],[.22,.04],[.05,.08],[.05,.50],[.28,.54],[.29,.58],[0,.59]],WOOD[2],{base:[-3.20,.15,-3.18],around:14});
  s.lathe([[0,0],[.08,0],[.06,.03],[.022,.06],[.022,.22]],BRASS,{base:[-3.20,.74,-3.18],around:8});s.lathe([[.15,0],[.10,.20],[0,.21]],LAMP,{base:[-3.20,.94,-3.18],around:12});
- s.lathe([[0,0],[.74,0],[.72,.03],[0,.035]],null,{base:[-4.25,.135,-.55],around:20,paint:p=>Math.floor(Math.hypot(p[0]+4.25,p[2]+.55)/.14)%2?LINEN:MOSS});
+ // A real woven oval runner with discrete, flat concentric bands.
+ for(let r=0;r<6;r++)for(let k=0;k<36;k++){
+  const at=(rad,a)=>[-4.25+rad*.73*Math.cos(a),.147,-.56+rad*.47*Math.sin(a)];
+  const a=k/36*Math.PI*2,b=(k+1)/36*Math.PI*2,lo=r/6,hi=(r+1)/6,c=[MOSS_DEEP,MOSS,LINEN,MOSS,LINEN,RUST][r];
+  if(r===0){for(const p of [at(0,a),at(hi,a),at(hi,b)])s.data.push(...p,0,1,0,...c)}
+  else flat(at(lo,a),at(hi,a),at(hi,b),at(lo,b),c);
+ }
+ plank([-4.25,.38,-1.46],[1.74,.40,.13],OAK[1],.17);
  // A dresser along the wall with a wireless, a photograph and a basket of wool.
  plank([-5.18,.50,.45],[.62,.74,1.60],WOOD[1],.25);for(const z of [.05,.85])s.ball([-4.86,.52,z],.03,BRASS,{around:6,up:4});
  plank([-5.20,1.00,.92],[.30,.24,.44],CHERRY,.4);s.ball([-5.04,1.02,.92],[.02,.07,.07],CREAM,{around:8,up:5});
@@ -374,16 +482,18 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  s.lathe([[0,0],[.10,0],[.13,.16],[0,.15]],[.72,.42,.30],{base:[-2.45,2.40,-D+.24],around:10});
  for(let k=0;k<6;k++)s.lathe([[0,0],[.035,.04],[.05,.22],[0,.42]],null,{base:[-2.45,2.52,-D+.24],axis:[Math.cos(k*1.05)*.7,1,Math.sin(k*1.05)*.7],around:5,paint:(p,v)=>blend([.16,.36,.24],[.34,.60,.38],v)});
  // A wing chair and a standing lamp for reading by the window.
- s.place(armchair(),[-3.55,.13,2.02],.55);
- s.lathe([[0,0],[.16,0],[.14,.03],[.022,.05],[.022,1.50]],BRASS,{base:[-2.62,.13,1.62],around:8});s.lathe([[.19,0],[.12,.26],[0,.27]],LAMP,{base:[-2.62,1.56,1.62],around:12});
+ s.place(armchair(),[-3.85,.13,.78],-.40);
+ weave(12,13,(i,j)=>[-4.55+i*.12,.148,.14+j*.10],(i,j)=>i<1||i>10||j<1||j>11?MOSS_DEEP:j<3||j>9?LINEN:RUST);
+ s.lathe([[0,0],[.16,0],[.14,.03],[.022,.05],[.022,1.50]],BRASS,{base:[-3.10,.13,.81],around:8});
+ s.lathe([[.19,0],[.12,.26],[0,.27]],LAMP,{base:[-3.10,1.56,.81],around:12});
  // A little tree in the corner with baubles, a star and presents underneath.
- const TX=-4.72,TZ=2.36;
+ const TX=-4.72,TZ=2.45;
  s.lathe([[0,0],[.17,0],[.20,.22],[.18,.24],[0,.22]],[.60,.30,.22],{base:[TX,.13,TZ],around:10});
  s.place(spruce(1,true),[TX,.28,TZ],.4,.40);
  for(let k=0;k<18;k++){const q=k/17,r=.52*(1-q)+.06,a=k*2.4;s.ball([TX+Math.cos(a)*r,.60+q*1.32,TZ+Math.sin(a)*r],.045,[[1.7,.65,.35],[2.1,1.45,.75],[1.4,1.05,.55]][k%3],{around:6,up:4})}
  s.ball([TX+.04,2.14,TZ],[.075,.075,.035],[2.1,1.5,.75],{around:8,up:5});
  for(const [dx,dz,c,r] of [[-.50,-.36,RUST,LINEN],[.46,-.30,MOSS,LINEN],[.10,-.52,OAK[1],RUST]]){plank([TX+dx,.24,TZ+dz],[.26,.22,.26],c,.3);plank([TX+dx,.243,TZ+dz],[.268,.224,.06],r,.3);plank([TX+dx,.243,TZ+dz],[.06,.224,.268],r,.3)}
- for(const [x,z] of [[-2.55,2.95],[5.08,2.2],[2.52,-2.95]]){
+ for(const [x,z] of [[5.08,2.2],[2.52,-2.95]]){
   s.lathe([[0,0],[.18,0],[.24,.30],[.22,.33],[0,.31]],[.72,.42,.30],{base:[x,.15,z],around:12});
   for(let k=0;k<7;k++){const a=k*.9;s.lathe([[0,0],[.05,.05],[.085,.34],[0,.72]],null,{base:[x,.42,z],axis:[Math.cos(a)*.42,1,Math.sin(a)*.42],around:5,paint:(p,v)=>blend([.16,.36,.24],[.34,.60,.38],v)})}
  }
@@ -438,7 +548,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  // A string of lights swagged along the back wall.
  const swag=Array.from({length:49},(_,k)=>[-5.2+k*.2167,2.78-.085*Math.abs(Math.sin(k/48*Math.PI*6)),-D+.02]);
  s.rope(swag,.011,COAL,{around:4});
- for(let k=1;k<48;k+=3)s.ball([swag[k][0],swag[k][1]-.05,-D+.03],[.04,.052,.04],[1.9,1.32,.68],{around:7,up:5});
+ for(let k=1;k<48;k+=4)s.ball([swag[k][0],swag[k][1]-.05,-D+.03],[.04,.052,.04],[1.9,1.32,.68],{around:7,up:5});
  // What keeps the moon and sun out of the rooms: the missing roof, in shadow only.
  shade.block([0,3.2,0],[W*2+1.2,.2,D*2+1.2],[0,0,0],{soft:.2,around:8,up:4});
  return {ground:new Float32Array(g),shell:s.finish(),shade:shade.finish(),cat:cat(),grounds:grounds(lean)};
@@ -448,8 +558,8 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
 // south. `look` drifts the frame a little; wide screens leave room for the panel.
 export function lodgeCamera(aspect,time=0,look=[0,0],reduced=false){
  const ratio=Number.isFinite(aspect)&&aspect>0?aspect:1,sway=reduced?0:Math.sin(time*.17)*.12;
- const wide=ratio>1.25,tall=Math.max(wide?13.8:14.6,(wide?23:16.5)/ratio),shift=wide?-tall*ratio*.15:0,drop=wide?-.55:tall*.10;
- const aim=[ROOM.aim[0]+shift+clamp(look[0],-1,1)*.7+sway,ROOM.aim[1],ROOM.aim[2]+drop+clamp(look[1],-1,1)*.5],offset=[0,58,31],eye=aim.map((v,i)=>v+offset[i]);
+ const wide=ratio>1.25,tall=Math.max(wide?13.8:14.6,(wide?23:14.8)/ratio),shift=wide?-tall*ratio*.17:0,drop=wide?-.55:tall*(ratio<.8?.19:.10);
+ const aim=[ROOM.aim[0]+shift+clamp(look[0],-1,1)*.7+sway,ROOM.aim[1],ROOM.aim[2]+drop+clamp(look[1],-1,1)*.5],offset=ROOM_EYE.slice(),eye=aim.map((v,i)=>v+offset[i]);
  const projection=ortho(tall*ratio,tall,.1,170);
  return {eye,aim,up:[0,0,-1],eyeOffset:offset,vh:tall,vp:mul(projection,lookAt(eye,aim,[0,0,-1])),near:.1,far:170,lensScale:projection[5],projectionKind:'orthographic'};
 }
@@ -458,7 +568,7 @@ export function lodgeCamera(aspect,time=0,look=[0,0],reduced=false){
 // flickers; the lanterns outside were placed with the grounds.
 export function lodgeLamps(grounds,time=0,reduced=false){
  const flicker=reduced?1:.86+.10*Math.sin(time*9.1)*Math.sin(time*5.3)+.05*Math.sin(time*23.7);
- return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.35,FIRE[2]+.75,2.6*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.35,-3.0,.85],[3.8,1.7,-2.9,.7],[-2.62,1.7,1.62,.8],...grounds.lights].slice(0,16)};
+ return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.35,FIRE[2]+.75,2.6*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.35,-3.0,.85],[3.8,1.7,-2.9,.7],[-3.10,1.70,.81,.9],...grounds.lights].slice(0,16)};
 }
 
 const SOFT=0,GLOW=3,HEART=4;
@@ -490,7 +600,7 @@ export function lodgeSprites(time,flicker,hearts=[],gain=1,glows=[]){
  // A few slow flakes drift down outside; none of them fall into the rooms.
  for(let i=0;i<70;i++){
   const a=hash(i,23,61),b=hash(i,29,61),c=hash(i,31,61),fall=(time*(.035+a*.03)+c)%1,x=-17+a*30+Math.sin(time*.5+i)*.3,y=8.5*(1-fall),z=-9+b*22;
-  const covers=z-y*.534,outside=clamp(Math.max(Math.abs(x)-W-.6,-D-.6-covers,covers-D-.6)/.7,0,1);
+  const covers=z-y*ROOM_SLOPE,outside=clamp(Math.max(Math.abs(x)-W-.6,-D-.6-covers,covers-D-.6)/.7,0,1);
   if(outside>0)soft.push(x,y,z,.034+c*.03,.95,.97,1,.7*outside*Math.min(1,fall*8)*Math.min(1,(1-fall)*6),SOFT,0,1,.5);
  }
  for(const h of hearts){
