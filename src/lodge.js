@@ -425,7 +425,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(let k=0;k<3;k++){const x=2.24+k*.33,y=1.94-k*.03;s.lathe([[0,0],[.12+k*.018,0],[.13+k*.018,.04],[0,.045]],COPPER,{base:[x,y,-D+.04],axis:[0,0,1],around:12});s.limb([x,y+.12,-D+.06],[x,2.16,-D+.06],.014,.014,IRON,{around:4})}
  // A solid oak table with a narrow woven runner and exposed timber edges.
  s.block([3.55,.86,.85],[2.10,.08,1.10],OAK[2],{soft:.18,around:16,up:6});
- weave(10,20,(i,j)=>[3.30+i*.05,.905,.35+j*.05],runner);
+ weave(10,20,(i,j)=>[2.54+j*.101,.905,.62+i*.046],runner);
  plank([3.55,.79,.85],[1.92,.12,.91],WALNUT,.16);
  for(const [x,z] of [[2.70,.42],[4.40,.42],[2.70,1.28],[4.40,1.28]])s.limb([x,.15,z],[x,.84,z],.045,.045,WOOD[3],{around:6});
  for(const [x,z,turn] of [[3.05,.10,0],[4.05,.10,0],[3.05,1.62,Math.PI],[4.05,1.62,Math.PI]])s.place(chair(),[x,.15,z],turn);
