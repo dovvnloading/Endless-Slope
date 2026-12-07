@@ -1,6 +1,6 @@
 import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
 import {createModels} from './assets.js';
-import {createRiderParts,poseRider,IDENTITY3} from './rider.js';
+import {createRiderParts,poseRider,poseLodgeGuest,IDENTITY3} from './rider.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm,cross,dot,invert} from './math.js';
 import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
@@ -24,7 +24,7 @@ const QUALITY={
 };
 const SPRITE=12,POWDER=0,FLAKE=1,GLINT=2,HALO=3;
 // A snowboard or a pair of skis, stood against the cabin wall.
-const LEAN=new Float32Array([1,0,0,0,.20,.98,0,.98,-.20]);
+const LEAN=new Float32Array([1,0,0,0,-.20,.9797959,0,-.9797959,-.20]);
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
@@ -72,7 +72,7 @@ class Mesh{
  gl.bindVertexArray(null)}
  instances(data){let g=this.gl;this.n=data.length/8;g.bindBuffer(g.ARRAY_BUFFER,this.ins);g.bufferData(g.ARRAY_BUFFER,data,g.DYNAMIC_DRAW)}
  vertices(data){let g=this.gl;this.count=data.length/9;g.bindBuffer(g.ARRAY_BUFFER,this.buf);g.bufferData(g.ARRAY_BUFFER,data,g.DYNAMIC_DRAW)}
- draw(){if(!this.count||!this.n)return;const g=this.gl;g.bindVertexArray(this.vao);g.drawArraysInstanced(g.TRIANGLES,0,this.count,this.n)}
+ draw(first=0,count=this.count){if(!count||!this.n)return;const g=this.gl;g.bindVertexArray(this.vao);g.drawArraysInstanced(g.TRIANGLES,first,count,this.n)}
  dispose(){const g=this.gl;g.deleteVertexArray(this.vao);g.deleteBuffer(this.buf);g.deleteBuffer(this.ins)}
 }
 function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:0]}
@@ -339,28 +339,33 @@ export class Renderer{
   this.govern(dt,dt>0);this.resize(!!this.photo!==this.photoSized);
   const weather=visit.weather,time=visit.time*(this.reduced?.35:1),light=illumination(weather),camera=lodgeCamera(this.w/this.h,time,visit.look,this.reduced);
   // The windows follow the sky, so the lodge is rebuilt when the light outside changes.
-  const key=Math.round(weather.night*6)+'|'+Math.round(weather.cloud*4)+'|'+q.tier;
+  const windowSky=weather.sky.map((v,i)=>(v+weather.mist[i])*.5),key=[Math.round(weather.night*12),...windowSky.map(v=>Math.round(v*32)),q.tier].join('|');
   if(this.roomKey!==key){
    if(this.room)for(const m of [this.room.ground,this.room.shell,this.room.shade,this.room.cat,...this.room.props])m.dispose();
-   const data=createLodge(weather.sky.map((v,i)=>(v+weather.mist[i])*.5),1-weather.night,q.tier<1),groups=new Map();
+   const data=createLodge(windowSky,1-weather.night,q.tier<1),groups=new Map();
    // The forest around the lodge is the mountain's own trees and stones.
    for(const o of data.grounds.props){
     if(!groups.has(o.model))groups.set(o.model,[]);
     groups.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.93+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.14,o.sway);
    }
-   this.room={ground:new Mesh(g,data.ground),shell:new Mesh(g,data.shell),shade:new Mesh(g,data.shade),cat:new Mesh(g,data.cat),props:[...groups].map(([model,list])=>new Mesh(g,this.modelData.get(model),new Float32Array(list))),grounds:data.grounds};this.roomKey=key;
+   this.room={ground:new Mesh(g,data.ground),shell:new Mesh(g,data.shell),surfaceRanges:data.surfaceRanges,shade:new Mesh(g,data.shade),cat:new Mesh(g,data.cat),props:[...groups].map(([model,list])=>new Mesh(g,this.modelData.get(model),new Float32Array(list))),grounds:data.grounds};this.roomKey=key;
   }
   const {flicker,lamps,glows}=lodgeLamps(this.room.grounds,time,this.reduced),exposure=light.exposure,burn=Math.max(weather.lamps,.9),sun=light.sun;
   // The guest stands at the hearth warming up; their gear waits by the door.
-  const guest={gear:visit.gear,edge:Math.sin(time*.55)*.05,turn:0,air:0,tuck:.16+.03*Math.sin(time*1.3),land:0,time},pose=poseRider(guest),seat=ROOM.seat;
+  const pose=poseLodgeGuest(time,this.reduced),seat=ROOM.seat;
   const facing=Math.atan2(ROOM.fire[0]-seat[0],ROOM.fire[2]-seat[2]),equipment=visit.gear==='ski'?'skis':'board';
-  const seated=new Float32Array([seat[0],.15,seat[2],1,Math.cos(facing),Math.sin(facing),1,0]),leaning=new Float32Array([ROOM.gear[0],.15,ROOM.gear[2],1,-1,0,1,0]);
+  const seated=new Float32Array([seat[0],.15,seat[2],.86,Math.cos(facing),Math.sin(facing),1,0]),leaning=new Float32Array([ROOM.gear[0],.15,ROOM.gear[2],1,Math.cos(.08),Math.sin(.08),1,0]);
   for(const [name,m] of this.riderMeshes)m.instances(name===equipment?leaning:seated);
   const breath=new Float32Array([1.15,0,0,0,1.15*(1+(this.reduced?0:.035*Math.sin(time*1.5))),0,0,0,1.15]);
   const scene=(prog,shadow=0)=>{
    const u=prog.u;
    if(u.uKind)g.uniform1f(u.uKind,0);this.room.ground.draw();
-   if(u.uKind)g.uniform1f(u.uKind,1);this.room.shell.draw();for(const m of this.room.props)m.draw();if(shadow)this.room.shade.draw();
+   if(u.uKind)g.uniform1f(u.uKind,1);
+   if(shadow)this.room.shell.draw();else{
+    for(const {material,first,count} of this.room.surfaceRanges){g.uniform1f(u.uRoomMaterial,material);this.room.shell.draw(first,count)}
+    g.uniform1f(u.uRoomMaterial,0);
+   }
+   for(const m of this.room.props)m.draw();if(shadow)this.room.shade.draw();
    g.uniformMatrix3fv(u.uPoseMatrix,false,breath);g.uniform3fv(u.uPoseOffset,ROOM.cat);this.room.cat.draw();
    if(u.uKind)g.uniform1f(u.uKind,2);
    for(const part of pose){
@@ -372,11 +377,11 @@ export class Renderer{
   const size=this.shadows[0].size,vp=camera.vp,fw=vp[3]*seat[0]+vp[7]+vp[11]*seat[2]+vp[15],focus=(vp[2]*seat[0]+vp[6]+vp[10]*seat[2]+vp[14])/fw*.5+.5;
   const lens=this.fx?this.lens:0;
   this.draw({
-   camera,time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades:[{span:50,depth:150,size,matrix:lightMatrix(sun,[camera.aim[0],1,camera.aim[2]],50,70,150,size)}],scene,lamps,
-   lampPower:[2.1*burn/exposure,(.30+4.6*burn)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),penumbra:.03+.05*weather.cloud,fog:[0,0,0,1],recovery:0,aurora:weather.aurora,tracks:false,sky:null,
+   camera,time,room:true,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades:[{span:50,depth:150,size,matrix:lightMatrix(sun,[camera.aim[0],1,camera.aim[2]],50,70,150,size)}],scene,lamps,
+   lampPower:[1.55*burn/exposure,(.42+1.75*burn)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),penumbra:.03+.05*weather.cloud,fog:[0,0,0,1],recovery:0,aurora:weather.aurora,tracks:false,sky:null,
    sprites:lodgeSprites(time,flicker,visit.hearts,1/exposure,glows),
    post:{ground:[0,0,0],mist:.0035*weather.fog,mistHeight:5,mistReach:26,mistRange:170,bound:[0,0,0,0],boundHalf:[1,1,1],
-    exposure,threshold:Math.max(1.05,light.target*1.6),lens:lens*(this.reduced?.55:1),dof:0,focus,
+    exposure,threshold:Math.max(1.20,light.target*1.6),lens:lens*.65*(this.reduced?.55:1),dof:0,focus,
     night:weather.night,flare:0,lightUV:[.5,.5],lightTint:[0,0,0],grade:weather.grade,saturation:weather.saturation}
   });
  }
@@ -413,6 +418,7 @@ export class Renderer{
   skyUniforms(u);
   g.uniformMatrix4fv(u.uLightVP0,false,near.matrix);g.uniformMatrix4fv(u.uLightVP1,false,far.matrix);g.uniform2f(u.uNormalOffset,texel[0]*1.7,texel[1]*1.7);
   g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uViewDir,forward);g.uniform1f(u.uOrtho,alpine?0:1);g.uniform3fv(u.uAmbient,light.ambient);g.uniform3fv(u.uBounce,light.bounce);
+  g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
   g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.5/near.span,.004,.03),near.depth*f.penumbra/near.span);
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);

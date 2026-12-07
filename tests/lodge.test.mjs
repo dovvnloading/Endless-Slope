@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Run,route} from '../src/world.js';
 import {createModels} from '../src/assets.js';
+import {poseLodgeGuest,createRiderParts} from '../src/rider.js';
 import {PORCH,REACH,THRESHOLD,GENTLE,ROOM,ROOM_SLOPE,doorOf,nearestCabin,invited,createLodge,lodgeCamera,lodgeLamps,lodgeSprites} from '../src/lodge.js';
 
 const finite=data=>{for(const v of data)if(!Number.isFinite(v))return false;return true};
@@ -33,6 +34,15 @@ test('the lodge is a complete, finite, deterministic place built from the mounta
  }
  for(let i=0;i<lodge.shell.length;i+=9)assert.ok(Math.abs(Math.hypot(lodge.shell[i+3],lodge.shell[i+4],lodge.shell[i+5])-1)<1e-3,'shell normals are unit length');
  assert.ok(lodge.shell.length/9<400000&&lodge.ground.length/9<120000,'the lodge stays within a sensible vertex budget');
+ assert.deepEqual(lodge.surfaceRanges,again.surfaceRanges);
+ let first=0;
+ for(const [material,range] of lodge.surfaceRanges.entries()){
+  assert.equal(range.material,material);assert.equal(range.first,first);
+  assert.ok(range.count>0&&range.count%3===0);first+=range.count;
+  if(material>0)for(let i=range.first*9+6;i<first*9;i+=9)
+   assert.ok(Math.max(lodge.shell[i],lodge.shell[i+1],lodge.shell[i+2])<=1,'cloth, glass and leather do not self-illuminate');
+ }
+ assert.equal(lodge.surfaceRanges.length,4);assert.equal(first,lodge.shell.length/9);
  const {props,lights,glows}=lodge.grounds;
  for(const p of props){
   assert.ok(models.has(p.model),p.model+' is a model the renderer has');
@@ -139,4 +149,14 @@ test('the cutaway exposes the entry, open shelves and a readable interior',()=>{
  assert.ok(Math.abs(camera.eyeOffset[2]/camera.eyeOffset[1]-ROOM_SLOPE)<1e-9,'the snow mask matches the camera');
  const phone=lodgeCamera(390/844,0,[0,0],true),[x,y]=project(phone.vp,[0,.13,0]);
  assert.ok(Math.abs(x)<.05&&y>.32,'the portrait room sits above the controls');
+});
+
+test('the indoor guest stands on the floor, with mittens toward the hearth',()=>{
+ const models=createRiderParts(),pose=poseLodgeGuest(4,false),still=poseLodgeGuest(0,true);
+ assert.deepEqual(still,poseLodgeGuest(99,true));
+ assert.ok(pose.every(p=>models.has(p.key)&&finite(p.offset)&&finite(p.matrix)));
+ assert.equal(pose.filter(p=>p.key==='boot').length,2);
+ assert.ok(pose.filter(p=>p.key==='boot').every(p=>p.offset[1]===0));
+ assert.equal(pose.filter(p=>p.key==='forearm').length,2);
+ assert.ok(!pose.some(p=>['board','skis','pole'].includes(p.key)));
 });

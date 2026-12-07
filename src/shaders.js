@@ -123,6 +123,9 @@ uniform vec3 uCamera;
 uniform vec3 uViewDir;
 uniform float uOrtho;
 uniform float uKind;
+// Zero during downhill rendering; otherwise inverse room film exposure.
+uniform float uRoomExposure;
+uniform float uRoomMaterial;
 uniform vec3 uAmbient;
 uniform vec3 uBounce;
 uniform float uShadowStrength;
@@ -237,6 +240,9 @@ void main(){
  float brightest=max(tint.r,max(tint.g,tint.b));
  // Bright, cool vertex colours are snow; warm cream paint and timber are not.
  float snow=smoothstep(.56,.80,brightest)*(1.0-smoothstep(.10,.15,tint.r-tint.b));
+ bool room=uRoomExposure>0.0;
+ float inside=float(room&&uKind>.5&&uKind<2.5&&abs(vWorld.x)<5.66&&vWorld.z>-3.58&&vWorld.z<3.64&&vWorld.y>.08&&vWorld.y<3.0);
+ snow*=1.0-inside;
  float ice=0.0,cracks=0.0,groove=0.0,stone=0.0;
  vec2 p=vWorld.xz;
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
@@ -288,7 +294,21 @@ void main(){
    albedo=mix(albedo,lake,ice);snow*=1.0-ice*(1.0-frost*.8);
   }
  }
- if(uKind>.5&&uKind<1.5){
+ if(inside>.5){
+  // World-anchored weave and grain; no foliage blotches or snow on furniture.
+  vec3 at=vWorld;
+  float detail=1.0-smoothstep(.024,.105,footprint);
+  float fine=noise(at.xz*28.0+at.y*19.0);
+  if(uRoomMaterial>.5&&uRoomMaterial<1.5){
+   float fibre=sin(at.x*83.0+at.y*35.0)*sin(at.z*83.0+at.y*29.0);
+   albedo*=1.0+detail*(.023*fibre+.055*(fine-.5));
+  }else if(uRoomMaterial>2.5){
+   albedo*=1.0+detail*.06*(fine-.5);
+  }else if(uRoomMaterial<.5){
+   float grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0+at.z*14.0));
+   albedo*=1.0+detail*.09*(grain-.5);
+  }
+ }else if(uKind>.5&&uKind<1.5){
   // Real surfaces: needles in sprays with dark gaps, grained timber, speckled
   // stone and lumpy snow. All of it is anchored to the world, not the screen.
   vec3 at=vWorld*vec3(1.0,1.3,1.0);
@@ -320,6 +340,19 @@ void main(){
  float occlusion=vCanopy*(1.0-groove*.30);
  vec3 dome=mix(uBounce,uAmbient,.5+.5*n.y)*occlusion;
  vec3 lit=albedo*(uSunLight*wrapped*ramp*mix(1.0,vCanopy,.55)+dome);
+ if(inside>.5){
+  // Neutral interior bounce; cool daylight is confined near the rear windows.
+  vec3 fill=mix(vec3(.60,.62,.66),vec3(.32,.35,.40),uNight);
+  float windowPool=0.0;
+  for(int k=0;k<2;k++){
+   vec3 windowPos=vec3(k==0?-4.35:3.86,1.86,-3.38);
+   vec3 delta=windowPos-vWorld;float d=length(delta);
+   float spread=pow(max(1.0-d/3.2,0.0),1.5);
+   windowPool+=spread*(.32+.68*max(0.0,dot(n,delta/max(d,.01))));
+  }
+  vec3 daylight=vec3(.59,.75,1.0)*windowPool*mix(1.1,.14,uNight);
+  lit=albedo*(fill*(.64+.36*max(n.y,0.0))+daylight)*uRoomExposure;
+ }
 
  vec3 halfway=normalize(uSun+view);
  float nh=max(dot(n,halfway),0.0),nv=max(dot(n,view),0.0),sunlit=shade*step(0.0,nl);
@@ -332,7 +365,7 @@ void main(){
   lit+=uSunLight*flash*16.0*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(1.0,.5,float(uKind>.5));
 #endif
  }
- if(uKind>.5&&uKind<2.5&&vEmission<=0.0){
+ if(uKind>.5&&uKind<2.5&&vEmission<=0.0&&inside<.5){
   // A soft sheen and a rim of sky light give made things a toy-like finish.
   lit+=uSunLight*pow(nh,36.0)*.045*sunlit*(1.0-snow);
   lit+=albedo*uAmbient*pow(1.0-nv,3.0)*.55;
@@ -346,14 +379,14 @@ void main(){
   lit+=uSunLight*pow(max(dot(normalize(vNormal),halfway),0.0),520.0)*4.0*sunlit*clearIce;
   lit+=albedo*uAmbient*cracks*.35*ice;
  }
- if(uKind>1.5&&uKind<2.5){
+ if(uKind>1.5&&uKind<2.5&&inside<.5){
   float rim=pow(1.0-nv,2.2);
   // Keep the rider readable in every light, with a clean separating rim.
   lit+=albedo*(uAmbient*.35+uBounce*.25)+(uAmbient+uSunLight*.12)*rim*.34;
   // A gentle recovery wash preserves the rider silhouette; never blink it away.
   lit=mix(lit,lit+vec3(.50,.82,.95)*(.55+luma(uAmbient)),uRecovery*(.14+rim*.26));
  }
- if(uAurora>.01){
+ if(uAurora>.01&&inside<.5){
   // Under the aurora, its light drifts over the snow in slow green curtains.
   float curtain=fbm(vec2(p.x*.018+uTime*.020,p.y*.006))*fbm(p*.030-vec2(uTime*.012,0.0));
   lit+=albedo*vec3(.07,.44,.30)*smoothstep(.17,.44,curtain)*uAurora*(.5+.5*n.y)*luma(uAmbient);
@@ -362,15 +395,31 @@ void main(){
  for(int i=0;i<16;i++){
   if(i>=uLampCount)break;
   vec3 toLamp=uLamps[i].xyz-vWorld;
-  float strength=uLamps[i].w,reach=length(toLamp),radius=7.0+strength*2.2;
-  float falloff=pow(max(1.0-reach/radius,0.0),2.0)/(1.0+reach*reach*.05);
-  float diffuse=max(dot(n,toLamp/max(reach,.01)),0.0);
-  lit+=albedo*vec3(1.0,.50,.17)*falloff*(.22+diffuse*.78)*strength*uLampPower.x;
+  float strength=uLamps[i].w,reach=length(toLamp);
+  vec3 dir=toLamp/max(reach,.01);
+  float diffuse=max(dot(n,dir),0.0);
+  if(inside>.5){
+   if(i>=6)continue; // path lights do not shine through the walls
+   float radius=i==0?4.1:2.75;
+   float falloff=pow(max(1.0-reach/radius,0.0),2.0)/(1.0+reach*reach*.065);
+   vec3 warmth=i==0?vec3(1.0,.68,.38):vec3(1.0,.86,.66);
+   vec3 source=warmth*falloff*strength*uRoomExposure*mix(.80,1.0,uNight);
+   lit+=albedo*source*(.24+diffuse*.76);
+   if(uRoomMaterial>2.5){float shine=pow(max(dot(n,normalize(dir+view)),0.0),23.0);lit+=source*shine*.045;}
+  }else{
+   if(room&&i<6)continue; // keep the hearth off the snow
+   float radius=room?4.1+strength*1.7:7.0+strength*2.2;
+   float falloff=pow(max(1.0-reach/radius,0.0),2.0)/(1.0+reach*reach*.05);
+   lit+=albedo*(room?vec3(1.0,.73,.43):vec3(1.0,.50,.17))*falloff*(.22+diffuse*.78)*strength*uLampPower.x;
+  }
  }
  if(vEmission>0.0){
   vec3 lamp=pow(albedo,vec3(1.35));
-  lit=lit*.35+lamp*(1.0+vEmission*1.5)*uLampPower.y;
+  lit=lit*.35+lamp*(1.0+vEmission*(room?.65:1.5))*uLampPower.y;
  }
+
+ // Glass is a view of the exterior, not an emissive lamp.
+ if(room&&uRoomMaterial>1.5&&uRoomMaterial<2.5)lit=pow(max(tint,vec3(0.0)),vec3(1.7))*uRoomExposure*.95;
 
  // Aerial perspective: an exponential haze that takes the colour of the sky
  // behind it, so every ridge recedes toward the light.
@@ -556,6 +605,12 @@ void main(){
  }else if(kind<3.5){
   // Lamp halo: warm air around a flame, hidden behind anything in front of it.
   alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,max(vShape.w,.04),gap);additive=1.0;
+ }else if(kind>4.5){
+  // Tapered hearth flames, with a warm edge and a pale inner tongue.
+  float t=clamp(vCorner.y*.5+.5,0.0,1.0),width=.66*pow(max(1.0-t,0.0),.72)*smoothstep(0.0,.15,t);
+  float bend=.15*sin(t*3.14159),d=abs(vCorner.x-bend)/max(width,.01);
+  alpha*=(1.0-smoothstep(.54,1.0,d))*smoothstep(0.0,.08,t)*(1.0-smoothstep(.87,1.0,t));
+  rgb*=mix(vec3(1.0,1.17,1.4),vec3(1.0,.62,.24),smoothstep(.25,.9,d));additive=1.0;
  }else{
   // A small heart, for the cat: solid, so it stays pink over firelight.
   vec2 h=vec2(abs(vCorner.x)*.62,vCorner.y*.62+.52);

@@ -30,16 +30,16 @@ const W=5.6,D=3.6,FIRE=[0,.42,-3.00],CAT=[1.02,.27,-2.10];
 // The camera and snow mask must share the same projection slope.
 const ROOM_EYE=[0,52,34];
 export const ROOM_SLOPE=ROOM_EYE[2]/ROOM_EYE[1];
-export const ROOM={fire:FIRE,cat:CAT,seat:[-.74,0,-2.18],gear:[1.78,0,2.36],aim:[0,.6,1.9]};
+export const ROOM={fire:FIRE,cat:CAT,seat:[-1.13,0,-1.91],gear:[1.78,0,2.47],aim:[0,.6,1.9]};
 const WOOD=[[.60,.44,.31],[.54,.39,.27],[.65,.48,.34],[.50,.35,.25]],LOG=[[.55,.40,.28],[.49,.35,.25],[.60,.44,.32]],DEEP=[.26,.19,.15],DARK=[.36,.26,.20];
 const STONE=[.60,.59,.57],STONE_DARK=[.42,.42,.44],CHERRY=[.78,.24,.21],PINE=[.22,.44,.31],CREAM=[.96,.90,.77],MUSTARD=[.93,.70,.28],SKY=[.34,.50,.66],BRASS=[.86,.66,.36],COAL=[.14,.13,.14],COCOA=[.36,.22,.16],GINGER=[.90,.56,.26],GINGER_DEEP=[.76,.42,.18];
 const TEAL=[.22,.46,.52],COPPER=[.80,.48,.30],WATER=[.06,.10,.22],WATER_LIGHT=[.10,.17,.32],BOOKS=[[.55,.28,.20],[.29,.40,.32],[.65,.51,.30],[.36,.44,.49],[.81,.73,.60],[.46,.32,.25]];
 // A restrained interior palette: oiled oak, old iron, forest wool, tobacco
 // leather and natural linen. Small accents carry the color, not every surface.
 const OAK=[[.73,.54,.36],[.68,.49,.32],[.76,.57,.39],[.66,.48,.33]],WALNUT=[.39,.28,.20],
- LINEN=[.86,.80,.68],MOSS=[.34,.44,.34],MOSS_DEEP=[.24,.34,.27],
+ LINEN=[.86,.80,.68],MOSS=[.31,.43,.39],MOSS_DEEP=[.21,.32,.29],
  RUST=[.56,.31,.22],RUST_DEEP=[.40,.22,.17],IRON=[.23,.23,.22];
-const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955],FLAME=[2.3,1.5,.55],EMBER=[2.7,.82,.18],LAMP=[2.2,1.45,.72],GLASS=[2.2,1.25,.5];
+const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955],FLAME=[2.3,1.5,.55],EMBER=[2.7,.82,.18],LAMP=[1.44,1.12,.73],GLASS=[1.35,1.02,.65];
 const pebble=p=>blend(STONE_DARK,STONE,.5+.5*Math.sin(p[0]*4.1+p[1]*5.3+p[2]*3.7));
 const drifted=p=>blend(SNOW_SHADE,SNOW,.5+.5*Math.sin(p[0]*1.7+p[2]*2.3));
 
@@ -91,6 +91,22 @@ function chair(){
  for(const x of [-.19,.19]){s.limb([x,0,.17],[x,.46,.17],.03,.03,WOOD[3],{around:5});s.limb([x,0,-.19],[x,1.02,-.20],.032,.03,WOOD[3],{around:5})}
  for(const y of [.70,.88])s.limb([-.19,y,-.195],[.19,y,-.195],.026,.026,WOOD[1],{around:5});
  return s.finish();
+}
+// Linen lampshades and framed table lanterns, not glowing spheres.
+function lampShade(s,[x,y,z],r,h){
+ const top=r*.65,profile=[[r,0],[r*.98,.015],[top,h-.02],[top,h],[0,h]];
+ s.lathe(profile,null,{base:[x,y,z],around:16,paint:(p,v,a,row)=>row===4?[1.18,.96,.66]:blend([.79,.65,.45],[.94,.83,.64],.45+.15*Math.sin(a*8)+.25*v)});
+ for(const [rad,yy] of [[r,y],[top,y+h]])s.ring([x,yy,z],rad,.014,WALNUT,{around:16,across:4});
+ s.ball([x,y+h+.018,z],.024,BRASS,{around:6,up:4});
+}
+function tableLantern(s,[x,y,z]){
+ s.lathe([[0,0],[.10,0],[.10,.028],[0,.03]],IRON,{base:[x,y,z],around:10});
+ s.lathe([[0,.035],[.066,.035],[.066,.18],[0,.18]],LAMP,{base:[x,y,z],around:12});
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+.35,dx=Math.cos(a)*.073,dz=Math.sin(a)*.073;
+  s.limb([x+dx,y+.035,z+dz],[x+dx,y+.184,z+dz],.010,.010,IRON,{around:5});
+ }
+ s.lathe([[0,.18],[.088,.18],[.088,.20],[.045,.225],[0,.225]],IRON,{base:[x,y,z],around:10});
+ s.ring([x,y+.24,z],.031,.010,BRASS,{axis:[1,0,0],around:8,across:4});
 }
 // A wooden sled with red runners, left where it was last pulled.
 function sled(){
@@ -156,7 +172,9 @@ function grounds(lean){
 
 // Rebuilt for each visit: the windows take the colour of the sky outside.
 export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
- const s=new Sculpt(),shade=new Sculpt(),g=[],pick=(list,i,j=0)=>list[Math.floor(hash(i,j,77)*list.length)%list.length];
+ const solid=new Sculpt(),fabric=new Sculpt(),glass=new Sculpt(),leather=new Sculpt(),shade=new Sculpt(),g=[];
+ let s=solid;
+ const pick=(list,i,j=0)=>list[Math.floor(hash(i,j,77)*list.length)%list.length];
  const plank=(c,size,colour,soft=.22)=>s.block(c,size,colour,{soft,around:12,up:6});
  const log=(a,b,i)=>s.limb(a,b,.156,.156,pick(LOG,i,2),{around:10});
  const timber=[.48,.33,.22],cut=[.74,.55,.35],seam=[.48,.34,.23];
@@ -166,11 +184,11 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  };
  // Flat pieces of one colour each. Boards, tiles and woven cloth keep their
  // edges crisp when the picture is drawn in pixels.
- const flat=(a,b,c,d,colour)=>{
+ const flat=(a,b,c,d,colour,target=s)=>{
   let n=norm(cross(sub(d,a),sub(b,a)));if(n[1]<-1e-6||(Math.abs(n[1])<=1e-6&&n[2]<0))n=n.map(v=>-v);
-  for(const p of [a,b,c,a,c,d])s.data.push(...p,...n,...colour);
+  for(const p of [a,b,c,a,c,d])target.data.push(...p,...n,...colour);
  };
- const weave=(nu,nv,at,colour)=>{for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)flat(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),colour(i,j))};
+ const weave=(nu,nv,at,colour)=>{for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)flat(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),colour(i,j),fabric)};
  const quilt=(i,j)=>{const edge=Math.min(i,15-i);return edge<1?LINEN:edge<2?MOSS_DEEP:j%7===0||j%7===1?LINEN:j%7===2?RUST:MOSS};
  // A linen runner with two narrow woven stripes, not a second oversized rug.
  const runner=(i,j)=>i===1||i===8?RUST:i===2||i===7?MOSS:LINEN;
@@ -252,7 +270,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  // Architectural cutaway: retain the rear elevation, step each side
  // wall down toward the entrance, and expose the cut timber. Only the
  // intact rear roof carries snow; the revealed edges are timber.
- const pane=sky.map(v=>v/Math.max(...sky,.01)*(1.09+daylight*.85));
+ const pane=sky.map((v,i)=>mix([.13,.20,.37][i],.36+.59*v/Math.max(...sky,.01),daylight));
  for(let i=0;i<9;i++){
   const y=.30+i*.30;
   log([-W-.3,y,-D-.12],[W+.3,y,-D-.12],i);
@@ -288,25 +306,27 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(const x of [-4.35,3.86]){
   const z=-D+.16,wy=1.86;
   plank([x,wy,z-.06],[1.38,1.18,.16],WALNUT,.17);
-  flat([x-.57,wy-.48,z+.026],[x+.57,wy-.48,z+.026],[x+.57,wy+.48,z+.026],[x-.57,wy+.48,z+.026],pane.map(v=>v*.77));
+  s=glass;
+  flat([x-.57,wy-.48,z+.026],[x+.57,wy-.48,z+.026],[x+.57,wy+.48,z+.026],[x-.57,wy+.48,z+.026],pane);
   const ridge=[[-.57,-.20],[-.40,.09],[-.25,-.03],[-.05,.30],[.10,.11],[.27,.25],[.57,-.06]];
-  const distant=blend(pane.map(v=>Math.min(v*.58,.85)),[.31,.43,.57],.38);
+  const distant=blend(pane.map(v=>v*.59),[.23,.33,.48],.22);
   for(let k=0;k<ridge.length-1;k++){
    const [a,h]=ridge[k],[b,j]=ridge[k+1];
    flat([x+a,wy-.48,z+.032],[x+b,wy-.48,z+.032],[x+b,wy+j,z+.032],[x+a,wy+h,z+.032],distant);
   }
-  const snowview=blend(pane.map(v=>Math.min(v*.77,1.08)),[.65,.73,.81],.35);
+  const snowview=blend(pane.map(v=>v*.83),[.65,.73,.81],.12+.18*daylight);
   for(const [a,h,b,j,c] of [[-.40,.09,-.25,-.03,-.48],[-.05,.30,.10,.11,-.20],[.27,.25,.44,.05,.13]])
    flat([x+c,wy-.02,z+.038],[x+a,wy+h,z+.038],[x+b,wy+j,z+.038],[x+a,wy-.04,z+.038],snowview);
   for(const [dx,h] of [[-.43,.20],[-.31,.13],[.36,.25],[.48,.17]]){
-   const c=[.22,.34,.38],base=wy-.47;
+   const c=blend([.09,.15,.23],[.20,.32,.35],daylight),base=wy-.47;
    for(let k=0;k<2;k++){const a=base+k*h*.33,r=h*(.34-k*.07),top=a+h*.68;
     for(const p of [[x+dx-r,a,z+.045],[x+dx+r,a,z+.045],[x+dx,top,z+.045]])s.data.push(...p,0,0,1,...c);
    }
   }
+  s=solid;
   for(const side of [-1,1]){
    plank([x+side*.64,wy,z+.065],[.105,1.15,.11],OAK[1],.16);
-   s.block([x+side*.76,wy+.025,z+.10],[.23,1.09,.17],null,{soft:.28,around:10,up:8,paint:p=>blend(RUST,RUST_DEEP,.42+.30*Math.sin(p[0]*42))});
+   fabric.block([x+side*.76,wy+.025,z+.10],[.23,1.09,.17],null,{soft:.28,around:10,up:8,paint:p=>blend(RUST,RUST_DEEP,.42+.30*Math.sin(p[0]*42))});
   }
   for(const y of [wy-.52,wy+.52])plank([x,y,z+.065],[1.32,.10,.12],OAK[1],.17);
   plank([x,wy,z+.065],[.045,1.0,.055],OAK[1],.15);
@@ -345,7 +365,7 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(const x of [-3.85,-2.35])for(const z of [2.72,3.08])plank([x,.30,z],[.10,.34,.10],WALNUT,.16);
  plank([-3.10,.50,2.90],[1.72,.13,.62],OAK[2],.18);
  plank([-3.10,.25,2.90],[1.58,.08,.48],timber,.16);
- s.block([-3.10,.59,2.90],[1.35,.08,.44],MOSS,{soft:.40,around:12,up:6});
+ fabric.block([-3.10,.59,2.90],[1.35,.08,.44],MOSS,{soft:.40,around:12,up:6});
  for(const [x,c] of [[-3.53,RUST_DEEP],[-3.32,RUST_DEEP],[-2.91,IRON],[-2.70,IRON]]){
   s.block([x,.24,2.68],[.15,.20,.32],c,{soft:.35,around:8,up:6});
   s.block([x,.37,2.58],[.15,.23,.15],c,{soft:.30,around:8,up:6});
@@ -422,37 +442,37 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
   if(diamond<.90)return LINEN;
   return field;
  });
- s.place(sofa(MOSS,MOSS_DEEP),[-2.05,.15,-1.25],0);
- s.place(sofa([.64,.42,.29],[.48,.30,.21]),[2.05,.15,-1.25],Math.PI);
+ fabric.place(sofa(MOSS,MOSS_DEEP),[-2.05,.15,-1.25],0);
+ leather.place(sofa([.64,.42,.29],[.48,.30,.21]),[2.05,.15,-1.25],Math.PI);
  s.block([0,.40,-1.25],[.82,.10,1.40],OAK[2],{soft:.20,around:14,up:6});
  for(const [x,z] of [[-.30,-1.78],[.30,-1.78],[-.30,-.72],[.30,-.72]])
   s.block([x,.275,z],[.085,.25,.085],WALNUT,{soft:.18,around:8,up:4});
  s.place(mug(RUST),[-.12,.45,-1.55],.6);s.place(mug(MOSS),[.16,.45,-.98],2.6);
- s.lathe([[0,0],[.10,0],[.10,.03],[0,.035]],IRON,{base:[.05,.45,-1.27],around:10});s.ball([.05,.585,-1.27],[.08,.10,.08],LAMP,{around:10,up:7});
+ tableLantern(s,[.05,.45,-1.27]);
  // The cat has its own cushion beside the fire.
- s.block([CAT[0],.19,CAT[2]],[.92,.14,.78],MOSS_DEEP,{soft:.75,around:14,up:6});s.ring([CAT[0],.22,CAT[2]],.37,.065,CREAM,{around:16,across:6,squash:.7});
+ fabric.block([CAT[0],.19,CAT[2]],[.92,.14,.78],MOSS_DEEP,{soft:.75,around:14,up:6});fabric.ring([CAT[0],.22,CAT[2]],.37,.065,CREAM,{around:16,across:6,squash:.7});
  // Sleeping corner: a bed under a checked quilt, a lamp, a round rug and a bear.
  plank([-4.25,.30,-2.50],[1.76,.34,2.10],[.44,.32,.23],.3);s.block([-4.25,.78,-D+.18],[1.76,1.10,.16],[.44,.32,.23],{soft:.4,around:12,up:10});
- s.block([-4.25,.56,-2.50],[1.64,.24,1.98],CREAM,{soft:.5,around:14,up:8});
- s.block([-4.25,.70,-2.22],[1.70,.16,1.44],MOSS,{soft:.5,around:16,up:8});
+ fabric.block([-4.25,.56,-2.50],[1.64,.24,1.98],CREAM,{soft:.5,around:14,up:8});
+ fabric.block([-4.25,.70,-2.22],[1.70,.16,1.44],MOSS,{soft:.5,around:16,up:8});
  weave(16,14,(i,j)=>[-5.05+i*.10,.786,-2.90+j*.0975],quilt);
  weave(16,3,(i,j)=>[-5.05+i*.10,.786-j*.085,-1.535+j*.012],(i,j)=>quilt(i,j+14));
  // The folded wool blanket sits on top of the quilt, across the foot.
- s.block([-4.25,.825,-1.83],[1.50,.075,.43],RUST,{soft:.37,around:12,up:5});
+ fabric.block([-4.25,.825,-1.83],[1.50,.075,.43],RUST,{soft:.37,around:12,up:5});
  weave(15,4,(i,j)=>[-5.00+i*.10,.866,-2.03+j*.10],(i,j)=>j===1||j===3?LINEN:RUST);
- for(const x of [-4.62,-3.88])s.block([x,.74,-3.14],[.62,.18,.40],[.97,.93,.84],{soft:.7,around:12,up:7});
+ for(const x of [-4.62,-3.88])fabric.block([x,.74,-3.14],[.62,.18,.40],[.97,.93,.84],{soft:.7,around:12,up:7});
  const bear=[.63,.44,.29],bx=-4.25,bz=-2.86;
  s.ball([bx,.90,bz],[.12,.13,.10],bear,{around:10,up:7});s.ball([bx,1.09,bz],.105,bear,{around:10,up:7});
  for(const side of [-1,1]){s.ball([bx+side*.085,1.18,bz],.042,bear,{around:6,up:4});s.ball([bx+side*.13,.92,bz+.04],[.05,.07,.05],bear,{around:6,up:4});s.ball([bx+side*.038,1.11,bz+.094],.012,COAL,{around:4,up:3})}
  s.ball([bx,1.065,bz+.085],[.05,.04,.04],[.90,.80,.64],{around:6,up:4});
  s.lathe([[0,0],[.24,0],[.22,.04],[.05,.08],[.05,.50],[.28,.54],[.29,.58],[0,.59]],WOOD[2],{base:[-3.20,.15,-3.18],around:14});
- s.lathe([[0,0],[.08,0],[.06,.03],[.022,.06],[.022,.22]],BRASS,{base:[-3.20,.74,-3.18],around:8});s.lathe([[.15,0],[.10,.20],[0,.21]],LAMP,{base:[-3.20,.94,-3.18],around:12});
+ s.lathe([[0,0],[.08,0],[.06,.03],[.022,.06],[.022,.22]],BRASS,{base:[-3.20,.74,-3.18],around:8});lampShade(s,[-3.20,.94,-3.18],.19,.24);
  // A real woven oval runner with discrete, flat concentric bands.
  for(let r=0;r<6;r++)for(let k=0;k<36;k++){
   const at=(rad,a)=>[-4.25+rad*.73*Math.cos(a),.147,-.56+rad*.47*Math.sin(a)];
   const a=k/36*Math.PI*2,b=(k+1)/36*Math.PI*2,lo=r/6,hi=(r+1)/6,c=[MOSS_DEEP,MOSS,LINEN,MOSS,LINEN,RUST][r];
-  if(r===0){for(const p of [at(0,a),at(hi,a),at(hi,b)])s.data.push(...p,0,1,0,...c)}
-  else flat(at(lo,a),at(hi,a),at(hi,b),at(lo,b),c);
+  if(r===0){for(const p of [at(0,a),at(hi,a),at(hi,b)])fabric.data.push(...p,0,1,0,...c)}
+  else flat(at(lo,a),at(hi,a),at(hi,b),at(lo,b),c,fabric);
  }
  plank([-4.25,.38,-1.46],[1.74,.40,.13],OAK[1],.17);
  // A dresser along the wall with a wireless, a photograph and a basket of wool.
@@ -482,10 +502,10 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  s.lathe([[0,0],[.10,0],[.13,.16],[0,.15]],[.72,.42,.30],{base:[-2.45,2.40,-D+.24],around:10});
  for(let k=0;k<6;k++)s.lathe([[0,0],[.035,.04],[.05,.22],[0,.42]],null,{base:[-2.45,2.52,-D+.24],axis:[Math.cos(k*1.05)*.7,1,Math.sin(k*1.05)*.7],around:5,paint:(p,v)=>blend([.16,.36,.24],[.34,.60,.38],v)});
  // A wing chair and a standing lamp for reading by the window.
- s.place(armchair(),[-3.85,.13,.78],-.40);
+ fabric.place(armchair(),[-3.85,.13,.78],-.40);
  weave(12,13,(i,j)=>[-4.55+i*.12,.148,.14+j*.10],(i,j)=>i<1||i>10||j<1||j>11?MOSS_DEEP:j<3||j>9?LINEN:RUST);
  s.lathe([[0,0],[.16,0],[.14,.03],[.022,.05],[.022,1.50]],BRASS,{base:[-3.10,.13,.81],around:8});
- s.lathe([[.19,0],[.12,.26],[0,.27]],LAMP,{base:[-3.10,1.56,.81],around:12});
+ lampShade(s,[-3.10,1.56,.81],.25,.30);
  // A little tree in the corner with baubles, a star and presents underneath.
  const TX=-4.72,TZ=2.45;
  s.lathe([[0,0],[.17,0],[.20,.22],[.18,.24],[0,.22]],[.60,.30,.22],{base:[TX,.13,TZ],around:10});
@@ -544,14 +564,21 @@ export function createLodge(sky=[.62,.78,1],daylight=1,lean=false){
  for(let k=0;k<5;k++)s.ball([3.49+(k%3)*.07,.945+Math.floor(k/3)*.022,1.08+(k%2)*.08],[.046,.014,.046],[.80,.56,.32],{around:8,up:3});
  plank([3.56,1.0,.62],[.27,.18,.21],[.74,.47,.26],.35);
  s.block([3.56,0,.62],[.34,.06,.27],[.98,.95,.88],{soft:.45,around:12,up:6,warp:p=>[p[0],1.14-Math.abs(p[0]-3.56)*.50+p[1],p[2]]});
- s.lathe([[0,0],[.10,0],[.10,.03],[0,.035]],COAL,{base:[4.02,.91,.60],around:10});s.ball([4.02,1.05,.60],[.085,.105,.085],LAMP,{around:10,up:7});
+ tableLantern(s,[4.02,.91,.60]);
  // A string of lights swagged along the back wall.
  const swag=Array.from({length:49},(_,k)=>[-5.2+k*.2167,2.78-.085*Math.abs(Math.sin(k/48*Math.PI*6)),-D+.02]);
  s.rope(swag,.011,COAL,{around:4});
  for(let k=1;k<48;k+=4)s.ball([swag[k][0],swag[k][1]-.05,-D+.03],[.04,.052,.04],[1.9,1.32,.68],{around:7,up:5});
  // What keeps the moon and sun out of the rooms: the missing roof, in shadow only.
  shade.block([0,3.2,0],[W*2+1.2,.2,D*2+1.2],[0,0,0],{soft:.2,around:8,up:4});
- return {ground:new Float32Array(g),shell:s.finish(),shade:shade.finish(),cat:cat(),grounds:grounds(lean)};
+ // One GPU buffer, four contiguous material ranges. Depth draws it once.
+ const parts=[solid,fabric,glass,leather],shell=new Float32Array(parts.reduce((n,p)=>n+p.data.length,0)),surfaceRanges=[];
+ let offset=0;
+ for(let material=0;material<parts.length;material++){
+  const data=parts[material].data; shell.set(data,offset);
+  surfaceRanges.push({material,first:offset/9,count:data.length/9});offset+=data.length;
+ }
+ return {ground:new Float32Array(g),shell,surfaceRanges,shade:shade.finish(),cat:cat(),grounds:grounds(lean)};
 }
 
 // The lodge is framed like the mountain: a steady orthographic view from the
@@ -568,25 +595,27 @@ export function lodgeCamera(aspect,time=0,look=[0,0],reduced=false){
 // flickers; the lanterns outside were placed with the grounds.
 export function lodgeLamps(grounds,time=0,reduced=false){
  const flicker=reduced?1:.86+.10*Math.sin(time*9.1)*Math.sin(time*5.3)+.05*Math.sin(time*23.7);
- return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.35,FIRE[2]+.75,2.6*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.35,-3.0,.85],[3.8,1.7,-2.9,.7],[-3.10,1.70,.81,.9],...grounds.lights].slice(0,16)};
+ return {flicker,glows:grounds.glows,lamps:[[FIRE[0],FIRE[1]+.46,FIRE[2]+.40,2.5*flicker],[.05,.95,-1.27,.8],[4.02,1.4,.60,1.0],[-3.20,1.13,-3.04,.92],[3.8,1.7,-2.9,.7],[-3.10,1.73,.81,.95],...grounds.lights].slice(0,16)};
 }
 
-const SOFT=0,GLOW=3,HEART=4;
+const SOFT=0,GLOW=3,HEART=4,FIRE_TONGUE=5;
 // Flames, sparks, steam, chimney smoke, lantern light, falling snow and the
 // occasional heart. Everything is a function of time, so a still frame is
 // always the same frame. `gain` keeps the fire at the same brightness on
 // screen whatever the exposure outside.
 export function lodgeSprites(time,flicker,hearts=[],gain=1,glows=[]){
  const soft=[],glow=[];
- for(const l of glows){const power=.60*gain;glow.push(l[0],l[1]+.15,l[2],1.9,power,.5*power,.17*power,.55,GLOW,0,1,.6)}
- for(let i=0;i<18;i++){
-  const a=hash(i,3,41),b=hash(i,7,41),phase=(time*(.62+a*.55)+b)%1,narrow=1-phase*.7;
-  const x=FIRE[0]+(a-.5)*.60*narrow+Math.sin(time*3.1+i)*.03,y=FIRE[1]-.06+phase*.92,z=FIRE[2]+.26+(b-.5)*.14,k=flicker*gain;
-  glow.push(x,y,z,(.30*narrow+.06),mix(3.0,2.2,phase)*k,mix(1.7,.55,phase)*k,mix(.50,.10,phase)*k,(1-phase)*.55,GLOW,0,1,.10);
+ for(const l of glows){const power=.48*gain;glow.push(l[0],l[1]+.15,l[2],1.35,power,.72*power,.38*power,.46,GLOW,0,1,.6)}
+ // Tapered tongues and a restrained base halo, depth-tested at the hearth.
+ glow.push(FIRE[0],FIRE[1]+.20,FIRE[2]+.32,.59,1.85*gain,1.00*gain,.30*gain,.40*flicker,GLOW,0,1,.08);
+ for(let i=0;i<7;i++){
+  const a=hash(i,3,41),b=hash(i,7,41),phase=(time*(.62+a*.55)+b)%1;
+  const x=(i-3)*.104+Math.sin(time*3.1+i)*.028,y=FIRE[1]+.11+phase*.26,z=FIRE[2]+.30+(b-.5)*.12,k=flicker*gain;
+  glow.push(x,y,z,.095+.065*a,2.0*k,1.15*k,.38*k,.79*(.65+.35*Math.sin(phase*Math.PI)),FIRE_TONGUE,Math.sin(time*2.8+i)*.16,1.8+a*.8,.08);
  }
  for(let i=0;i<7;i++){
   const a=hash(i,13,43),b=hash(i,17,43),phase=(time*(.22+a*.2)+b)%1;
-  glow.push(FIRE[0]+(a-.5)*.5+Math.sin(time*1.7+i*2.1)*.12*phase,FIRE[1]+.4+phase*1.5,FIRE[2]+.34+(b-.5)*.2+phase*.5,.035,3.2*gain,1.5*gain,.4*gain,(1-phase)*.9,GLOW,0,1,.08);
+  glow.push(FIRE[0]+(a-.5)*.5+Math.sin(time*1.7+i*2.1)*.12*phase,FIRE[1]+.4+phase*1.5,FIRE[2]+.34+(b-.5)*.2+phase*.5,.035,2.2*gain,1.3*gain,.45*gain,(1-phase)*.72,GLOW,0,1,.08);
  }
  for(const [x,y,z] of [[-.12,.62,-1.55],[.16,.62,-.98],[3.10,1.07,.62],[4.02,1.07,1.08],[3.18,1.5,-D+.58]])for(let i=0;i<4;i++){
   const a=hash(i,Math.round(x*10),47),phase=(time*(.16+a*.08)+a+i*.25)%1;

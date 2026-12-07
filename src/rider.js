@@ -89,3 +89,21 @@ export function poseRider(run){
   for(const part of parts){const o=pitch([part.offset[0],part.offset[1]-centre,part.offset[2]]);part.offset=[o[0],o[1]+centre,o[2]];const m=part.matrix;part.matrix=new Float32Array([...pitch([m[0],m[1],m[2]]),...pitch([m[3],m[4],m[5]]),...pitch([m[6],m[7],m[8]])])}}
  return parts;
 }
+
+ // Relaxed, parallel-footed stance, independent of downhill equipment.
+export function poseLodgeGuest(time=0,reduced=false){
+ const sway=reduced?0:Math.sin(time*1.25)*.016,parts=[],push=(key,offset,matrix=IDENTITY3)=>parts.push({key,offset,matrix});
+ const hip=[sway,.82,0],neck=[sway,1.34,.055];
+ push('torso',hip,bone(hip,neck,.55,0));
+ for(const side of [-1,1]){
+  const foot=[side*.16,0,side*.045],ankle=add(foot,[0,.26,0]),h=add(hip,[side*.15,0,0]);
+  const knee=add(mul(add(ankle,h),.5),[0,.015,.09]);
+  push('boot',foot,turnMatrix(side*.08));
+  push('shin',ankle,bone(ankle,knee,.39,0));push('thigh',knee,bone(knee,h,.43,0));
+  const shoulder=add(neck,[side*.30,-.075,0]),elbow=add(shoulder,[side*.025,-.23,.145]),hand=add(elbow,[-side*.13,.045,.205+sway]);
+  push('upper-arm',shoulder,bone(shoulder,elbow,.31));push('forearm',elbow,bone(elbow,hand,.25));
+ }
+ push('head',add(neck,[0,.025,.05]),turnMatrix(0,sway));
+ push('scarf',add(neck,[-.03,-.015,-.12]),turnMatrix(.10));
+ return parts;
+}

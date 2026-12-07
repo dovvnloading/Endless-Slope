@@ -377,7 +377,14 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 
 /* Narrow screens. */
 @container (max-width:900px){.postcard{display:none}}
-@container (min-width:761px){.lodge-action svg.tiny{display:none}}
+@container (min-width:761px){
+ .lodge-action svg.tiny{display:none}
+ /* Fit the noticeboard into the dark strip beside the lodge. */
+ .lodge{background:linear-gradient(90deg,#0b0a1e88,#0b0a1e22 34%,#0b0a1e00 49%)}
+ .lodge-card{width:clamp(300px,32cqw,400px);border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
+ .lodge-card .cat{right:-18px;top:-62px}
+ .lodge-action{min-height:88px}
+}
 @container (max-width:760px){
  /* Base camp: the sign and its board sit together in the middle of the room, clear of
     the buttons above and the build line below (padding-top leaves room for the sign). */
