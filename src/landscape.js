@@ -2,7 +2,7 @@
 // beyond the riding area without adding collision or expanding world storage.
 import {CHUNK,HALF,hash,height,noise,smooth,mix,generateChunk} from './world.js';
 import {norm} from './math.js';
-import {terrainSample} from './terrain.js';
+import {terrainSample,terrainColor} from './terrain.js';
 
 export function mountainHeight(x,z,seed=1){
  const outside=Math.max(0,Math.abs(x)-HALF);
@@ -18,31 +18,39 @@ export function mountainHeight(x,z,seed=1){
  return height(x,z,seed)+foothill+rise*(massif*crest+folds*17);
 }
 
-function sample(x,z,seed){
+export function landscapeSample(x,z,seed){
  if(Math.abs(x)<=HALF)return terrainSample(x,z,seed);
- const y=mountainHeight(x,z,seed),epsilon=Math.abs(x)>200?3:.5;
+ const y=mountainHeight(x,z,seed),epsilon=mix(.25,3,smooth(HALF,240,Math.abs(x)));
  const n=norm([mountainHeight(x-epsilon,z,seed)-mountainHeight(x+epsilon,z,seed),epsilon*2,mountainHeight(x,z-epsilon,seed)-mountainHeight(x,z+epsilon,seed)]);
  const outside=smooth(HALF,HALF+80,Math.abs(x));
  const exposure=(1-smooth(.54,.88,n[1]))*outside;
  const strata=noise(x*.034,z*.027,seed+619);
  const snow=[.88,.918,.94],stone=[.34+strata*.12,.387+strata*.11,.43+strata*.10];
  const color=snow.map((v,i)=>mix(v,stone[i],exposure));
+ // The foothill belt blends from the actual shared terrain palette instead
+ // of changing materials abruptly at the last physical vertex.
+ const join=smooth(HALF,HALF+48,Math.abs(x));
+ if(join<1){const near=terrainColor(x,z,seed,n);for(let i=0;i<3;i++)color[i]=mix(near[i],color[i],join)}
  return [x,y,z,...n,...color];
 }
 
 export function landscape(index,seed){
  const origin=index*CHUNK,back=(index-2)*CHUNK,front=(index+4)*CHUNK;
  const xs=[-1280,-1088,-896,-736,-608,-496,-400,-320,-256,-208,-176,-152,-128,-112,-104];
- for(let x=-HALF;x<=HALF;x+=8)xs.push(x);
+ for(let x=-HALF;x<=HALF;x+=6)xs.push(x);
  xs.push(104,112,128,152,176,208,256,320,400,496,608,736,896,1088,1280);
  const zs=[];
  // World-anchored sampling prevents distant summits from changing shape
  // when the rider crosses a 48m chunk and the scenery window advances.
  for(let z=Math.floor((origin-1536)/96)*96;z<origin-480;z+=96)zs.push(z);
- for(let z=origin-480;z<back;z+=16)zs.push(z);
+ for(let z=origin-480;z<back-CHUNK;z+=16)zs.push(z);
+ // A just-retired physical chunk becomes a 6x4m grid, not a 8x16m grid.
+ // This retains large rock and snow forms without touching the far mountains.
+ for(let z=back-CHUNK;z<back;z+=4)zs.push(z);
  for(let z=back;z<=front;z+=8)zs.push(z);
- zs.push(front+32,front+96,front+192,front+384);
- const grid=zs.map(z=>xs.map(x=>sample(x,z,seed))),vertices=[];
+ for(let z=front+8;z<=front+32;z+=8)zs.push(z);
+ zs.push(front+96,front+192,front+384);
+ const grid=zs.map(z=>xs.map(x=>landscapeSample(x,z,seed))),vertices=[];
  for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){
   // Leave an exact hole for the six physical chunks; neither z-fighting nor
   // a second, conflicting surface can appear under the rider.
@@ -56,14 +64,14 @@ export function landscape(index,seed){
    // Stitch the coarse outer grid directly to every physical 2m edge vertex.
    // A downward skirt alone cannot hide a coarse edge that sits above snow.
    const ring=[a];
-   if(right)for(let z=zs[j]+2;z<zs[j+1];z+=2)ring.push(sample(xs[i],z,seed));
+   if(right)for(let z=zs[j]+2;z<zs[j+1];z+=2)ring.push(landscapeSample(xs[i],z,seed));
    ring.push(d);
-   if(rear)for(let x=xs[i]+2;x<xs[i+1];x+=2)ring.push(sample(x,zs[j+1],seed));
+   if(rear)for(let x=xs[i]+2;x<xs[i+1];x+=2)ring.push(landscapeSample(x,zs[j+1],seed));
    ring.push(c);
-   if(left)for(let z=zs[j+1]-2;z>zs[j];z-=2)ring.push(sample(xs[i+1],z,seed));
+   if(left)for(let z=zs[j+1]-2;z>zs[j];z-=2)ring.push(landscapeSample(xs[i+1],z,seed));
    ring.push(b);
-   if(ahead)for(let x=xs[i+1]-2;x>xs[i];x-=2)ring.push(sample(x,zs[j],seed));
-   const center=sample((xs[i]+xs[i+1])*.5,(zs[j]+zs[j+1])*.5,seed);
+   if(ahead)for(let x=xs[i+1]-2;x>xs[i];x-=2)ring.push(landscapeSample(x,zs[j],seed));
+   const center=landscapeSample((xs[i]+xs[i+1])*.5,(zs[j]+zs[j+1])*.5,seed);
    for(let k=0;k<ring.length;k++)for(const v of [center,ring[k],ring[(k+1)%ring.length]])vertices.push(...v);
    continue;
   }

@@ -100,11 +100,37 @@ export function snowLandform(x,z,seed=1){
  if(Math.abs(d)<=19||Math.abs(x)>=HALF)return 0;
  return snowRelief(x,z,seed,d,alpineLake(z,seed));
 }
+// Bedrock belongs to the mountain, not to the trail. Broad, oblique joint
+// systems produce interlocking buttresses and snow-filled gullies. Keep the
+// wavelength large enough to survive the coarser scenery grid.
+function graniteRelief(x,z,seed,d,lake){
+ const distance=Math.abs(d),edge=Math.abs(x);
+ if(distance<=27||edge>=HALF)return 0;
+ const lakeX=smooth(2.45,3.7,Math.abs(x-lake.x)/lake.rx),lakeZ=smooth(2.45,3.7,Math.abs(z-lake.z)/lake.rz);
+ const lakeMask=lakeX+lakeZ-lakeX*lakeZ;
+ if(lakeMask===0)return 0;
+ const region=regional(z,[.30,.13,.38,1,.25]),side=d<0?-1:1;
+ const creek=d>0?smooth(4,18,creekDistance(x,z,seed)):1;
+ if(creek===0)return 0;
+ // The two shoulders have related strike but independent fault offsets.
+ const bend=windNoise(side*67,z*.0038,seed+701),strength=windNoise(side*71,z*.0050,seed+709);
+ const phase=(edge*.0105+z*.0055*side+(bend-.5)*.32+hash(side,83,seed+719))*Math.PI*2;
+ // A broad buttress followed by a shallower trough, rather than a sawtooth.
+ const profile=.72*Math.cos(phase)+.14*Math.cos(2*phase+.50)+.20;
+ const amplitude=2.8+1.9*smooth(.18,.85,strength);
+ const envelope=smooth(27,55,distance)*(1-smooth(68,HALF,edge))*lakeMask*creek;
+ return profile*amplitude*region*envelope;
+}
+export function graniteLandform(x,z,seed=1){
+ const d=x-route(z,seed);
+ if(Math.abs(d)<=27||Math.abs(x)>=HALF)return 0;
+ return graniteRelief(x,z,seed,d,alpineLake(z,seed));
+}
 function lakeLevel(lake,seed){return naturalHeight(lake.x,lake.z,seed)-1.0}
 export function height(x,z,seed=1){
  const d=x-route(z,seed),base=naturalHeight(x,z,seed,d);
  const center=alpineLake(z,seed);
- if(Math.abs(z-center.z)>center.rz*2.45||Math.abs(x-center.x)>center.rx*2.45)return base+snowRelief(x,z,seed,d,center);
+ if(Math.abs(z-center.z)>center.rz*2.45||Math.abs(x-center.x)>center.rx*2.45)return base+snowRelief(x,z,seed,d,center)+graniteRelief(x,z,seed,d,center);
  // The basin recovers across a broad snowy apron, separately from its ice
  // shoreline. This avoids flattening a tall shoulder within a narrow blue
  // material fade, which would create a quarry-like wall around the lake.

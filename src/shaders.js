@@ -123,6 +123,7 @@ uniform vec3 uCamera;
 uniform vec3 uViewDir;
 uniform float uOrtho;
 uniform float uKind;
+uniform float uMountain;
 uniform vec3 uAmbient;
 uniform vec3 uBounce;
 uniform float uShadowStrength;
@@ -240,39 +241,65 @@ void main(){
  float ice=0.0,cracks=0.0,groove=0.0,stone=0.0;
  vec2 p=vWorld.xz;
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+ // Oblique rock joint planes follow the same strike as the terrain relief.
+ // Compute derivatives before divergent material branches.
+ vec2 plate=vec2(dot(p,vec2(.886,.464)),vWorld.y+.12*dot(p,vec2(-.464,.886)));
+ float plateFoot=max(length(dFdx(plate)),length(dFdy(plate)));
+ float terrainLocal=uKind<.5?1.0:(uKind>2.5&&uKind<3.5?1.0-smoothstep(HALF_WIDTH,HALF_WIDTH+48.0,abs(vWorld.x)):0.0);
  // Paint is authored for display; snow keeps a higher, slightly cool albedo.
  vec3 albedo=mix(pow(max(tint,vec3(0.0)),vec3(2.2)),pow(max(tint,vec3(0.0)),vec3(1.45))*vec3(.985,.995,1.0),snow);
  if(uKind<.5||(uKind>2.5&&uKind<3.5)){
   // Sculpt the drifts into the normal. A low winter sun does the rest.
   float e=max(.07,footprint*1.2),h0=snowHeight(p,footprint);
   vec2 grad=vec2(snowHeight(p+vec2(e,0.0),footprint)-h0,snowHeight(p+vec2(0.0,e),footprint)-h0)/e;
-  float strength=uKind<.5?.52:.9;
+  float strength=mix(.9,.52,terrainLocal);
   stone=1.0-smoothstep(.58,.85,brightest);
+  // The landscape inside the playable width uses the same vertex materials
+  // as the near mesh. It must not lose ice or change snow relief at a seam.
+  if(terrainLocal>.001){
+   ice=smoothstep(.050,.125,tint.b-tint.r+(soft(p,.9,footprint)+soft(p,2.7,footprint)*.5-.75)*.085)*terrainLocal;
+   stone*=mix(1.0,1.0-smoothstep(.02,.07,tint.b-tint.r),terrainLocal);
+  }
   if(uKind<.5){
    vec2 tuv=(p-uTrackOrigin)/uTrackSpan;vec2 track=trackAt(tuv);
    float tx=(trackHeight(tuv+vec2(uTrackTexel,0.0))-trackHeight(tuv-vec2(uTrackTexel,0.0)))*.5/uTrackSpan/uTrackTexel;
    float tz=(trackHeight(tuv+vec2(0.0,uTrackTexel))-trackHeight(tuv-vec2(0.0,uTrackTexel)))*.5/uTrackSpan/uTrackTexel;
    grad+=vec2(tx,tz)*1.35/strength;
    groove=track.r;
-   // The mesh carries ice per vertex; noise turns its straight edges into a shore.
-   ice=smoothstep(.050,.125,tint.b-tint.r+(soft(p,.9,footprint)+soft(p,2.7,footprint)*.5-.75)*.085);
-   stone*=1.0-smoothstep(.02,.07,tint.b-tint.r);
    // Carved snow is denser and bluer; the thrown berm is the brightest powder.
    albedo=mix(albedo,albedo*vec3(.70,.82,.93),track.r*.62*(1.0-ice));
    albedo=mix(albedo,vec3(.90,.92,.95),track.g*.55*(1.0-ice));
-  }else{
+  }else if(abs(vWorld.x)>HALF_WIDTH){
    // Distant faces break into rock where they steepen, with snow in the gullies.
    float steep=1.0-smoothstep(.50,.86,n.y+(fbm(p*.021)-.5)*.34);
    float streak=smoothstep(.35,.75,fbm(vec2(p.x*.05,p.y*.012)+vWorld.y*.02));
    stone=max(stone,steep*(.55+.45*streak)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
   }
   if(stone>.004){
-   float local=float(uKind<.5),grain=mix(.045,.33,local);
-   // Even a full rock face keeps ledges and gullies of snow.
-   float outcrop=smoothstep(.32,.60,stone*.80+(fbm(p*grain)-.5)*mix(.8,1.0,local)+(noise(p*grain*4.3)-.5)*.26);
-   vec3 rock=mix(vec3(.105,.112,.130),vec3(.275,.262,.255),fbm(p*grain*5.0+vWorld.y*.4));
-   albedo=mix(mix(albedo,vec3(.86,.885,.90),smoothstep(0.0,.2,stone)),rock,outcrop);snow=max(snow,1.0-stone)*(1.0-outcrop);
-   grad+=vec2(noise(p*grain*9.0)-.5,noise(p*grain*9.0+19.0)-.5)*outcrop*1.6/strength;
+   if(uMountain>.5){
+    // Rock reads as jointed masses, not a carpet of isotropic noise. Snow
+    // stays on shelves and in recesses; broad faces share a coherent tint.
+    float mass=soft(plate,.055,plateFoot);
+    float shelf=soft(plate*vec2(.58,2.1),.18,plateFoot*2.1);
+    float block=soft(p,.22,footprint);
+    float outcrop=smoothstep(.16,.68,stone+(mass-.5)*.27+(shelf-.5)*.15);
+    outcrop*=smoothstep(.02,.30,stone)*(1.0-ice);
+    float joint=(1.0-smoothstep(.04,.14,abs(shelf-.5)))*(1.0-smoothstep(.30,1.05,plateFoot*.38));
+    vec3 rock=mix(vec3(.12,.133,.148),vec3(.28,.269,.252),clamp(mass*.58+block*.42,0.0,1.0));
+    rock*=1.0-joint*.18;
+    float ledge=smoothstep(.04,.42,stone)*(1.0-ice);
+    albedo=mix(mix(albedo,vec3(.86,.885,.90),ledge),rock,outcrop);
+    snow=max(snow,ledge)*(1.0-outcrop);
+    vec2 rough=vec2(soft(p,.58,footprint),soft(p+vec2(19.0,31.0),.58,footprint))-.5;
+    grad+=rough*outcrop*.78/strength;
+   }else{
+    // The lodge's authored stone and paving keep their original treatment.
+    float local=float(uKind<.5),grain=mix(.045,.33,local);
+    float outcrop=smoothstep(.32,.60,stone*.80+(fbm(p*grain)-.5)*mix(.8,1.0,local)+(noise(p*grain*4.3)-.5)*.26);
+    vec3 rock=mix(vec3(.105,.112,.130),vec3(.275,.262,.255),fbm(p*grain*5.0+vWorld.y*.4));
+    albedo=mix(mix(albedo,vec3(.86,.885,.90),smoothstep(0.0,.2,stone)),rock,outcrop);snow=max(snow,1.0-stone)*(1.0-outcrop);
+    grad+=vec2(noise(p*grain*9.0)-.5,noise(p*grain*9.0+19.0)-.5)*outcrop*1.6/strength;
+   }
   }
   n=normalize(n+vec3(-grad.x,0.0,-grad.y)*strength*mix(1.0,.12,ice)*max(snow,.25));
   if(ice>.01){
@@ -307,7 +334,10 @@ void main(){
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 
  float shade=mix(1.0,sunShadow(),uShadowStrength);
- if(uKind>2.5)shade=mix(1.0,uCascades>.5?cascadeFar(vShadow1):1.0,uShadowStrength);
+ if(uKind>2.5){
+  float farShade=mix(1.0,uCascades>.5?cascadeFar(vShadow1):1.0,uShadowStrength);
+  shade=mix(shade,farShade,uKind>3.5?1.0:1.0-terrainLocal);
+ }
  // Slow cloud shadows cross the snowfield: faint on a clear day, heavy under weather.
  float passing=fbm(p*.011+vec2(uTime*.012,-uTime*.007));
  shade*=mix(1.0,.42+.58*smoothstep(.32,.66,passing),.24+.60*uCloud);
@@ -329,7 +359,7 @@ void main(){
   lit+=uAmbient*pow(1.0-nv,4.0)*.30*snow;
 #if TIER>0
   float flash=glitter(p,n,halfway,footprint);
-  lit+=uSunLight*flash*16.0*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(1.0,.5,float(uKind>.5));
+  lit+=uSunLight*flash*16.0*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(.5,1.0,terrainLocal);
 #endif
  }
  if(uKind>.5&&uKind<2.5&&vEmission<=0.0){
@@ -378,7 +408,10 @@ void main(){
  float span=uOrtho>.5?max(uCamera.z-vWorld.z-uFog.z,0.0):max(length(vWorld-uCamera)-uFog.z,0.0);
  float haze=1.0-exp(-span*uFog.x);
  haze*=uFog.w;
- if(uKind>2.5)haze=max(haze,1.0-exp(-max(span-40.0,0.0)*uFog.y));
+ if(uMountain>.5&&(uKind<.5||(uKind>2.5&&uKind<3.5))){
+  float distant=max(1.0-terrainLocal,smoothstep(160.0,400.0,span));
+  haze=mix(haze,max(haze,1.0-exp(-max(span-40.0,0.0)*uFog.y)),distant);
+ }else if(uKind>2.5)haze=max(haze,1.0-exp(-max(span-40.0,0.0)*uFog.y));
  vec3 air=atmosphere(normalize(vec3(away.x,max(away.y,0.0)+.045,away.z)));
  lit=mix(lit,air,clamp(haze,0.0,1.0));
  color=vec4(encodeHDR(lit),1.0);

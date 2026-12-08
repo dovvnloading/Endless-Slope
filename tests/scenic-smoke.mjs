@@ -26,6 +26,9 @@ const scenarios=[
  {name:'alps-mobile-snow',z:2220,viewport:{width:320,height:568},quality:'low',weather:'snow',reduced:true},
  {name:'alps-landscape',z:860,viewport:{width:844,height:390},quality:'medium'},
  {name:'alps-granite-ridge',seed:45,x:-90,z:2100},
+ {name:'granite-joint-planes-golden',seed:1234,x:48.324,z:2318,timeOfDay:'golden',quality:'ultra'},
+ {name:'granite-joint-planes-classic',seed:26,x:-53.102,z:2165,camera:'classic',quality:'high'},
+ {name:'granite-joint-planes-mobile',seed:25,x:71.996,z:2267,viewport:{width:390,height:844},quality:'low',weather:'flurries'},
  {name:'alps-lake-shore',seed:25,x:-65.85,z:1709.89},
  ...[-90,90].map(x=>({name:'alps-wide-edge-'+(x<0?'left':'right'),z:2220,x,viewport:{width:2400,height:1000},photo:{zoom:.82,panX:Math.sign(x)*12,panZ:12}})),
  {name:'alps-mobile-edge',z:1540,x:90,viewport:{width:390,height:844},photo:{zoom:.82,panX:12,panZ:-12}}

@@ -182,6 +182,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
+**0.9.0 — Mountain Form** adds real wind-built snow banks, scoured hollows, and broad oblique granite buttresses and gullies to the seeded mountain. Snow deposition softens the rock exposure, jointed rock faces follow the terrain's geological strike, and a denser near-to-far transition keeps those landforms legible in both cameras. The established central riding line, park features, frozen creek and glacial apron retain their original geometry; off-trail elevations have changed, so earlier off-trail runs are not physically identical. The complete offline shell is versioned together with the app.
+
 **0.8.2** redraws the tricks course icons so they match the rest of the icon set.
 
 **0.8.1** clears the screen while you ride on a touchscreen. The figures and buttons show for the first seconds of a run, return for a moment when you lose or regain a chance, and come back whenever you touch the top edge of the screen. A preference keeps them on for riders who want them.
