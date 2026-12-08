@@ -22,6 +22,9 @@ const scenarios=[
  {name:'alps-outskirts-night',z:2840,timeOfDay:'night'},
  {name:'alps-granite-snow',z:2220,weather:'snow'},
  {name:'alps-classic',z:860,camera:'classic'},
+ {name:'wilds-gallery-day',z:860,camera:'classic',wildGallery:true},
+ {name:'wilds-gallery-golden',z:860,camera:'classic',wildGallery:true,timeOfDay:'golden'},
+ ...['branch','snag','sapling','rootplate','fox','hare'].map((type,i)=>({name:'wilds-detail-'+type,z:860,camera:'classic',wildAsset:type,wildScale:i>=4?4.4:2.6,photo:{zoom:1.65},quality:'ultra'})),
  {name:'alps-mobile',z:80,viewport:{width:390,height:844},quality:'medium'},
  {name:'alps-mobile-snow',z:2220,viewport:{width:320,height:568},quality:'low',weather:'snow',reduced:true},
  {name:'alps-landscape',z:860,viewport:{width:844,height:390},quality:'medium'},
@@ -35,7 +38,7 @@ const errors=[],summaries=[],failures=[];
 await mkdir('artifacts',{recursive:true});
 try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
- for(const spec of scenarios){
+ for(const spec of scenarios.filter(s=>!process.env.WILDS_ONLY||s.wildGallery||s.wildAsset)){
   let context,page,result;
   const caseFailures=[];
   const check=fn=>{try{fn()}catch(error){caseFailures.push(error)}};
@@ -53,6 +56,15 @@ try{
    const run=new Run(spec.seed??1234,'board','zen'),lake=alpineLake(1600,run.seed);
    run.z=spec.lake?lake.z:spec.z;run.x=spec.lake?lake.x:(spec.x??route(run.z,run.seed));
    run.distance=run.z;run.time=42;run.speed=15;run.world.ensure(run.z);
+   if(spec.wildGallery||spec.wildAsset){
+    // Deliberate art review lineup in the production renderer, not normal spawning.
+    for(const chunk of run.world.chunks.values())chunk.items=[];
+    const kinds=spec.wildAsset?[spec.wildAsset]:['branch','snag','sapling','rootplate','fox','hare'];
+    for(const [i,type] of kinds.entries()){
+     const x=spec.wildAsset?run.x+1.3:run.x+(i%3-1)*5.5,z=spec.wildAsset?run.z+8.8:run.z+3+Math.floor(i/3)*6.5;
+     run.world.chunks.get(Math.floor(z/48)).items.push({id:'gallery:'+i,type,x,z,y:height(x,z,run.seed),scale:spec.wildScale||1.20,variant:spec.timeOfDay==='golden'?1:0,rot:spec.wildAsset?1.0:.55,radius:0});
+    }
+   }
    const renderer=new Renderer(canvas,{quality:spec.quality||'high',camera:spec.camera||'alpine',timeOfDay:spec.timeOfDay||'day',weather:spec.weather||'clear',fx:true,lens:.45,reduced:!!spec.reduced});
    renderer.photo={zoom:1,panX:0,panZ:0,...spec.photo};
    const camera=planCamera(null,run,0,canvas.width/canvas.height,renderer.photo,{view:spec.camera||'alpine',reduced:!!spec.reduced}),matrix=camera.vp;
@@ -132,6 +144,8 @@ try{
   check(()=>assert.equal(result.differences.restored.changedPixels,0,spec.name+': restored frozen frame must preserve every pixel'));
   check(()=>assert.ok(result.bottomCoverage>.98,spec.name+': terrain must cover the bottom of the viewport, got '+result.bottomCoverage));
   if(['alps-pines-day','alps-meadow-day','alps-lake-day'].includes(spec.name))check(()=>assert.ok(result.topSky>.4,spec.name+': the panorama must reveal sky and summits instead of cropped canyon walls'));
+  if(spec.wildGallery)for(const type of ['branch','snag','sapling','rootplate','fox','hare'])check(()=>assert.ok(result.states.initial.models.some(m=>m.key===type+(spec.timeOfDay==='golden'?1:0)&&m.instances===1),spec.name+': missing detailed '+type+' in art lineup'));
+  if(spec.wildAsset)check(()=>assert.ok(result.states.initial.models.some(m=>m.key===spec.wildAsset+'0'&&m.instances===1),spec.name+': missing close-up model'));
   check(()=>assert.ok(result.worldChunks<=6,spec.name+': render must not grow simulation chunks'));
   check(()=>assert.ok([...result.rider,...result.hazard].every(Number.isFinite),spec.name+': projected riding line must be finite'));
   if(!spec.photo)check(()=>assert.ok([...result.rider,...result.hazard].every(v=>Math.abs(v)<1),spec.name+': rider and nearby riding line must remain in frame'));
@@ -149,7 +163,7 @@ try{
  }
  try{assert.deepEqual(errors,[],'Unexpected scenic browser errors')}catch(error){failures.push(error)}
  if(failures.length)throw new AggregateError(failures,'Alpine scenic review failed; all available frames and pixel diagnostics were saved.');
- console.log('Alpine scenic review passed: five regions, frozen lake, four light conditions, snowfall, both cameras, three mobile layouts, world edges, frozen photo restoration and complete foreground geometry.');
+ console.log('Alpine scenic review passed: '+summaries.length+' scenarios; frozen photo restoration and complete foreground geometry.');
 }finally{
  await writeFile('artifacts/scenic-review.json',JSON.stringify({scenarios:summaries,errors,failures:failures.map(error=>error.message)},null,2)+'\n');
  await browser?.close();await new Promise(done=>server.close(done));

@@ -82,13 +82,16 @@ out vec3 vShadow1;
 out float vEmission;
 out float vCanopy;
 out float vTree;
+out float vFur;
+out vec3 vLocal;
 vec3 rotateY(vec3 p){return vec3(p.x*aRotation.x+p.z*aRotation.y,p.y,-p.x*aRotation.y+p.z*aRotation.x);}
 void main(){
  vec3 p=uPoseMatrix*aPosition+uPoseOffset;
  // Trees lean with the gusts and shiver at their tips.
  float sway=sin(uTime*.64+aInstance.x*.13+aInstance.z*.08)+.32*sin(uTime*1.71+aInstance.z*.21);
  float flutter=sin(uTime*3.1+aInstance.x*1.7+p.y*2.3)*.18;
- float lift=max(p.y-.65,0.0)*aRotation.w*uWind;
+ float tree=max(aRotation.w,0.0);
+ float lift=max(p.y-.65,0.0)*tree*uWind;
  p.x+=(sway+flutter)*lift*.022;
  p.z+=(sway-flutter)*lift*.012;
  vWorld=rotateY(p*aInstance.w)+aInstance.xyz;
@@ -97,7 +100,8 @@ void main(){
  // Test the original material, before per-instance colour variation.
  vEmission=max(max(aColor.r,max(aColor.g,aColor.b))-1.05,0.0);
  // The foot of a tree sits in the shade of its own boughs.
- vCanopy=mix(1.0,.55+.45*smoothstep(.2,1.3,p.y),aRotation.w);vTree=aRotation.w;
+ vCanopy=mix(1.0,.55+.45*smoothstep(.2,1.3,p.y),tree);vTree=tree;
+ vFur=1.0-step(-.5,aRotation.w);vLocal=aPosition;
  vec3 offset=vFace*(1.0-clamp(dot(vFace,uSun),0.0,1.0));
  vShadow0=(uLightVP0*vec4(vWorld+offset*uNormalOffset.x,1.0)).xyz*.5+.5;
  vShadow1=(uLightVP1*vec4(vWorld+offset*uNormalOffset.y,1.0)).xyz*.5+.5;
@@ -119,6 +123,8 @@ in vec3 vShadow1;
 in float vEmission;
 in float vCanopy;
 in float vTree;
+in float vFur;
+in vec3 vLocal;
 uniform vec3 uCamera;
 uniform vec3 uViewDir;
 uniform float uOrtho;
@@ -236,7 +242,7 @@ void main(){
  vec3 view=uOrtho>.5?-uViewDir:normalize(uCamera-vWorld);
  float brightest=max(tint.r,max(tint.g,tint.b));
  // Bright, cool vertex colours are snow; warm cream paint and timber are not.
- float snow=smoothstep(.56,.80,brightest)*(1.0-smoothstep(.10,.15,tint.r-tint.b));
+ float snow=smoothstep(.56,.80,brightest)*(1.0-smoothstep(.10,.15,tint.r-tint.b))*(1.0-vFur);
  float ice=0.0,cracks=0.0,groove=0.0,stone=0.0;
  vec2 p=vWorld.xz;
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
@@ -299,10 +305,15 @@ void main(){
   // polygon; some stands carry more of it than others.
   float settle=green*vTree*smoothstep(.76,.86,n.y+(coarse-.5)*.30+(fine-.5)*.14+(noise(p*.06)-.5)*.12);
   albedo=mix(albedo,vec3(.905,.932,.960)*(.93+.07*fine),settle);snow=max(snow,settle);green*=1.0-settle;
-  albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm);
-  albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey);
+  albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
+  albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey*(1.0-vFur));
+  // Fur has longitudinal guard hairs in model space; never timber bands or
+  // the snow sparkle response, even on the palest parts of a winter hare.
+  float furGrain=noise(vec2(vLocal.x*27.0+vLocal.z*9.0,vLocal.y*11.0+vLocal.z*19.0));
+  float furFade=1.0-smoothstep(.025,.10,max(length(dFdx(vLocal)),length(dFdy(vLocal))));
+  albedo*=mix(1.0,.87+.26*furGrain,vFur*furFade);
   vec3 lump=vec3(noise(at.xz*9.0+at.y*5.0),noise(at.xz*9.0+at.y*5.0+31.0),noise(at.xz*9.0+at.y*5.0+67.0))-.5;
-  n=normalize(n+lump*(green*.9+snow*.30+grey*.45+warm*.25));
+  n=normalize(n+lump*((green*.9+snow*.30+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
  }
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 
