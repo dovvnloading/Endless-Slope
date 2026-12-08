@@ -14,7 +14,8 @@ jobs:
   browser:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 17
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # Full-resolution software WebGL and photo exports can take well over 12 minutes on CI.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
