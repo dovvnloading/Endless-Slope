@@ -11,6 +11,31 @@ const errors=[],responses=[];
 let browser;
 const state=page=>page.locator('body').getAttribute('data-state');
 const meters=page=>page.locator('#distance').getAttribute('data-meters').then(Number);
+// SwiftShader can take seconds per Alpine frame. The game caps its simulation
+// step, so wall-clock time to ride a few metres varies with the CI runner.
+// Give a moving descent more time without allowing a frozen game to pass.
+async function waitForDescentDistance(page,target,label){
+ const began=Date.now(),deadline=began+360000;
+ let distance=0;
+ while(distance<=target){
+  const remaining=deadline-Date.now();
+  assert.ok(remaining>0,`${label}: did not reach ${target} m in six minutes (last distance ${distance} m)`);
+  let handle;
+  try{
+   handle=await page.waitForFunction(previous=>{
+    const {ready,state}=document.body.dataset,meters=Number(document.querySelector('#distance').dataset.meters);
+    return ready!=='true'||state!=='playing'||!Number.isFinite(meters)||meters>previous?{ready,state,meters}:false;
+   },distance,{polling:250,timeout:Math.min(90000,remaining)});
+  }catch(error){throw new Error(`${label}: no observed progress beyond ${distance} m toward ${target} m`,{cause:error})}
+  let sample;
+  try{sample=await handle.jsonValue()}finally{await handle.dispose()}
+  assert.equal(sample.ready,'true',`${label}: graphics startup/rendering failed`);
+  assert.equal(sample.state,'playing',`${label}: descent left playing state at ${sample.meters} m`);
+  assert.ok(Number.isFinite(sample.meters)&&sample.meters>distance,`${label}: invalid distance ${sample.meters}`);
+  distance=sample.meters;
+ }
+ console.log(`${label}: reached ${distance.toFixed(2)} m in ${Math.round((Date.now()-began)/1000)} s`);
+}
 async function ready(page){
  await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready));
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
@@ -107,7 +132,7 @@ try{
  await page.locator('#time-of-day').selectOption('golden');await page.locator('#weather').selectOption('flurries');
  await page.locator('#lens').focus();await page.keyboard.press('End');assert.equal(await page.locator('#lens-value').textContent(),'100%');await page.locator('#done-settings').click();
  await page.screenshot({path:'artifacts/home-high.png'});
- await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
+ await page.locator('#zen').click();await waitForDescentDistance(page,8,'High-quality Alpine descent');
  await page.screenshot({path:'artifacts/descent-high.png'});
  await page.locator('#photo').click();assert.equal(await state(page),'photo');
  const photoDistance=await meters(page);
@@ -145,7 +170,7 @@ try{
  await page.locator('#done-settings').click();await page.reload({waitUntil:'domcontentloaded'});await ready(page);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'alpine','Alpine camera must persist across a reload');
  assert.equal(await page.locator('body').getAttribute('data-time-of-day'),'night');assert.equal(await page.locator('body').getAttribute('data-weather'),'snow');
- await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
+ await page.locator('#zen').click();await waitForDescentDistance(page,8,'High-quality moonlit descent');
  assert.match(await page.locator('#weather-label').textContent(),/moonlit/i);await page.screenshot({path:'artifacts/moonlit-descent.png'});
  await page.keyboard.press('Escape');await page.locator('#quit').click();
  await page.locator('#settings').click();await page.locator('#quality').selectOption('low');await page.locator('#time-of-day').selectOption('auto');await page.locator('#weather').selectOption('auto');await page.locator('#done-settings').click();
