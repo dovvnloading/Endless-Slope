@@ -1,0 +1,147 @@
+// Fixed cabin frames using the actual shipped WebGL renderer. The PNGs
+// are review artifacts, not fragile platform-specific golden hashes.
+import assert from 'node:assert/strict';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {chromium} from 'playwright';
+import {createDevServer} from '../tools/serve.mjs';
+
+const basePath=process.env.BASE_URL_PATH||'/';
+const layoutHTML=(await readFile(resolve(process.env.STATIC_DIRECTORY||'.','index.html'),'utf8')).replace(/<script type="module" src="\.\/src\/boot\.js"><\/script>/,'');
+const server=await createDevServer(resolve(process.env.STATIC_DIRECTORY||'.'),{basePath});
+await new Promise((done,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',done)});
+const origin='http://127.0.0.1:'+server.address().port,url=origin+basePath;
+const fixture='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,canvas{display:block;margin:0;width:100%;height:100%;overflow:hidden}</style></head><body><canvas id="scene"></canvas></body></html>';
+const cases=[
+ {name:'cabin-day-desktop',width:1280,height:800,timeOfDay:'day',weather:'clear',quality:'medium',gear:'board'},
+ {name:'cabin-night-desktop',width:1280,height:800,timeOfDay:'night',weather:'clear',quality:'medium',gear:'board'},
+ {name:'cabin-day-compact-desktop',width:1000,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
+ {name:'cabin-day-tall-tablet',width:761,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
+ {name:'cabin-night-small-landscape',width:761,height:600,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'},
+ {name:'cabin-snow-phone',width:390,height:844,timeOfDay:'blue',weather:'snow',quality:'low',gear:'ski'},
+ {name:'cabin-night-landscape',width:844,height:390,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'}
+];
+const errors=[],summaries=[],failures=[];
+let browser;
+await mkdir('artifacts',{recursive:true});
+try{
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+ for(const spec of cases){
+  const context=await browser.newContext({viewport:{width:spec.width,height:spec.height},deviceScaleFactor:1,serviceWorkers:'block'});
+  try{
+   const page=await context.newPage();page.setDefaultTimeout(90000);
+   page.on('pageerror',e=>errors.push(spec.name+': '+String(e)));
+   page.on('console',m=>{if(m.type()==='error')errors.push(spec.name+': '+m.text())});
+   page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)errors.push(spec.name+': '+r.status()+' '+r.url())});
+   await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));
+   await page.goto(url,{waitUntil:'load'});
+   const result=await page.evaluate(async spec=>{
+    const [{Renderer},{weatherAt},{lodgeCamera,ROOM},{Run,route}]=await Promise.all([import('./src/renderer.js'),import('./src/weather.js'),import('./src/lodge.js'),import('./src/world.js')]);
+    const canvas=document.querySelector('#scene'),renderer=new Renderer(canvas,{quality:spec.quality,fx:true,lens:.45,reduced:true});
+    const visit={id:'review',time:12,look:[0,0],gear:spec.gear,weather:weatherAt(0,1234,null,spec),hearts:[]};
+    renderer.renderRoom(visit,0);
+    const g=renderer.gl,rgba=new Uint8Array(canvas.width*canvas.height*4);
+    g.bindFramebuffer(g.FRAMEBUFFER,null);g.readPixels(0,0,canvas.width,canvas.height,g.RGBA,g.UNSIGNED_BYTE,rgba);
+    const error=g.getError(),lost=g.isContextLost();
+    let lo=255,hi=0,hash=2166136261;
+    for(let i=0;i<rgba.length;i+=4){
+     const y=rgba[i]*.2126+rgba[i+1]*.7152+rgba[i+2]*.0722;
+     lo=Math.min(lo,y);hi=Math.max(hi,y);
+     for(let k=0;k<3;k++)hash=Math.imul(hash^rgba[i+k],16777619);
+    }
+    const png=document.createElement('canvas');png.width=canvas.width;png.height=canvas.height;
+    const stride=png.width*4,pixels=new Uint8ClampedArray(rgba.length);
+    for(let y=0;y<png.height;y++)pixels.set(rgba.subarray((png.height-1-y)*stride,(png.height-y)*stride),y*stride);
+    png.getContext('2d').putImageData(new ImageData(pixels,png.width,png.height),0,0);
+    const frame=lodgeCamera(renderer.w/renderer.h,visit.time*.35,visit.look,true),m=frame.vp;
+    const focusPoints=[ROOM.fire,ROOM.cat].map(p=>[(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]+1)*.5*png.width,(1-(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]))*.5*png.height]);
+    const report={mountainInRoom:g.getUniform(renderer.scene.p,renderer.scene.u.uMountain),roomExposureInRoom:g.getUniform(renderer.scene.p,renderer.scene.u.uRoomExposure),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.room.shell.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
+    if(spec.name==='cabin-night-desktop'){
+     const run=new Run(1234,'board','zen');run.z=80;run.x=route(run.z,1234);run.world.ensure(run.z);
+     renderer.render(run,0,false);
+     report.downhillError=g.getError();
+     report.roomExposureAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomExposure);
+     report.roomMaterialAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomMaterial);
+     report.mountainAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uMountain);
+     renderer.renderRoom(visit,0);
+     report.returnRoomError=g.getError();
+     report.mountainAfterReturn=g.getUniform(renderer.scene.p,renderer.scene.u.uMountain);
+     report.roomExposureAfterReturn=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomExposure);
+    }
+    return report;
+   },spec);
+   const {png,...summary}=result;summary.name=spec.name;summaries.push(summary);
+   await writeFile('artifacts/'+spec.name+'.png',Buffer.from(png,'base64'));
+   assert.equal(result.error,0,spec.name+' WebGL error');
+   assert.equal(result.lost,false,spec.name+' WebGL context lost');
+   assert.equal(result.mountainInRoom,0,spec.name+' mountain material disabled in room');
+   assert.ok(result.roomExposureInRoom>0,spec.name+' room exposure enabled');
+   assert.equal(result.width,spec.width);assert.equal(result.height,spec.height);
+   assert.ok(result.contrast>35,spec.name+' must not be a blank frame');
+   assert.ok(result.shellVertices>0&&result.shellVertices<400000,spec.name+' mesh budget');
+   if(spec.name==='cabin-night-desktop'){
+    assert.equal(result.downhillError,0,'leaving the room restores downhill rendering');
+    assert.equal(result.roomExposureAfterExit,0);assert.equal(result.roomMaterialAfterExit,0);
+    assert.equal(result.mountainAfterExit,1,'mountain material active on descent');
+    assert.equal(result.returnRoomError,0,'returning to the room renders cleanly');
+    assert.equal(result.mountainAfterReturn,0,'mountain material resets when reentering');
+    assert.ok(result.roomExposureAfterReturn>0,'room exposure restored');
+   }
+   // Actual production HTML and CSS, layered over the captured game frame.
+   // This fixture checks layout/hit testing, not the gameplay state machine.
+   const layoutUrl=url+'?cabin-layout';
+   await page.route(layoutUrl,route=>route.fulfill({contentType:'text/html',body:layoutHTML}));
+   await page.goto(layoutUrl,{waitUntil:'load'});
+   const layout=await page.evaluate(async ({png,width,height,focusPoints})=>{
+    const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+    const canvas=document.querySelector('#world');canvas.width=width;canvas.height=height;
+    canvas.getContext('2d').drawImage(img,0,0);
+    document.body.dataset.state='lodge';document.body.dataset.ready='true';document.body.classList.add('reduced');
+    document.querySelector('#loading').hidden=true;document.querySelector('#lodge-panel').hidden=false;
+    document.querySelector('#lodge-place').textContent='Whispering Pines';
+    document.querySelector('#lodge-status').textContent='The fire restores a chance.';
+    await document.fonts.ready;
+    const rect=document.querySelector('.lodge-card').getBoundingClientRect(),covers=focusPoints.some(([x,y])=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
+    return {covers,card:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom}};
+   },{png,width:spec.width,height:spec.height,focusPoints:result.focusPoints});
+   await page.screenshot({path:'artifacts/'+spec.name+'-layout.png',animations:'disabled'});
+   layout.targets=[];
+   for(const id of ['lodge-warm','lodge-cocoa','lodge-cat','lodge-gear','lodge-leave']){
+    const button=page.locator('#'+id);await button.scrollIntoViewIfNeeded();
+    const target=await button.evaluate(el=>{
+     const b=el.getBoundingClientRect(),css=getComputedStyle(el),label=el.querySelector('strong'),range=document.createRange();
+     range.selectNodeContents(label);
+     const bounds={left:b.left+parseFloat(css.borderLeftWidth)+parseFloat(css.paddingLeft),right:b.right-parseFloat(css.borderRightWidth)-parseFloat(css.paddingRight),top:b.top+parseFloat(css.borderTopWidth)+parseFloat(css.paddingTop),bottom:b.bottom-parseFloat(css.borderBottomWidth)-parseFloat(css.paddingBottom)};
+     const text=[...range.getClientRects()].filter(r=>r.width&&r.height).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}));
+     return {width:b.width,height:b.height,clear:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),bounds,text};
+    });
+    layout.targets.push({id,...target});
+   }
+   summary.layout=layout;
+   // Preserve the complete geometry before assertions, including a failing
+   // case, so the corresponding frame can be reviewed without another run.
+   await writeFile('artifacts/'+spec.name+'-layout.json',JSON.stringify(summary,null,2)+'\n');
+   assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat: '+JSON.stringify({card:layout.card,focusPoints:result.focusPoints}));
+   for(const target of layout.targets){
+    assert.ok(target.width>=40&&target.height>=40&&target.clear,spec.name+' '+target.id+' is usable');
+    assert.ok(target.text.length&&target.text.every(r=>r.left>=target.bounds.left-1&&r.right<=target.bounds.right+1),spec.name+' '+target.id+' full label fits horizontally: '+JSON.stringify(target));
+    // The amber return button intentionally overlaps its decorative border
+    // with the font's line box. Paper action tiles keep their full text inside.
+    if(target.id!=='lodge-leave')assert.ok(target.text.every(r=>r.top>=target.bounds.top-1&&r.bottom<=target.bounds.bottom+1),spec.name+' '+target.id+' full action label fits vertically: '+JSON.stringify(target));
+   }
+  }catch(error){
+   failures.push({name:spec.name,error:String(error),stack:error.stack});
+   console.error(spec.name+':',error);
+  }finally{await context.close()}
+ }
+ const day=summaries.find(s=>s.name==='cabin-day-desktop'),night=summaries.find(s=>s.name==='cabin-night-desktop');
+ assert.ok(day&&night,'day and night frames must both be captured');
+ assert.notEqual(day.fingerprint,night.fingerprint,'day and night must render differently');
+ assert.deepEqual(errors,[]);
+ assert.deepEqual(failures,[],'Every cabin fixture must pass');
+ console.log('Cabin render fixtures passed:',summaries);
+}finally{
+ await writeFile('artifacts/cabin-review.json',JSON.stringify({summaries,errors,failures},null,2)+'\n');
+ await browser?.close();
+ await new Promise(done=>server.close(done));
+}

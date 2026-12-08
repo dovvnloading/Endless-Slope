@@ -41,7 +41,7 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 
 - **Begin descent:** ride for distance and style, collect trail markers, and avoid trees and rocks.
 - **Zen descent:** explore the mountain without ending the run on a collision.
-- **Tricks course:** a 1.5 km park of snow kickers and log rails, different for every seed and the same each time you ride it again. Spin, flip and grab in the air, slide the rails, and land different tricks in a row to build a chain of up to ×3. There are no chances to lose here: an unfinished flip is a bail that costs the chain. Bronze, silver and gold medals are awarded at 3,500, 8,000 and 15,000 points, and your best score is kept on this device.
+- **Tricks course:** a 1.5 km park with three chapters: Warm-up, Flow and Skyline. Learn the smaller kickers, link medium features, then take on the larger final jumps. Each seed keeps its own course. Spin frontside or backside, choose a named grab, land switch, balance a rail and link fresh tricks into a chain of up to ×3. There are no chances to lose here: an unfinished flip is a bail that costs the chain. Bronze, silver and gold medals are awarded at 3,500, 8,000 and 15,000 points, and your best score is kept on this device.
 - **Daily mountain:** ride the same seeded mountain for the UTC day and improve your personal daily record. Records are local; there is no online leaderboard.
 
 | Action | Keyboard | Touch | Gamepad |
@@ -52,8 +52,10 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 | Jump | Space | Tap | South button |
 | Spin (in the air) | A / D | Drag sideways | Left stick |
 | Backflip (in the air) | S | Pull down | Left trigger |
-| Grab (in the air) | W | Push up | Right trigger |
-| Pop off a kicker | Space on the lip | Tap on the lip | South button on the lip |
+| Grab (in the air) | W, with A / D to choose | Push up, with a sideways drag to choose | Right trigger + left stick |
+| Pop off a kicker / rail | Space on the lip / while sliding | Tap on the lip / while sliding | South button |
+| Balance a rail | A / D; S steadies | Drag gently; pull down to steady | Left stick; left trigger steadies |
+| Boardslide / ski slide | W on a rail | Push up on a rail | Right trigger on a rail |
 | Pause | Escape or pause button | Touch the top edge, then the pause button | Start / Menu button |
 | Step into a cabin | E, or select the prompt | Tap the prompt | North button |
 | Photo Studio | P or camera button | Camera button | Camera button on screen |
@@ -61,6 +63,18 @@ Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then
 Pause to resume, restart, end and save your run, or return to base camp. Preferences let you change mountain view, visual fidelity, light, weather, optical effects, sound, music and effects volume, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; lower visual fidelity if your device still struggles to keep the descent smooth.
 
 Choose **How to play** at base camp or while paused, or press **H** during a descent. Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
+
+### <img src="docs/readme/icon-jump.png" width="34" align="top" alt=""> Find your flow in the park
+
+Jump at the kicker lip for extra height. A precisely timed **perfect pop** is stronger than an early one, and a short late-input window catches a press just after the lip. A jump pressed just before touching down is buffered; holding the button does not make the rider hop repeatedly.
+
+In the air, your controls work on the trick while your flight keeps its momentum. Hold tuck to grab: neutral gives **Indy** on a snowboard or **Safety** on skis, left gives **Melon** or **Japan**, and right gives a **Tail grab**. The rider's hands and body move into the selected pose. Release the grab and the turn before landing to spot the snow. Small rotation errors settle naturally; a sideways landing is **sketchy**, a well-aligned one is **clean** or **stomped**, and an unfinished flip is a bail. Half turns can land switch and carry that stance into the next trick.
+
+Rails have a balance meter. Steer gently toward the centre, brake to steady yourself, or tuck for a more valuable boardslide or ski slide. Jump off the rail to add an aerial finish. A spin onto the rail, the slide and the pop off are one continuous scored trick. Sliding off balance is recoverable, with a sketchy landing.
+
+The pending trick card shows what you are building; points bank on a safe landing. Fresh combinations grow your multiplier and earn a variety bonus. Repeating any of the last four combinations pays less, and repeated clean tricks hold the multiplier instead of increasing it. You have **11 seconds on the snow** to connect the next trick; the timer waits while airborne, sliding, paused or taking a photograph. A bail or expired chain leaves already banked points intact.
+
+The course board names the next feature and shows the next medal target. Results include your best trick, highest multiplier, clean landings and variety, with a concrete suggestion for the next run. Six persistent skills reward clean technique, perfect takeoffs, rail distance, variety and flow. The local journal keeps separate ski and snowboard scores; the endless-distance record stays independent.
 
 ### <img src="docs/readme/icon-cabin.png" width="34" align="top" alt=""> Come in from the cold
 
@@ -127,9 +141,9 @@ npm run build
 
 The build creates a clean `dist/` containing the browser app, assets, license, `.nojekyll`, and `release.json`. It checks relative module references, manifest icons, and the complete versioned offline shell before replacing a previous successful build. Repository internals, development tools, tests, dependencies, and screenshot artifacts are excluded.
 
-## <img src="docs/readme/icon-help.png" width="34" align="top" alt=""> Optional browser verification
+## <img src="docs/readme/icon-help.png" width="34" align="top" alt=""> Browser verification
 
-Run these checks only when a targeted browser or visual review is needed. They are not part of the normal merge or deployment gate.
+Run the same browser checks locally when reviewing changes to rendering, gameplay, or the interface. The visual-review workflow also runs them for relevant pull requests; deployment remains a separate workflow.
 
 For the same staged build and repository subpath used by GitHub Pages:
 
@@ -140,7 +154,7 @@ npm run build
 STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ npm run test:browser
 ```
 
-The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The main run plays every mode, rides to a refuge cabin, steps inside and returns to the descent. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
+The browser tests exercise the shipped files under `/Endless-Slope/` and save screenshots in `artifacts/`. The main run plays every mode, rides to a refuge cabin, steps inside and returns to the descent. The cabin review checks room lighting, material isolation and responsive action panels. The park review rides and lands a real keyboard grab, checks records and journal persistence, and stresses long trick names and results in four desktop and touch layouts. The scenic suite renders fixed shots across all five regions, both cameras, lighting and snowfall, frozen photo roundtrips, mobile layouts, and the world edges. It also checks foreground geometry coverage from the actual depth buffer. Chromium runs with software WebGL in CI. This checks browser behavior and rendering correctness; it does not establish real-device frame rates or coverage of every graphics driver.
 
 The upgrade test exercises a release transition with a deliberately fresh HTTP cache. It checks that the old open client keeps its coherent shell while the new offline cache receives current files, and that saved data survives activation.
 
@@ -148,7 +162,9 @@ The upgrade test exercises a release transition with a deliberately fresh HTTP c
 
 The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
 
-The **Verify and publish** workflow runs only Node tests, JavaScript syntax checks, and a production build on pull requests targeting `main` and pushes to `main`. Only a passing `main` revision deploys. The same build job uploads `dist/` for Pages, and main deployments are serialized. Feature-branch pushes do not trigger a duplicate run. No browser installation, screenshot generation, or live-site browser check blocks a normal merge or deployment. The **Optional browser review** workflow is manually dispatched when a deep visual or browser check is wanted; it never deploys or gates normal changes. The live smoke script remains available for explicit troubleshooting.
+The **Verify and publish** workflow runs Node tests, JavaScript syntax checks, and a production build on pull requests targeting `main` and pushes to `main`. Only a passing `main` revision deploys. The same build job uploads `dist/` for Pages, and main deployments are serialized. Feature-branch pushes do not trigger a duplicate verification run.
+
+The **Game visual review** workflow checks pull requests that change the game, artwork, interface, or browser tests. Four independent jobs review cabin/material rendering, the desktop and mobile gameplay walkthrough with offline upgrades, fixed mountain scenery, and park riding with journal persistence and responsive feedback. They save screenshots and a preview build for review, use bounded software-WebGL timeouts, and never deploy. This keeps a slow gameplay walkthrough from hiding terrain, cabin or park results. The **Optional browser review** workflow remains available for manually requested full reruns. The live smoke script remains available for explicit troubleshooting.
 
 For each runtime release:
 
@@ -172,6 +188,9 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/scenery.js`, `src/assets.js` and `src/rider.js`: firs, boulders and deadfall; cabins, lanterns, markers and the snowman; the articulated rider and equipment.
 - `src/lodge.js`: the lodge at base camp and inside every refuge: its rooms and grounds, camera, lamps and sprites, and the rules for stepping in from the trail.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
+- `src/mountain-life.js`: sparse furnished trail stops, route maps, grounded bootprints, scenic skiers and their separate track layer.
+- `src/park.js`: course chapters, feature geometry, named tricks and landing grades.
+- `src/park-ui.js` and `src/park-progress.js`: live trick feedback, medal targets, post-run coaching and the local skills journal.
 - `src/audio.js`: Web Audio mixer, crossfading music decks, speed- and surface-driven ambience loops, and varied one-shot sounds.
 - `src/app.js`: input, game states, sound scenes, persistence, and interface integration.
 - `assets/audio/`: the score (`music/`) and sound effects (`sfx/`), encoded as MP3.
@@ -180,7 +199,11 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `assets/ui/`: the interface art (frames, buttons, icons, decorations and the sign) and the Hearth pixel typeface. Frames and buttons are nine-slices whose edges repeat rather than stretch.
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
-The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.10.0 — Living Mountain** brings the pending cabin, wind-built snow and granite work together with winter ecology, lived-in trail stops, other skiers, expressive tricks, a local skills journal, and a corrected adaptive resolution governor. Park results no longer overwrite the endless-distance record; landing into an obstacle cannot bank a trick. Browser review covers production rendering, full gameplay, offline upgrades, and mobile park feedback.
+
+**0.9.0 — Mountain Form** adds real wind-built snow banks, scoured hollows, and broad oblique granite buttresses and gullies to the seeded mountain. Snow deposition softens the rock exposure, jointed rock faces follow the terrain's geological strike, and a denser near-to-far transition keeps those landforms legible in both cameras. The established central riding line, park features, frozen creek and glacial apron retain their original geometry; off-trail elevations have changed, so earlier off-trail runs are not physically identical. The complete offline shell is versioned together with the app. This combined release also includes the Alpine Refuge interior rebuild: an explicitly material-assigned timber cabin, open stone hearth, warm interior lighting, revised furniture and a relaxed warming pose. The room and mountain share the renderer but reset their material and exposure state on each transition.
 
 **0.8.2** redraws the tricks course icons so they match the rest of the icon set.
 

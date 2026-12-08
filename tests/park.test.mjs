@@ -60,19 +60,19 @@ test('a kicker lifts the rider up its deck and launches from the lip; speed and 
 test('spins, flips and grabs are named, paid and chained; the same trick twice pays less',()=>{
  const o=first(7,'kicker',2);
  const land=(input,r=approach(7,o,-KICKERS[2].length-2,26))=>{const events=ride(r,6,input,(r,e)=>e.includes('trick')||e.includes('bail')||e.includes('land'));return {r,events}};
- const spin=land(r=>({steer:r.air>0?1:0}));
- assert.ok(spin.events.includes('trick'));assert.match(spin.r.lastTrickName,/^(360|540)$/);
- assert.equal(spin.r.score,spin.r.lastTrick);assert.equal(spin.r.chain,1.25);assert.equal(spin.r.tricks,1);
+ const spin=land(r=>({steer:r.air>0&&r.spin<Math.PI*2-.25?1:0}));
+ assert.ok(spin.events.includes('trick'));assert.match(spin.r.lastTrickName,/^Frontside (360|540)$/);
+ assert.equal(spin.r.score,spin.r.lastTrick);assert.equal(spin.r.chain,1.5);assert.equal(spin.r.tricks,1);
  {const r=approach(7,o,-KICKERS[2].length-2,26);let launched=null;ride(r,6,r=>({steer:r.air>0?1:0}),(r,e)=>{if(e.includes('launch'))launched=r.heading;return e.includes('trick')});assert.equal(r.heading,launched,'spinning does not bend the line of flight')}
  const flip=land(r=>({brake:r.air>0&&r.flip<Math.PI*2-.05,tuck:r.air>0&&r.airTime>.2&&r.airTime<.9}));
- assert.ok(flip.events.includes('trick'),flip.events.join());assert.equal(flip.r.lastTrickName,'Backflip · Grab');
+ assert.ok(flip.events.includes('trick'),flip.events.join());assert.equal(flip.r.lastTrickName,'Backflip · Indy');
  assert.ok(flip.r.lastTrick>spin.r.lastTrick*.6);
  // A second identical landing in the same run is worth 60% before the chain.
  const again=spin.r;again.x=o.x+Math.sin(o.rot)*(-KICKERS[2].length-2);again.z=o.z+Math.cos(o.rot)*(-KICKERS[2].length-2);again.heading=o.rot;again.speed=26;again.feature=null;
  const before=again.score,firstPoints=again.lastTrick,name=again.lastTrickName;
- ride(again,6,r=>({steer:r.air>0?1:0}),(r,e)=>e.includes('trick'));
+ ride(again,6,r=>({steer:r.air>0&&r.spin<Math.PI*2-.25?1:0}),(r,e)=>e.includes('trick'));
  assert.equal(again.lastTrickName,name);assert.equal(again.score-before,again.lastTrick);
- assert.ok(Math.abs(again.lastTrick-firstPoints*1.25*.6)<=2,'chain 1.25 and a 60% repeat');
+ assert.ok(Math.abs(again.lastTrick-firstPoints*1.5*.6)<=2,'a stomped chain of 1.5 and a 60% repeat');
 });
 
 test('an unfinished flip is a bail: no points, the chain resets and the rider slows',()=>{

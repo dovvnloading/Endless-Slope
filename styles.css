@@ -177,6 +177,39 @@ body:not([data-state=home]) .footer{display:none}
 .score-panel #score{grid-column:1/-1;grid-row:2}
 .score-panel #combo{grid-column:2;grid-row:1;justify-self:end;color:var(--gold)}
 .score-panel small{display:none}
+/* Park information uses the same little trail boards as the mountain. The
+   pending trick is separate from the banked score, and only appears in use. */
+.park-guide{top:calc(74px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:278px;max-width:calc(100% - 272px);padding:0 4px}
+.park-chapter{color:#9fd3c4;margin-bottom:6px}
+.park-feature-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.park-feature-row strong{min-width:0;overflow-wrap:anywhere}
+.park-feature-row>span{white-space:nowrap;color:var(--gold)}
+.park-guide>small{display:block;color:#e0b47a;margin-top:4px}
+.park-medal-row{display:flex;align-items:center;gap:4px;margin:6px 0 0;color:var(--gold)}
+.park-medal-row svg{width:26px;height:26px;margin:-3px 0 -3px -4px}
+.park-medal-track,.chain-meter>div{height:4px;background:#301e17;box-shadow:0 0 0 2px #160f15;margin:5px 0 2px;overflow:hidden}
+.park-medal-track i,.chain-meter i{display:block;width:0;height:100%;background:var(--gold)}
+.chain-meter{grid-column:1/-1;margin-top:4px}
+.chain-meter i{background:#9fd3c4}
+.chain-meter>span{display:block;color:#e0b47a;margin-top:4px}
+.trick-card{width:min(440px,100%);border:12px solid transparent;border-image:url("./assets/ui/btn-paper.png") 6 fill/12px/0 stretch;padding:2px 8px;text-align:center;color:var(--ink);animation:arrive .18s steps(3) both}
+.trick-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--soft)}
+#trick-points{color:#387161;white-space:nowrap;font-weight:700}
+#trick-name{display:block;font:700 16px/24px var(--pixel);margin:5px 0 3px;text-wrap:balance;overflow-wrap:anywhere}
+#trick-detail{display:block;color:var(--soft);text-wrap:balance}
+.trick-card[data-quality=stomped]{border-image-source:url("./assets/ui/btn-amber.png")}
+.trick-card[data-quality=stomped] #trick-phase{color:#804711}
+.trick-card[data-quality=sketchy] #trick-phase,.trick-card[data-quality=bail] #trick-phase{color:var(--accent)}
+.rail-balance{position:relative;height:8px;margin:14px 6px 5px;background:#bc7754;box-shadow:0 0 0 2px #61412b}
+.rail-balance>span{position:absolute;top:0;bottom:0;left:28%;width:44%;background:#78a588}
+.rail-balance:after{content:"";position:absolute;top:-3px;bottom:-3px;left:50%;width:2px;background:#fdf0cb}
+.rail-balance>i{position:absolute;z-index:1;left:50%;top:-4px;width:6px;height:16px;transform:translateX(-50%);background:#3b2416;box-shadow:0 0 0 2px #fff3d6}
+.rail-balance[data-danger=true]>i{background:#a93521}
+body[data-mode=park] .toast:not(.visible){display:none}
+body[data-mode=park] .keyboard-hint{opacity:.8}
+.park-keys,body[data-mode=park] .descent-keys{display:none}
+body[data-mode=park] .park-keys{display:flex}
+body:not([data-state=playing]) .park-guide,body:not([data-state=playing]) .trick-card{display:none}
 .speed-meter{height:6px;margin:4px 0 2px;background:#3b2416;box-shadow:0 0 0 2px var(--edge)}
 .speed-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ff7a3d)}
 /* Everything that speaks during a descent stacks upward from the bottom panels, so no two
@@ -227,6 +260,22 @@ svg.emblem{top:-116px}
 .result-stats strong{font:400 32px/36px var(--display);white-space:nowrap;margin-left:auto}
 .share-status{color:var(--accent);margin:8px 0 0;overflow-wrap:anywhere}
 .share-status:empty{display:none}
+.park-report{text-align:left;margin:0 0 14px;padding:10px 0;border-block:2px dashed #b98a58;min-width:0}
+.park-report-best>span{display:block;color:var(--soft)}
+.park-report-best>strong{display:block;margin:3px 0 8px;overflow-wrap:anywhere}
+.park-report dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 8px;text-align:center}
+.park-report dt{color:var(--soft)}
+.park-report dd{margin:3px 0;font-weight:700;color:#387161}
+.park-report p{color:var(--soft);text-wrap:pretty}
+.park-report details{margin-top:8px}
+.park-report summary{min-height:40px;display:list-item;align-content:center;color:var(--accent);cursor:pointer}
+#park-goals{list-style:none;padding:0;margin:4px 0 0}
+#park-goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;color:var(--soft);border-top:2px dotted #c79a66}
+#park-goals li strong{font-weight:400}
+#park-goals li span{white-space:nowrap}
+#park-goals li small{grid-column:1/-1;color:var(--soft)}
+#park-goals li.earned{color:#387161}
+.park-records{margin:4px 0 8px;color:var(--soft)}
 .settings-modal,.help-modal{width:min(560px,100%);text-align:left}
 /* Long boards keep their frame, title and button still and scroll only the paper between. */
 .settings-modal,.help-modal{display:flex;flex-direction:column;max-height:100%}
@@ -348,7 +397,7 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 
 /* Touch. */
 @media(any-pointer:coarse){
- .keyboard-hint,.lodge-prompt kbd,.touch-hint{display:none}
+ .keyboard-hint,body[data-mode=park] .park-keys,.lodge-prompt kbd,.touch-hint{display:none}
  .buttons .touch-controls{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}
  .touch-controls button{display:grid;place-items:center;width:60px;height:54px;flex-shrink:0;touch-action:none;pointer-events:auto}
  .touch-controls button svg{margin:-12px}
@@ -377,7 +426,23 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 
 /* Narrow screens. */
 @container (max-width:900px){.postcard{display:none}}
-@container (min-width:761px){.lodge-action svg.tiny{display:none}}
+@container (min-width:761px){
+ .lodge-action svg.tiny{display:none}
+ /* Fit the noticeboard into the dark strip beside the lodge. */
+ .lodge{background:linear-gradient(90deg,#0b0a1e88,#0b0a1e22 34%,#0b0a1e00 49%)}
+ .lodge-card{width:clamp(356px,32cqw,400px);border-width:36px 30px 34px;border-image:url("./assets/ui/frame-s.png") 18 15 17 15 fill/36px 30px 34px 30px/0 stretch}
+ .lodge-card .cat{right:-18px;top:-62px}
+ .lodge-action{min-height:88px}
+}
+/* The room camera centres the hearth at this aspect ratio. A tall tablet's
+   noticeboard belongs below it, as on a phone, rather than over its left edge. */
+@container (min-width:761px) and (max-aspect-ratio:5/4){
+ .lodge{align-items:flex-end;justify-content:center;padding:calc(max(10px,env(safe-area-inset-top)) + 88px) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(180deg,#0b0a1e00 30%,#0b0a1ea8)}
+ .lodge-card{width:min(440px,100%);margin:auto 0 0}
+ .lodge-action{min-height:0;flex-direction:row;justify-content:flex-start;gap:6px;height:56px}
+ .lodge-action svg.big{display:none}
+ .lodge-action svg.tiny{display:block;margin:-8px -6px -8px -10px}
+}
 @container (max-width:760px){
  /* Base camp: the sign and its board sit together in the middle of the room, clear of
     the buttons above and the build line below (padding-top leaves room for the sign). */
@@ -534,6 +599,12 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  .lodge-action{height:44px}
  .lodge-actions,.lodge-status{margin-bottom:6px}
 }
+/* Compact refuge actions keep their full names inside the paper tiles.
+   The taller board places icons above labels; short rows need the full width. */
+@container (max-height:640px) and (min-width:761px){
+ .lodge-action{justify-content:center;gap:0}
+ .lodge-action svg.tiny{display:none}
+}
 @container (max-height:560px) and (min-width:540px) and (max-width:760px){
  .result-stats strong{font:700 16px/20px var(--pixel)}
  .result-stats>div{min-height:32px}
@@ -569,6 +640,37 @@ input[type=range]:disabled{opacity:.45;cursor:default}
  @container (max-height:430px) and (max-width:739px){
   .buttons .bottom-hud .hud-panel.speed-panel,.buttons .bottom-hud .hud-panel.score-panel{display:none}
  }
+}
+@container (max-width:520px){
+ body[data-mode=park] .distance-value{font:700 16px/24px var(--pixel)}
+ body[data-mode=park] .distance-panel .resolve{display:none}
+ /* Reserve the full 1,500 m distance plaque plus an eight-pixel gutter.
+    A 114px reservation let the two wood frames overlap on 320px phones. */
+ .park-guide{width:202px;max-width:calc(100% - 140px);padding:0 2px}
+ .park-chapter{margin-bottom:3px}
+ .park-guide>small{display:none}
+ .park-feature-row{gap:4px;flex-wrap:wrap}
+ .park-feature-row>span{margin-left:auto}
+ .park-medal-row{margin-top:4px}
+ .park-medal-row svg{display:none}
+ .chain-meter>span{display:none}
+ .trick-card{padding:0 2px}
+ #trick-name{margin:3px 0 2px}
+ #trick-detail{font-size:14px;line-height:18px}
+}
+@container (max-height:560px) and (min-width:540px){
+ .park-guide{top:calc(66px + env(safe-area-inset-top));width:260px}
+ .park-guide>small,.park-medal-row,.park-medal-track{display:none}
+ .result-modal:has(.park-report:not([hidden])){grid-template-areas:"intro stats" "report stats" "actions actions"}
+ .result-modal .park-report{grid-area:report}
+}
+@container (max-height:430px){
+ .park-guide{max-width:calc(100% - 236px)}
+ .trick-card{width:min(400px,100%)}
+ .trick-card #trick-detail{display:none}
+}
+@media(any-pointer:coarse){
+ body[data-state=playing] .park-guide.feature-near{opacity:1;transition:opacity .12s steps(2)}
 }
 body.reduced *,body.reduced *:before,body.reduced *:after{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
