@@ -1,5 +1,5 @@
 import {PARK,KICKERS,RAIL,parkItems,local,featureLift,kickerSlope,trickPoints,trickName} from './park.js';
-import {WILD_TYPES} from './alpine-wilds.js';
+import {WILD_TYPES,wildSupport} from './alpine-wilds.js';
 export const CHUNK=48, HALF=96, STEP=1/120;
 export const MAX_LIVES=3, RECOVERY_SECONDS=2.6, RECOVERY_DISTANCE=300;
 
@@ -79,6 +79,14 @@ export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,
  return {ice,powder};
 }
 export function surface(x,z,seed){const m=surfaceWeights(x,z,seed);return m.ice>.55?'ice':m.powder>.48?'powder':'packed'}
+// The 2m mesh uses a diagonal from the lower-left to the upper-right
+// of each cell. For small scenic models, use its interpolated surface
+// instead of the analytic height; tiny feet must not hover on the grid.
+export function scenicGround(x,z,seed){
+ const gx=Math.floor(x/2)*2,gz=Math.floor(z/2)*2,u=(x-gx)/2,v=(z-gz)/2;
+ const a=height(gx,gz,seed),c=height(gx+2,gz+2,seed);
+ return v>=u?a*(1-v)+height(gx,gz+2,seed)*(v-u)+c*u:a*(1-u)+height(gx+2,gz,seed)*(u-v)+c*v;
+}
 export function generateChunk(index,seed){
  const z0=index*CHUNK,items=[];let serial=0;
  const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:(WILD_TYPES[type]?.radius||0))*scale;
@@ -143,36 +151,56 @@ export function generateChunk(index,seed){
  put('lantern',route(z0+9,seed)-edgeSide*(11.2+hash(index,2,seed+177)*2),z0+9,.82,0,.08);
  if(index%4===1){const z=z0+6;put('sign',route(z,seed)-edgeSide*10.8,z,.9,0,.12)}
  for(let j=0;j<3;j++){const z=z0+11+j*14,x=route(z,seed)+Math.sin(z*.065+seed%111)*6.6;put('marker',x,z,1.2,j)}
- // Winter ecology lives on the shoulder, not in the groomed riding line.
- // The original placements and their IDs remain untouched. Use a bounded,
- // independent seed stream so these additions do not move existing obstacles.
- const footprint=o=>(WILD_TYPES[o.type]?.extent??({tree:1.55,rock:1.14,log:2.20,stump:.70,cabin:3.8,lantern:.37,snowman:.85,paver:.59,tuft:.40,marker:.55,sign:.75,cairn:.55}[o.type]||.8))*o.scale;
+ // A bounded independent stream preserves all original placements and IDs.
+ // Reserve an occasional animal sighting near the camera's safe edge, not
+ // behind the densest forest. Larger debris remains outside the riding lane.
+ const footprint=o=>(WILD_TYPES[o.type]?.extent??({tree:1.88,rock:1.18,log:2.20,stump:.70,cabin:3.8,lantern:.37,snowman:.85,paver:.59,tuft:.40,marker:.55,sign:.75,cairn:.55}[o.type]||.8))*o.scale;
  const woodland=regional(z0+CHUNK/2,[1,.40,.30,.51,.82]);
- const weights=[
-  ['branch',.19+.21*woodland],['snag',.13+.14*woodland],['sapling',.18+.09*woodland],['rootplate',.11+.11*woodland],
-  ['fox',.09+.07*(1-woodland)],['hare',.10+.11*(1-woodland)]
- ];
- const sum=weights.reduce((n,e)=>n+e[1],0);
- let added=0,animals=0;
- for(let attempt=0;attempt<64&&added<4;attempt++){
-  const z=z0+3+hash(index,attempt,seed+801)*42,side=hash(index,attempt,seed+802)<.5?-1:1;
-  const x=route(z,seed)+side*(Math.max(10,corridor(z,seed))+2.6+hash(index,attempt,seed+803)*17);
-  let roll=hash(index,attempt,seed+804)*sum,type=weights[weights.length-1][0];
-  for(const [kind,w] of weights){roll-=w;if(roll<=0){type=kind;break}}
-  const art=WILD_TYPES[type],animal=!art.radius;
-  if(animal&&(animals||hash(index,0,seed+809)>.68))continue;
+ const woodTypes=['branch','snag','sapling','rootplate'],woodWeights=[.30+.17*woodland,.22+.08*woodland,.14+.06*woodland,.24+.10*woodland];
+ const sum=woodWeights.reduce((n,w)=>n+w,0);
+ const choose=(attempt)=>{
+  let roll=hash(index,attempt,seed+804)*sum;
+  for(let j=0;j<woodTypes.length;j++){roll-=woodWeights[j];if(roll<=0)return woodTypes[j]}
+  return 'rootplate';
+ };
+ const place=(type,attempt)=>{
+  const art=WILD_TYPES[type],animal=!art.radius,grounded=type==='branch'||type==='rootplate'||animal;
+  const z=z0+7+hash(index,attempt,seed+801)*34,side=hash(index,attempt,seed+802)<.5?-1:1;
+  const variant=hash(index,attempt,seed+808)<.5?0:1;
   const scale=(animal?1.02:.83)+hash(index,attempt,seed+805)*(animal?.32:.30),extent=art.extent*scale;
-  if(Math.abs(x)+extent>HALF-1||creekDistance(x,z,seed)<2.5+extent||Math.abs(x-route(z,seed))<9+extent)continue;
-  if(items.some(o=>Math.hypot(o.x-x,o.z-z)<(o.type==='cabin'?7.5+extent:footprint(o)+extent+.35)))continue;
-  const y=height(x,z,seed);
-  const gx=height(x+1,z,seed)-height(x-1,z,seed),gz=height(x,z+1,seed)-height(x,z-1,seed);
-  // Long ground-level props follow the contour so their ends do not float.
-  const grounded=type==='branch'||type==='rootplate'||animal;
+  // Animals can inhabit an open meadow without being gameplay obstacles.
+  // Other objects retain clearance from the safe trail and natural corridor.
+  const offset=animal?9.1+extent+hash(index,attempt,seed+803)*3.8:Math.max(10,Math.min(corridor(z,seed),14))+extent+1.2+hash(index,attempt,seed+803)*13;
+  const x=route(z,seed)+side*offset;
+  if(Math.abs(x)+extent>HALF-1||creekDistance(x,z,seed)<2.5+extent||Math.abs(x-route(z,seed))<9+extent||lakeAt(x,z,seed)>.08)return false;
+  if(items.some(o=>Math.hypot(o.x-x,o.z-z)<(o.type==='cabin'?7.5+extent:footprint(o)+extent+.35)))return false;
+  const gx=scenicGround(x+.7,z,seed)-scenicGround(x-.7,z,seed),gz=scenicGround(x,z+.7,seed)-scenicGround(x,z-.7,seed);
   let rot=hash(index,attempt,seed+806)*Math.PI*2;
   if(grounded&&Math.hypot(gx,gz)>.015)rot=Math.atan2(gz,-gx)+(hash(index,attempt,seed+807)<.5?0:Math.PI);
-  const sample=extent*.70,edge=[[Math.sin(rot)*sample,Math.cos(rot)*sample],[-Math.sin(rot)*sample,-Math.cos(rot)*sample],[Math.cos(rot)*sample*.60,-Math.sin(rot)*sample*.60],[-Math.cos(rot)*sample*.60,Math.sin(rot)*sample*.60]];
-  if(edge.some(([dx,dz])=>lakeAt(x+dx,z+dz,seed)>.05||(grounded&&Math.abs(height(x+dx,z+dz,seed)-y)>(animal?.16:.29))))continue;
-  if(put(type,x,z,scale,hash(index,attempt,seed+808)<.5?0:1,rot)){added++;if(animal)animals++}
+  const c=Math.cos(rot),s=Math.sin(rot),sample=extent*.78;
+  const at=(lx,lz)=>[x+(lx*c+lz*s)*scale,z+(-lx*s+lz*c)*scale];
+  const edge=[[s*sample,c*sample],[-s*sample,-c*sample],[c*sample*.70,-s*sample*.70],[-c*sample*.70,s*sample*.70]];
+  if(edge.some(([dx,dz])=>lakeAt(x+dx,z+dz,seed)>.05||creekDistance(x+dx,z+dz,seed)<1.8))return false;
+  const grounds=wildSupport(type,variant).map(([lx,lz])=>{const [px,pz]=at(lx,lz);return scenicGround(px,pz,seed)});
+  const low=Math.min(...grounds),high=Math.max(...grounds);
+  if(grounded&&high-low>(animal?.115:.23))return false;
+  if(!put(type,x,z,scale,variant,rot))return false;
+  // Sink the lowest contact slightly, never float the feet over the surface.
+  // Woody scenery uses its actual support samples but keeps the core upright.
+  items[items.length-1].y=grounded?low+(animal?.008:.025)*scale:scenicGround(x,z,seed);
+  return true;
+ };
+ let added=0;
+ if(hash(index,0,seed+809)<regional(z0+CHUNK/2,[.56,.83,.66,.51,.69])){
+  const animal=hash(index,0,seed+810)<regional(z0+CHUNK/2,[.56,.40,.37,.52,.58])?'fox':'hare';
+  for(let attempt=0;attempt<24;attempt++)if(place(animal,attempt+100)){added++;break}
+ }
+ // Avoid repeating the same family within a chunk. This makes a dense forest
+ // feel like varied ecology, even when the small saplings fit most easily.
+ const seen=new Set();
+ for(let attempt=0;attempt<64&&added<4;attempt++){
+  const type=choose(attempt);if(seen.has(type))continue;
+  if(place(type,attempt)){seen.add(type);added++}
  }
  return {index,z0,items};
 }

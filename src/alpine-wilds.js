@@ -142,7 +142,7 @@ export function uprootedRoot(v,lod=false){
  const trunk=[[.02,.50,-.52],[.03,.40,-.18],[.05*m,.28,.27],[.10*m,.23,.66],[.14*m,.19,1.05],[.20*m,.15,1.30]];
  wood(s,trunk,[.30,.28,.24,.22,.16,.13],seed,lod,{grey:true,snow:true,sides:22});
  fracture(s,trunk[5],sub(trunk[5],trunk[4]),.13,lod,seed);
- const count=lod?6:9;
+ const count=9;
  for(let i=0;i<count;i++){
   const a=i/count*TURN+v*.31,dir=[Math.cos(a),Math.sin(a),0],reach=.90+.31*wave(i*8+seed);
   const p=va(core,vm(dir,.20)),q=va(core,vm(dir,.66)),r=va(va(core,vm(dir,reach)),[0,0,-.13+.19*wave(i*3)]),end=va(va(core,vm(dir,reach+.19)),[0,-.13,-.29]);
@@ -166,10 +166,20 @@ function fb(s,p,r,lod,paint,{around=18,up=12,warp}={}){
  return s.ball(p,r,null,{around:lod?Math.max(8,Math.floor(around*.55)):around,up:lod?Math.max(5,Math.floor(up*.55)):up,warp,paint});
 }
 function eye(s,p,lod,side,iris=[.45,.30,.13]){
- s.ball(p,[.042,.050,.046],ST,{around:lod?7:12,up:lod?5:8});
- s.ball(va(p,[side*.024,.006,.015]),[.024,.027,.027],iris,{around:lod?6:10,up:lod?4:6});
- s.ball(va(p,[side*.037,.006,.026]),.017,NS,{around:lod?6:9,up:lod?4:6});
- if(!lod)s.ball(va(p,[side*.047,.023,.033]),.009,[.97,.83,.62],{around:6,up:4});
+ // Flatten the iris and pupil into the dark eye socket instead of stacked
+ // spheres protruding beyond the face. The dark lid remains readable at scale.
+ const normal=norm([side*.82,.14,.55]),sideAxis=norm(cross([0,1,0],normal)),upAxis=cross(normal,sideAxis);
+ const lid=va(p,vm(normal,-.006));
+ const eyeSurface=(center,radii,colour,around,up)=>s.surface(around,up,(u,v)=>{
+  const a=u*TURN,t=v*Math.PI,d=[Math.sin(t)*Math.cos(a),-Math.cos(t),Math.sin(t)*Math.sin(a)];
+  const p=va(center,va(vm(sideAxis,d[0]*radii[0]),va(vm(upAxis,d[1]*radii[1]),vm(normal,d[2]*radii[2]))));
+  const out=va(vm(sideAxis,d[0]/radii[0]),va(vm(upAxis,d[1]/radii[1]),vm(normal,d[2]/radii[2])));
+  return {p,out,c:colour};
+ });
+ eyeSurface(lid,[.043,.034,.021],ST,lod?8:14,lod?5:8);
+ eyeSurface(va(lid,vm(normal,.018)),[.024,.023,.006],iris,lod?6:12,lod?4:6);
+ eyeSurface(va(lid,vm(normal,.024)),[.014,.019,.004],NS,lod?6:10,lod?4:6);
+ if(!lod)s.ball(va(va(lid,vm(normal,.028)),vm(upAxis,.009)),.006,[.97,.83,.62],{around:6,up:4});
 }
 function pointedEar(s,base,tip,width,depth,lod,outer,inner){
  const axis=norm(sub(tip,base)),side=norm(cross(axis,[0,0,1])),front=norm(cross(side,axis));
@@ -201,7 +211,7 @@ export function redFox(v,lod=false){
  const hx=.075*m;
  fb(s,[hx,.75,.47],[.192,.166,.213],lod,fur(FX,RU,GL,seed+4,(c,p,d)=>blend(c,CM,ease(.22,.89,-d[1]+.38*Math.abs(d[0])))),{around:24,up:15});
  for(const side of [-1,1]){
-  fb(s,[hx+side*.127,.677,.565],[.102,.086,.15],lod,fur(CM,[.54,.39,.26],GL,seed+side),{around:16,up:10,warp:(p,d)=>[p[0]+side*.055*(1-d[2]*d[2]),p[1],p[2]]});
+  fb(s,[hx+side*.105,.677,.565],[.108,.088,.149],lod,fur(CM,[.54,.39,.26],GL,seed+side),{around:16,up:10,warp:(p,d)=>[p[0]+side*.024*(1-d[2]*d[2]),p[1],p[2]]});
   pointedEar(s,[hx+side*.114,.848,.42],[hx+side*.175,.99+(side===m?.028:0),.40],.087,.051,lod,RU,[.73,.43,.32]);
   eye(s,[hx+side*.150,.774,.597],lod,side);
  }
@@ -229,7 +239,7 @@ export function mountainHare(v,lod=false){
  const hx=.045*m;
  fb(s,[hx,.48,.28],[.153,.154,.182],lod,fur(HR,HG,CM,seed+3,(c,p,d)=>blend(c,CM,ease(0,.8,-d[1]+.28*d[2]))),{around:22,up:14});
  for(const side of [-1,1]){
-  pointedEar(s,[hx+side*.076,.585,.237],[hx+side*(side===m?.15:.104),side===m?.93:.86,side===m?.21:.12],.064,.041,lod,HG,ER);
+  pointedEar(s,[hx+side*.076,.585,.237],[hx+side*(side===m?.15:.104),side===m?.93:.86,side===m?.21:.12],.064,.041,lod,[.69,.61,.51],ER);
   eye(s,[hx+side*.128,.511,.369],lod,side,[.35,.25,.16]);
   fb(s,[hx+side*.055,.415,.405],[.075,.055,.079],lod,coat,{around:14,up:8});
   if(!lod)for(let i=0;i<3;i++)s.ball([hx+side*(.055+i*.013),.43-i*.015,.463-i*.012],.007,HG,{around:6,up:4});
@@ -237,6 +247,16 @@ export function mountainHare(v,lod=false){
  s.ball([hx,.437,.472],[.039,.026,.029],ER,{around:lod?8:14,up:lod?5:8});
  s.ball([hx,.396,.445],[.036,.012,.034],HG,{around:lod?8:12,up:lod?4:6});
  return s.finish();
+}
+// Placement samples are model-local and independent of tessellation. The
+// feet, low trunk and root plate are seated against the actual terrain grid.
+export function wildSupport(type,variant){
+ const m=variant?-1:1;
+ if(type==='fox')return [-1,1].flatMap(side=>[[side*.15,.25+(side===m?.045:0)+.063],[side*.15,-.38-(side===m?.06:0)+.070]]);
+ if(type==='hare')return [-1,1].flatMap(side=>[[side*.16,-.005],[side*.095,.29+(side===m?.025:0)]]);
+ if(type==='branch')return [[-.12*m,-1.78],[.04*m,-.86],[.07*m,.25],[-.23*m,1.47],[-.25,.65]];
+ if(type==='rootplate')return [[-.58,-.52],[.58,-.52],[0,-.52],[.10*m,.66],[.20*m,1.30]];
+ return [[0,0]];
 }
 export const WILD_BUILDERS=Object.freeze({branch:stormBranch,snag:deadSnag,sapling:youngPine,rootplate:uprootedRoot,fox:redFox,hare:mountainHare});
 export function addWildModels(map){

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {WILD_TYPES,WILD_BUILDERS} from '../src/alpine-wilds.js';
+import {WILD_TYPES,WILD_BUILDERS,wildSupport} from '../src/alpine-wilds.js';
 import {createModels} from '../src/assets.js';
-import {generateChunk,route,lakeAt,creekDistance,corridor,obstacleContact,CHUNK} from '../src/world.js';
+import {generateChunk,route,lakeAt,creekDistance,scenicGround,obstacleContact,CHUNK} from '../src/world.js';
 
 test('six hand-directed wildlife and deadfall families have deterministic rich near meshes and bounded LODs',()=>{
  for(const [type,build] of Object.entries(WILD_BUILDERS))for(let v=0;v<2;v++){
@@ -39,23 +39,31 @@ test('seeded ecology covers every family and stays outside corridor, water and r
  for(const seed of [7,42,1234])for(let index=0;index<68;index++){
   const chunk=generateChunk(index,seed),wild=chunk.items.filter(o=>WILD_TYPES[o.type]);
   assert.ok(wild.length<=4);assert.ok(wild.filter(o=>!o.radius).length<=1);
+  assert.equal(new Set(wild.map(o=>o.type)).size,wild.length,'repeated family in one chunk');
   assert.deepEqual(wild,generateChunk(index,seed).items.filter(o=>WILD_TYPES[o.type]));
   if(wild.length)populated++;
   for(const o of wild){
    const spec=WILD_TYPES[o.type],extent=spec.extent*o.scale;
    counts[o.type]++;
    assert.equal(o.radius,spec.radius*o.scale);
-   assert.ok(Math.abs(o.x-route(o.z,seed))>=Math.max(10,corridor(o.z,seed))+2.59);
+   if(!o.radius)assert.ok(Math.abs(o.x-route(o.z,seed))<=9.1+extent+3.81,'wildlife must stay in the visible shoulder band');
    assert.ok(Math.abs(o.x-route(o.z,seed))-extent>=9);
    assert.ok(lakeAt(o.x,o.z,seed)<=.08);
    assert.ok(creekDistance(o.x,o.z,seed)>=2.5+extent);
-   assert.ok(o.z>=index*CHUNK&&o.z<(index+1)*CHUNK);
+   assert.ok(o.z>=index*CHUNK+7&&o.z< (index+1)*CHUNK-7);
+   if(!o.radius||o.type==='branch'||o.type==='rootplate'){
+    const c=Math.cos(o.rot),s=Math.sin(o.rot),ground=wildSupport(o.type,o.variant).map(([x,z])=>scenicGround(o.x+(x*c+z*s)*o.scale,o.z+(-x*s+z*c)*o.scale,seed));
+    assert.ok(Math.abs(o.y-Math.min(...ground)-(!o.radius?.008:.025)*o.scale)<1e-8,'model not seated on rendered grid');
+    assert.ok(Math.max(...ground)-Math.min(...ground)<=(!o.radius?.115:.23));
+   }
    for(const b of chunk.items.filter(b=>b.id!==o.id&&WILD_TYPES[b.type]))assert.ok(Math.hypot(b.x-o.x,b.z-o.z)>=extent+WILD_TYPES[b.type].extent*b.scale);
    for(const b of chunk.items.filter(b=>b.type==='cabin'))assert.ok(Math.hypot(b.x-o.x,b.z-o.z)>=7.5+extent);
   }
  }
  assert.ok(populated>130,'ecology too sparse');
  for(const [type,count] of Object.entries(counts))assert.ok(count>8,type+' too rare: '+count);
+ assert.ok(counts.sapling<.32*Object.values(counts).reduce((a,b)=>a+b,0),'saplings dominate the ecology');
+ assert.ok(counts.fox>25&&counts.hare>25,'wildlife too rare');
 });
 
 test('solid wood uses narrow rotated contact and wildlife remains scenery',()=>{

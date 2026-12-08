@@ -1,0 +1,36 @@
+# Temporary targeted review for PR 18; remove before merging.
+name: Winter ecology browser review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/alpine-wilds.js'
+      - 'src/shaders.js'
+      - 'tests/scenic-smoke.mjs'
+      - '.github/workflows/winter-ecology-review.yml'
+permissions:
+  contents: read
+jobs:
+  asset-review:
+    if: github.head_ref == 'art/winter-ecology'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node tests/scenic-smoke.mjs
+        env:
+          WILDS_ONLY: '1'
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-ecology-art-review
+          path: artifacts/
+          if-no-files-found: ignore
