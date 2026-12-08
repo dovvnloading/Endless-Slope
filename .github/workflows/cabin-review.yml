@@ -1,0 +1,50 @@
+name: Cabin visual review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lodge.js'
+      - 'src/renderer.js'
+      - 'src/shaders.js'
+      - 'src/sculpt.js'
+      - 'src/post.js'
+      - 'src/rider.js'
+      - 'styles.css'
+      - 'index.html'
+      - 'tests/lodge-visual.mjs'
+      - 'tests/material-smoke.mjs'
+      - '.github/workflows/cabin-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cabin-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cabin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabin-preview-build
+          path: dist/
+      - name: Verify shared terrain and room shader material isolation
+        run: node tests/material-smoke.mjs
+      - run: node tests/lodge-visual.mjs
+        env:
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabin-visual-review
+          path: artifacts/cabin-*
+          if-no-files-found: ignore

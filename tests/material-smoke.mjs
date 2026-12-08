@@ -44,12 +44,12 @@ try{
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
    for(let k=1;k<5;k++)gl.disableVertexAttribArray(k);
    gl.vertexAttrib3f(1,.34,.9,.27);gl.vertexAttrib4f(3,0,0,0,1);gl.vertexAttrib4f(4,1,0,1,0);
-   function render(kind,tint,mountain=1,x0=40,z0=2200,shadowed=false,distance=100){
+   function render(kind,tint,mountain=1,x0=40,z0=2200,shadowed=false,distance=100,roomExposure=0,roomMaterial=0){
     const w=20,h=20,y=-360;
     m4('uLightVP0',shadowed?center:I4);m4('uLightVP1',shadowed?center:I4);
     v3('uCamera',[x0+10,y+20,z0+distance]);m4('uVP',[2/w,0,0,0,0,0,0,0,0,2/h,0,0,-2*x0/w-1,-2*z0/h-1,0,1]);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([x0,y,z0,x0+w,y-6,z0,x0,y-3,z0+h,x0+w,y-6,z0,x0+w,y-9,z0+h,x0,y-3,z0+h]),gl.STATIC_DRAW);
-    gl.vertexAttrib3fv(2,tint);f('uKind',kind);f('uMountain',mountain);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.vertexAttrib3fv(2,tint);f('uKind',kind);f('uMountain',mountain);f('uRoomExposure',roomExposure);f('uRoomMaterial',roomMaterial);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES,0,6);const a=new Uint8Array(64*64*4);gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,a);
     check(gl.getError()===gl.NO_ERROR,'draw/read error tier '+tier);check(a.every((v,j)=>j%4!==3||v===255),'incomplete fixture geometry');return a;
    }
@@ -69,6 +69,12 @@ try{
    check(haze.max<=1,'haze seam');
    const lodge=render(0,swatches.rock,0),mountain=render(0,swatches.rock,1);
    check(delta(lodge,mountain).n>0,'lodge material branch must remain separate');
+   const cloth=[.63,.38,.24];
+   const indoor=render(1,cloth,0,0,0,false,100,1,1);
+   const outdoor=render(1,cloth,1,0,0);
+   check(delta(indoor,outdoor).n>0,'room material fixture must change the image');
+   const restored=render(0,swatches.rock,1);
+   check(delta(mountain,restored).max===0,'returning from the room must restore the mountain pixels');
    const outer=render(3,swatches.rock,1,140,2200);
    result.push({tier,comparisons,shadow,haze,lodge:stats(lodge),outer:stats(outer)});
    gl.deleteBuffer(buf);gl.deleteVertexArray(vao);gl.deleteProgram(prog);gl.deleteShader(vs);gl.deleteShader(fs);
