@@ -1,6 +1,6 @@
 // Shared deterministic terrain mesher. This module contains no DOM or WebGL;
 // workers transfer its packed Float32Array directly to the rendering thread.
-import {CHUNK,HALF,clamp,hash,route,height,biomeBlend,surfaceWeights,noise,smooth} from './world.js';
+import {CHUNK,HALF,clamp,hash,route,height,biomeBlend,surfaceWeights,noise,smooth,snowLandform} from './world.js';
 import {norm} from './math.js';
 export function terrainSample(x,z,seed){
  const y=height(x,z,seed),normal=norm([height(x-.25,z,seed)-height(x+.25,z,seed),.5,height(x,z-.25,seed)-height(x,z+.25,seed)]);
@@ -13,7 +13,10 @@ export function terrainSample(x,z,seed){
  // stays distinct from the more saturated blue used to identify frozen ice.
  const rock=smooth(20,38,distance)*(1-smooth(.78,.97,normal[1]))*rockRegion*(.62+.38*noise(x*.13,z*.08,seed+229))*(1-m.ice);
  const stone=[.43,.465,.47],grain=(r-.5)*.012;
- col=col.map((v,k)=>v+grain-edge*.025+glacier*(k===2?.013:-.005));
+ // Packed crests catch a little more light; scoured hollows read darker.
+ // A neutral offset preserves the shader's ice signature.
+ const deposition=snowLandform(x,z,seed),snowTone=clamp(deposition*.009,-.025,.025)*(1-m.ice);
+ col=col.map((v,k)=>v+grain+snowTone-edge*.025+glacier*(k===2?.013:-.005));
  col=col.map((v,k)=>v+(stone[k]-v)*rock);
  return [x,y,z,...normal,...col];
 }

@@ -40,8 +40,8 @@ export function lakeAt(x,z,seed=1){
  // begins. The trail-side blend is fully level before any ice can appear.
  return (1-smooth(.66,1.0,shore))*smooth(apron,apron+4,Math.abs(x-route(z,seed))-12);
 }
-function naturalHeight(x,z,seed=1){
- const d=x-route(z,seed),p=seed%91*.1,edge=smooth(9,34,Math.abs(d));
+function naturalHeight(x,z,seed=1,d=x-route(z,seed)){
+ const p=seed%91*.1,edge=smooth(9,34,Math.abs(d));
  const slope=-z*.164+Math.sin(z*.039+p)*1.32+Math.sin(x*.098+z*.032+p)*.69+Math.cos(x*.047-z*.039)*.64;
  const ridge=regional(z,[1.7,1.0,2.5,4.1,1.4])*(noise(x*.046,z*.044,seed+81)-.38);
  const bank=Math.min(5,d*d*.0011)+edge*(ridge+Math.sin(x*.15-z*.087)*.64);
@@ -55,11 +55,56 @@ function naturalHeight(x,z,seed=1){
  const side=1+Math.sign(d)*.13*Math.sin(z*.009+p);
  return slope+bank+drift-creek+shoulder*relief*ribs*side;
 }
+// Wind-built banks are elongated, asymmetric, and broken into separate lobes
+// by two independently seeded longitudinal fields. Their shape belongs to the
+// shared heightfield, so the rider, props, normals, shadows and LODs agree.
+function windRib(offset,windward,leeward){
+ const t=offset<0?-offset/windward:offset/leeward;
+ return t>=1?0:(1-t*t)**2;
+}
+// Only the longitudinal coordinate varies within each bank. Sampling two
+// hashes rather than a 2D noise cell keeps the hot height query inexpensive.
+function windNoise(side,z,seed){
+ const i=Math.floor(z),f=z-i;
+ return mix(hash(side,i,seed),hash(side,i+1,seed),f*f*(3-2*f));
+}
+function snowRelief(x,z,seed,d,lake){
+ const distance=Math.abs(d),edge=Math.abs(x);
+ // Preserve the established riding line and fade to the original mountain
+ // before the coarse outer terrain. The existing lake apron is untouchable.
+ if(distance<=19||edge>=HALF)return 0;
+ const lakeDistance=Math.max(Math.abs(x-lake.x)/lake.rx,Math.abs(z-lake.z)/lake.rz);
+ if(lakeDistance<=2.45)return 0;
+ // The creek has an independently authored channel and needs a clear bank.
+ const creek=d>0&&distance<43?smooth(4,14,creekDistance(x,z,seed)):1;
+ if(creek===0)return 0;
+ const side=d<0?-1:1;
+ const flow=windNoise(side*13,z*.009,seed+401),gather=windNoise(side*23,z*.014,seed+409);
+ const outerFlow=windNoise(side*37,z*.008,seed+419),outerGather=windNoise(side*47,z*.012,seed+431);
+ const crest=35+(flow-.5)*20,outerCrest=61+(outerFlow-.5)*24;
+ // Some lobes disappear completely, leaving quiet stretches between banks.
+ const innerAmp=2.8*smooth(.24,.78,gather),outerAmp=3.6*smooth(.20,.80,outerGather);
+ const inner=innerAmp*windRib(distance-crest,21,15);
+ const outer=outerAmp*windRib(distance-outerCrest,25,18);
+ const lee=.20*innerAmp*windRib(distance-crest-17,12,16)
+  +.22*outerAmp*windRib(distance-outerCrest-20,14,18);
+ // Smooth union prevents neighbouring crests from stacking into a wall.
+ const bank=inner+outer-inner*outer/4.2;
+ const region=regional(z,[.90,1.10,.95,.70,.90]);
+ return (bank-lee)*region*smooth(19,39,distance)*(1-smooth(72,HALF,edge))*smooth(2.45,3.2,lakeDistance)*creek;
+}
+// Signed deposition, in metres, is shared by the geometry and snow colour.
+// Material classification, lake level, and obstacle placement remain intact.
+export function snowLandform(x,z,seed=1){
+ const d=x-route(z,seed);
+ if(Math.abs(d)<=19||Math.abs(x)>=HALF)return 0;
+ return snowRelief(x,z,seed,d,alpineLake(z,seed));
+}
 function lakeLevel(lake,seed){return naturalHeight(lake.x,lake.z,seed)-1.0}
 export function height(x,z,seed=1){
- const base=naturalHeight(x,z,seed);
+ const d=x-route(z,seed),base=naturalHeight(x,z,seed,d);
  const center=alpineLake(z,seed);
- if(Math.abs(z-center.z)>center.rz*2.45||Math.abs(x-center.x)>center.rx*2.45)return base;
+ if(Math.abs(z-center.z)>center.rz*2.45||Math.abs(x-center.x)>center.rx*2.45)return base+snowRelief(x,z,seed,d,center);
  // The basin recovers across a broad snowy apron, separately from its ice
  // shoreline. This avoids flattening a tall shoulder within a narrow blue
  // material fade, which would create a quarry-like wall around the lake.
