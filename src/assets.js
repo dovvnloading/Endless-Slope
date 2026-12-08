@@ -5,6 +5,8 @@ import {hash} from './world.js';
 import {Sculpt,blend,ease} from './sculpt.js';
 import {spruce,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
 import {KICKERS,RAIL,GRADES,kickerRise,railRise} from './park.js';
+import {addWildModels} from './alpine-wilds.js';
+import {addMountainLifeModels} from './mountain-life.js';
 
 const WOOD=[.60,.44,.31],WOOD_DARK=[.40,.29,.22],TIMBER=[[.58,.42,.30],[.52,.37,.26],[.63,.46,.33]],PLANK=[.31,.24,.21];
 const STONE=[.56,.56,.57],STONE_DARK=[.40,.41,.44],PINE=[.20,.42,.30],CHERRY=[.80,.27,.22],CREAM=[.95,.88,.74],BRASS=[.86,.66,.36],COAL=[.13,.13,.15];
@@ -262,6 +264,8 @@ function gate(finish){
 
 export function createModels(){
  const map=new Map();
+ addWildModels(map);
+ addMountainLifeModels(map);
  for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}
  for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));
  for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}

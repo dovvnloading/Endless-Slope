@@ -1,29 +1,29 @@
-name: Cabin visual review
+name: Game visual review
 on:
   pull_request:
     branches: [main]
     paths:
-      - 'src/lodge.js'
-      - 'src/renderer.js'
-      - 'src/shaders.js'
-      - 'src/sculpt.js'
-      - 'src/post.js'
-      - 'src/rider.js'
+      - 'src/**'
       - 'styles.css'
       - 'index.html'
-      - 'tests/lodge-visual.mjs'
-      - 'tests/material-smoke.mjs'
+      - 'sw.js'
+      - 'package.json'
+      - 'assets/**'
+      - 'tests/**'
+      - 'tools/build.mjs'
+      - 'tools/serve.mjs'
       - '.github/workflows/cabin-review.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: cabin-review-${{ github.ref }}
+  group: game-visual-review-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   cabin:
+    name: Cabin and material review
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,11 +34,12 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: cabin-preview-build
+          name: game-preview-build
           path: dist/
-      - name: Verify shared terrain and room shader material isolation
+      - name: Verify terrain and room material isolation
         run: node tests/material-smoke.mjs
-      - run: node tests/lodge-visual.mjs
+      - name: Review cabin rendering and responsive layout
+        run: node tests/lodge-visual.mjs
         env:
           STATIC_DIRECTORY: dist
           BASE_URL_PATH: /Endless-Slope/
@@ -47,4 +48,77 @@ jobs:
         with:
           name: cabin-visual-review
           path: artifacts/cabin-*
+          if-no-files-found: ignore
+  gameplay:
+    name: Gameplay and offline review
+    runs-on: ubuntu-24.04
+    # The complete real-app walkthrough uses high-tier software WebGL for
+    # cameras, photo exports and weather; allow bounded time for those frames.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Verify coherent offline upgrades and saved records
+        run: node tests/sw-upgrade-smoke.mjs
+      - name: Exercise desktop and mobile gameplay, menus and photographs
+        run: node tests/browser-smoke.mjs
+        env:
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-browser-review
+          path: artifacts/
+          if-no-files-found: ignore
+  scenery:
+    name: Mountain visual review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Review terrain, ecology, cameras, weather and world edges
+        run: node tests/scenic-smoke.mjs
+        env:
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mountain-visual-review
+          path: artifacts/
+          if-no-files-found: ignore
+  park:
+    name: Tricks course and journal review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Ride a real trick, verify records, and review touch layouts
+        run: node tests/park-browser.mjs
+        env:
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: park-browser-review
+          path: artifacts/park-*
           if-no-files-found: ignore
