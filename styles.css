@@ -207,7 +207,7 @@ body:not([data-state=home]) .footer{display:none}
 .rail-balance[data-danger=true]>i{background:#a93521}
 body[data-mode=park] .toast:not(.visible){display:none}
 body[data-mode=park] .keyboard-hint{opacity:.8}
-.park-keys,body[data-mode=park] .descent-keys{display:none}
+.keyboard-hint.park-keys,body[data-mode=park] .descent-keys{display:none}
 body[data-mode=park] .park-keys{display:flex}
 body:not([data-state=playing]) .park-guide,body:not([data-state=playing]) .trick-card{display:none}
 .speed-meter{height:6px;margin:4px 0 2px;background:#3b2416;box-shadow:0 0 0 2px var(--edge)}

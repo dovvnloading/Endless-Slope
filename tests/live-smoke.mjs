@@ -61,6 +61,8 @@ try{
  report.stages.push('fresh Classic default; Classic selection retained; optional Alpine selected');
 
  await page.locator('#zen').click();assert.equal(await state(page),'playing');
+ assert.equal(await page.locator('.descent-keys').isVisible(),true,'The live Zen run must show the descent keyboard guide');
+ assert.equal(await page.locator('.park-keys').isVisible(),false,'The live descent must not show overlapping trick keys');
  const before=await meters(page);
  await page.waitForFunction(distance=>Number(document.querySelector('#distance').dataset.meters)>distance+1,before);
  report.descent={before,after:await meters(page)};

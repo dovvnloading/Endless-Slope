@@ -21,7 +21,7 @@ jobs:
       - name: Verify the deployed release and ride the live game
         run: node tests/live-smoke.mjs
         env:
-          EXPECTED_RELEASE_COMMIT: 1dcc40efa06ee7426bee526ad609170ee5c829bb
+          EXPECTED_RELEASE_COMMIT: e70e663a4392d2ca15bbda0bdc9df44bf6ddf32a
       - uses: actions/upload-artifact@v4
         if: always()
         with:
