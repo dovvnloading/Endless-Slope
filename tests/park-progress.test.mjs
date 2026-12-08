@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PARK_GOALS,parkGoals,nextMedal,normalizeParkJournal,recordParkSession,parkAdvice} from '../src/park-progress.js';
+import {PARK_GOALS,parkGoals,goalProgress,nextMedal,normalizeParkJournal,recordParkSession,parkAdvice} from '../src/park-progress.js';
 
 const ride=(patch={})=>({park:true,gear:'board',seed:42,score:6400,distance:1500,finished:true,tricks:8,bestTrick:2100,bails:0,bestChain:3,parkStats:{stomped:4,clean:3,sketchy:1,perfectPops:2,railMetres:22.5,unique:5,longestCombo:3},...patch});
 
@@ -41,6 +41,13 @@ test('medal target advances at exact boundaries and stays bounded past gold',()=
  assert.equal(nextMedal(3500).name,'silver');assert.equal(nextMedal(8000).name,'gold');
  assert.equal(nextMedal(15000).remaining,0);assert.equal(nextMedal(999999).progress,1);
  assert.equal(nextMedal(NaN).remaining,3500);
+});
+
+test('unfinished fractional skills never display a rounded completed target',()=>{
+ const goals=parkGoals(ride({bestChain:2.75,parkStats:{railMetres:19.99}}));
+ const flow=goals.find(g=>g.id==='flow-state'),rail=goals.find(g=>g.id==='rail-rider');
+ assert.equal(flow.done,false);assert.equal(goalProgress(flow),'×2.75 / ×3');
+ assert.equal(rail.done,false);assert.equal(goalProgress(rail),'19.9 / 20 m');
 });
 
 test('debrief gives a concrete next step based on the completed line',()=>{

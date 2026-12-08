@@ -15,6 +15,9 @@ const fixture='<!doctype html><html><head><meta name="viewport" content="width=d
 const cases=[
  {name:'cabin-day-desktop',width:1280,height:800,timeOfDay:'day',weather:'clear',quality:'medium',gear:'board'},
  {name:'cabin-night-desktop',width:1280,height:800,timeOfDay:'night',weather:'clear',quality:'medium',gear:'board'},
+ {name:'cabin-day-compact-desktop',width:1000,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
+ {name:'cabin-day-tall-tablet',width:761,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
+ {name:'cabin-night-small-landscape',width:761,height:600,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'},
  {name:'cabin-snow-phone',width:390,height:844,timeOfDay:'blue',weather:'snow',quality:'low',gear:'ski'},
  {name:'cabin-night-landscape',width:844,height:390,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'}
 ];
@@ -67,7 +70,7 @@ try{
     }
     return report;
    },spec);
-   const {png,...summary}=result;summaries.push({name:spec.name,...summary});
+   const {png,...summary}=result;summary.name=spec.name;summaries.push(summary);
    await writeFile('artifacts/'+spec.name+'.png',Buffer.from(png,'base64'));
    assert.equal(result.error,0,spec.name+' WebGL error');
    assert.equal(result.lost,false,spec.name+' WebGL context lost');
@@ -102,13 +105,27 @@ try{
     return {covers,card:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom}};
    },{png,width:spec.width,height:spec.height,focusPoints:result.focusPoints});
    await page.screenshot({path:'artifacts/'+spec.name+'-layout.png',animations:'disabled'});
-   assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat');
+   layout.targets=[];
    for(const id of ['lodge-warm','lodge-cocoa','lodge-cat','lodge-gear','lodge-leave']){
     const button=page.locator('#'+id);await button.scrollIntoViewIfNeeded();
-    const target=await button.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,height:b.height,clear:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}});
-    assert.ok(target.width>=40&&target.height>=40&&target.clear,spec.name+' '+id+' is usable');
+    const target=await button.evaluate(el=>{
+     const b=el.getBoundingClientRect(),css=getComputedStyle(el),label=el.querySelector('strong'),range=document.createRange();
+     range.selectNodeContents(label);
+     const bounds={left:b.left+parseFloat(css.borderLeftWidth)+parseFloat(css.paddingLeft),right:b.right-parseFloat(css.borderRightWidth)-parseFloat(css.paddingRight),top:b.top+parseFloat(css.borderTopWidth)+parseFloat(css.paddingTop),bottom:b.bottom-parseFloat(css.borderBottomWidth)-parseFloat(css.paddingBottom)};
+     const text=[...range.getClientRects()].filter(r=>r.width&&r.height).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}));
+     return {width:b.width,height:b.height,clear:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),bounds,text};
+    });
+    layout.targets.push({id,...target});
    }
    summary.layout=layout;
+   // Preserve the complete geometry before assertions, including a failing
+   // case, so the corresponding frame can be reviewed without another run.
+   await writeFile('artifacts/'+spec.name+'-layout.json',JSON.stringify(summary,null,2)+'\n');
+   assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat: '+JSON.stringify({card:layout.card,focusPoints:result.focusPoints}));
+   for(const target of layout.targets){
+    assert.ok(target.width>=40&&target.height>=40&&target.clear,spec.name+' '+target.id+' is usable');
+    assert.ok(target.text.length&&target.text.every(r=>r.left>=target.bounds.left-1&&r.right<=target.bounds.right+1&&r.top>=target.bounds.top-1&&r.bottom<=target.bounds.bottom+1),spec.name+' '+target.id+' full action label fits the tile: '+JSON.stringify(target));
+   }
   }finally{await context.close()}
  }
  assert.notEqual(summaries[0].fingerprint,summaries[1].fingerprint,'day and night must render differently');

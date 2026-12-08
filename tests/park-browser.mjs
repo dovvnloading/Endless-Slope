@@ -79,7 +79,11 @@ try{
  assert.equal(saved.best,123456,'A new park score must never overwrite the endless distance record');
  assert.ok(saved.park>0);assert.equal(saved.journal.runs,1);assert.equal(saved.journal.lastSeed,7);assert.ok(saved.journal.goals.includes('first-tracks'));
  assert.ok(saved.journal.bestByGear.board>0);assert.equal(saved.journal.bestByGear.ski,0);
- await page.locator('#park-report-goals').click();assert.equal(await page.locator('#park-goals li').count(),6);
+ await page.locator('#retry').focus();await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'park-report-goals','The journal must be reachable by keyboard within the results dialog');
+ await page.keyboard.press('Enter');assert.equal(await page.locator('#park-report-details').getAttribute('open'),'');
+ assert.equal(await page.locator('#park-goals li').count(),6);
+ assert.match(await page.locator('#park-report-records').textContent(),/Board best .*Ski best/);
  await page.screenshot({path:'artifacts/park-keyboard-results.png',animations:'disabled'});
  await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  assert.equal(await page.locator('#world').getAttribute('data-seed'),seed,'Replay must retain the learned course');
@@ -127,9 +131,11 @@ try{
     const rect=id=>{const e=document.querySelector(id),b=e.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height,overflow:e.scrollWidth>e.clientWidth+1}};
     return {card:rect('#trick-card'),guide:rect('#park-guide'),name:rect('#trick-name'),distance:rect('.distance-panel'),horizontal:document.documentElement.scrollWidth>innerWidth,view:{w:innerWidth,h:innerHeight}};
    });
+   await writeFile('artifacts/'+name+'-geometry.json',JSON.stringify(geometry,null,2));
    for(const [label,b] of [['card',geometry.card],['guide',geometry.guide]])assert.ok(b.x>=-1&&b.y>=-1&&b.right<=viewport.width+1&&b.bottom<=viewport.height+1,name+' '+label+' fits: '+JSON.stringify(b));
    assert.equal(geometry.name.overflow,false,name+' long trick name wraps');assert.equal(geometry.horizontal,false);
-   assert.ok(geometry.guide.x>=geometry.distance.right-1||geometry.guide.y>=geometry.distance.bottom-1,name+' course guide does not overlap distance');
+   assert.ok(geometry.guide.x>=geometry.distance.right-1||geometry.guide.y>=geometry.distance.bottom-1,name+' course guide does not overlap distance: '+JSON.stringify({guide:geometry.guide,distance:geometry.distance}));
+   assert.ok(geometry.card.y>=geometry.guide.bottom-1||geometry.card.right<=geometry.guide.x+1||geometry.card.x>=geometry.guide.right-1,name+' pending trick stays clear of the course guide: '+JSON.stringify({card:geometry.card,guide:geometry.guide}));
    assert.equal(await p.locator('#rail-balance').getAttribute('aria-valuenow'),'80');assert.equal(await p.locator('#rail-balance').getAttribute('data-danger'),'true');
    for(const selector of ['#pause','[data-touch="left"]','[data-touch="right"]','[data-touch="jump"]'])if(await p.locator(selector).isVisible())await usable(p,selector);
    await p.evaluate(()=>{const {ui,view}=window.parkLayout;view.air=0;view.grind=null;view.trickPreview=null;view.lastTrickName='Switch Backflip 720 + Melon + Boardslide';view.lastTrick=123456;view.lastTrickDetail={quality:'stomped',switch:true,variety:1.2};ui.event('trick',view);ui.update(view,'playing')});

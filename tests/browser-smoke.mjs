@@ -41,7 +41,13 @@ async function waitForDescentDistance(page,target,label){
 // the already presented production frame; resume immediately afterwards. This
 // neither changes rendering quality nor advances/replaces simulation state.
 async function capture(page,options){
- await page.evaluate(()=>window.__slopeCaptureFrames?.pause());
+ await page.evaluate(()=>new Promise(resolve=>{
+  const frames=window.__slopeCaptureFrames;
+  frames?.resume();
+  // A changed panel can precede the matching WebGL frame on a slow runner.
+  // Let that state render before freezing animation delivery for capture.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{frames?.pause();resolve()}));
+ }));
  try{return await page.screenshot({...options,animations:'disabled'})}
  finally{await page.evaluate(()=>window.__slopeCaptureFrames?.resume())}
 }

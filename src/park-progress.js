@@ -14,6 +14,11 @@ export const PARK_GOALS=Object.freeze([
 ]);
 
 export function parkGoals(run){return PARK_GOALS.map(goal=>({id:goal.id,name:goal.name,hint:goal.hint,target:goal.target,value:Math.min(goal.target,Math.max(0,goal.value(run))),done:goal.value(run)>=goal.target}))}
+export function goalProgress(goal){
+ if(goal.id==='flow-state')return '×'+goal.value+' / ×'+goal.target;
+ if(goal.id==='rail-rider')return (Math.floor(goal.value*10)/10)+' / '+goal.target+' m';
+ return Math.floor(goal.value)+' / '+goal.target;
+}
 export function nextMedal(score){
  const points=count(score),next=[...MEDALS].reverse().find(([,need])=>points<need);
  return next?{name:next[0],target:next[1],remaining:next[1]-points,progress:Math.min(1,points/next[1])}:{name:'gold',target:MEDALS[0][1],remaining:0,progress:1};
