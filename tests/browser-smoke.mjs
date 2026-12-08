@@ -126,6 +126,8 @@ try{
  await page.locator('[data-gear="ski"]').click();assert.equal(await page.locator('[data-gear="ski"]').getAttribute('aria-pressed'),'true');
  await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
  assert.equal(await state(page),'playing');
+ assert.equal(await page.locator('.descent-keys').isVisible(),true,'Zen shows the descent keyboard guide');
+ assert.equal(await page.locator('.park-keys').isVisible(),false,'Park keys must not overlap the descent guide');
  const initialX=Number(await page.locator('#world').getAttribute('data-x'));
  await page.keyboard.down('KeyD');
  await page.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+1.5,initialX);
@@ -281,6 +283,8 @@ try{
   await settings(parkContext);const park=await parkContext.newPage();park.setDefaultTimeout(90000);monitor(park);
   await park.goto(url+'?seed=7',{waitUntil:'domcontentloaded'});await ready(park);
   await park.locator('#park').click();assert.equal(await state(park),'playing');
+  assert.equal(await park.locator('.park-keys').isVisible(),true,'Park shows the trick keyboard guide');
+  assert.equal(await park.locator('.descent-keys').isVisible(),false,'Descent keys must not overlap the trick guide');
   assert.equal(await park.locator('#mode-label').textContent(),'PARK');assert.match(await park.locator('#resolve-next').textContent(),/^Chain ×1$/);
   assert.equal(await park.locator('#region').textContent(),'to the finish');assert.equal(await park.locator('#resolve-meter').isVisible(),false);
   // Ride straight at the first kicker: the trail is clear to it, and its lip sends the rider up.
