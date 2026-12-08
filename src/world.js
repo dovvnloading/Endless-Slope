@@ -163,14 +163,15 @@ export function generateChunk(index,seed){
   for(let j=0;j<woodTypes.length;j++){roll-=woodWeights[j];if(roll<=0)return woodTypes[j]}
   return 'rootplate';
  };
- const place=(type,attempt)=>{
+ const place=(type,attempt,near=false)=>{
   const art=WILD_TYPES[type],animal=!art.radius,grounded=type==='branch'||type==='rootplate'||animal;
   const z=z0+7+hash(index,attempt,seed+801)*34,side=hash(index,attempt,seed+802)<.5?-1:1;
   const variant=hash(index,attempt,seed+808)<.5?0:1;
   const scale=(animal?1.02:.83)+hash(index,attempt,seed+805)*(animal?.32:.30),extent=art.extent*scale;
   // Animals can inhabit an open meadow without being gameplay obstacles.
-  // Other objects retain clearance from the safe trail and natural corridor.
-  const offset=animal?9.1+extent+hash(index,attempt,seed+803)*3.8:Math.max(10,Math.min(corridor(z,seed),14))+extent+1.2+hash(index,attempt,seed+803)*13;
+  // Two woody landmarks favor the visible inner shoulder; the rest scatter outward.
+  // All retain a nine-metre clearance measured from the art footprint.
+  const offset=animal?9.1+extent+hash(index,attempt,seed+803)*3.8:near?9.08+extent+hash(index,attempt,seed+803)*1.65:Math.max(10,Math.min(corridor(z,seed),14))+extent+1.2+hash(index,attempt,seed+803)*13;
   const x=route(z,seed)+side*offset;
   if(Math.abs(x)+extent>HALF-1||creekDistance(x,z,seed)<2.5+extent||Math.abs(x-route(z,seed))<9+extent||lakeAt(x,z,seed)>.08)return false;
   if(items.some(o=>Math.hypot(o.x-x,o.z-z)<(o.type==='cabin'?7.5+extent:footprint(o)+extent+.35)))return false;
@@ -200,7 +201,7 @@ export function generateChunk(index,seed){
  const seen=new Set();
  for(let attempt=0;attempt<64&&added<4;attempt++){
   const type=choose(attempt);if(seen.has(type))continue;
-  if(place(type,attempt)){seen.add(type);added++}
+  if(place(type,attempt,seen.size<2&&attempt<40)){seen.add(type);added++}
  }
  return {index,z0,items};
 }

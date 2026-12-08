@@ -3,6 +3,7 @@ import test from 'node:test';
 import {WILD_TYPES,WILD_BUILDERS,wildSupport} from '../src/alpine-wilds.js';
 import {createModels} from '../src/assets.js';
 import {generateChunk,route,lakeAt,creekDistance,scenicGround,obstacleContact,CHUNK} from '../src/world.js';
+import {planCamera} from '../src/camera.js';
 
 test('six hand-directed wildlife and deadfall families have deterministic rich near meshes and bounded LODs',()=>{
  for(const [type,build] of Object.entries(WILD_BUILDERS))for(let v=0;v<2;v++){
@@ -77,4 +78,18 @@ test('solid wood uses narrow rotated contact and wildlife remains scenery',()=>{
   assert.equal(obstacleContact(o,0,0).height,WILD_TYPES[type].height);
  }
  for(const type of ['fox','hare'])assert.equal(WILD_TYPES[type].radius,0);
+});
+
+// A dense world can still look empty if all its new props sit off-screen.
+test('inner-shoulder scenery can be seen from the narrow Classic mobile camera',()=>{
+ let wood=0,visible=0;
+ for(const seed of [7,42,1234])for(let index=0;index<68;index++)for(const o of generateChunk(index,seed).items){
+  const art=WILD_TYPES[o.type];if(!art?.radius)continue;wood++;
+  for(let dz=-35;dz<=35;dz+=5){
+   const z=o.z+dz,x=route(z,seed),m=planCamera(null,{x,z,seed,speed:15},0,390/844,null,{view:'classic'}).vp;
+   const px=o.x,py=o.y+art.height*o.scale*.5,pz=o.z,w=m[3]*px+m[7]*py+m[11]*pz+m[15];
+   if(w>0&&Math.abs((m[0]*px+m[4]*py+m[8]*pz+m[12])/w)<.96&&Math.abs((m[1]*px+m[5]*py+m[9]*pz+m[13])/w)<.96){visible++;break}
+  }
+ }
+ assert.ok(visible/wood>.25,'wood landmarks are mostly invisible on a centered mobile ride');
 });
