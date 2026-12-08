@@ -1,4 +1,5 @@
 import {PARK,KICKERS,RAIL,parkItems,local,featureLift,kickerSlope,trickPoints,trickName} from './park.js';
+import {WILD_TYPES} from './alpine-wilds.js';
 export const CHUNK=48, HALF=96, STEP=1/120;
 export const MAX_LIVES=3, RECOVERY_SECONDS=2.6, RECOVERY_DISTANCE=300;
 
@@ -80,7 +81,7 @@ export function surfaceWeights(x,z,seed){const d=x-route(z,seed),p=noise(x*.067,
 export function surface(x,z,seed){const m=surfaceWeights(x,z,seed);return m.ice>.55?'ice':m.powder>.48?'powder':'packed'}
 export function generateChunk(index,seed){
  const z0=index*CHUNK,items=[];let serial=0;
- const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:0)*scale;
+ const put=(type,x,z,scale,variant=0,rotation=null)=>{const radius=(type==='tree'?.68:type==='rock'?.79:type==='cabin'?3.0:type==='log'?2.16:type==='stump'?.43:(WILD_TYPES[type]?.radius||0))*scale;
   if(lakeAt(x,z,seed)>.08)return false;
   if(radius&&Math.abs(x-route(z,seed))-radius<=8.05)return false;
   // A visible starter glade gives a new rider time to learn the controls. It is
@@ -142,6 +143,37 @@ export function generateChunk(index,seed){
  put('lantern',route(z0+9,seed)-edgeSide*(11.2+hash(index,2,seed+177)*2),z0+9,.82,0,.08);
  if(index%4===1){const z=z0+6;put('sign',route(z,seed)-edgeSide*10.8,z,.9,0,.12)}
  for(let j=0;j<3;j++){const z=z0+11+j*14,x=route(z,seed)+Math.sin(z*.065+seed%111)*6.6;put('marker',x,z,1.2,j)}
+ // Winter ecology lives on the shoulder, not in the groomed riding line.
+ // The original placements and their IDs remain untouched. Use a bounded,
+ // independent seed stream so these additions do not move existing obstacles.
+ const footprint=o=>(WILD_TYPES[o.type]?.extent??({tree:1.55,rock:1.14,log:2.20,stump:.70,cabin:3.8,lantern:.37,snowman:.85,paver:.59,tuft:.40,marker:.55,sign:.75,cairn:.55}[o.type]||.8))*o.scale;
+ const woodland=regional(z0+CHUNK/2,[1,.40,.30,.51,.82]);
+ const weights=[
+  ['branch',.19+.21*woodland],['snag',.13+.14*woodland],['sapling',.18+.09*woodland],['rootplate',.11+.11*woodland],
+  ['fox',.09+.07*(1-woodland)],['hare',.10+.11*(1-woodland)]
+ ];
+ const sum=weights.reduce((n,e)=>n+e[1],0);
+ let added=0,animals=0;
+ for(let attempt=0;attempt<64&&added<4;attempt++){
+  const z=z0+3+hash(index,attempt,seed+801)*42,side=hash(index,attempt,seed+802)<.5?-1:1;
+  const x=route(z,seed)+side*(Math.max(10,corridor(z,seed))+2.6+hash(index,attempt,seed+803)*17);
+  let roll=hash(index,attempt,seed+804)*sum,type=weights[weights.length-1][0];
+  for(const [kind,w] of weights){roll-=w;if(roll<=0){type=kind;break}}
+  const art=WILD_TYPES[type],animal=!art.radius;
+  if(animal&&(animals||hash(index,0,seed+809)>.68))continue;
+  const scale=(animal?1.02:.83)+hash(index,attempt,seed+805)*(animal?.32:.30),extent=art.extent*scale;
+  if(Math.abs(x)+extent>HALF-1||creekDistance(x,z,seed)<2.5+extent||Math.abs(x-route(z,seed))<9+extent)continue;
+  if(items.some(o=>Math.hypot(o.x-x,o.z-z)<(o.type==='cabin'?7.5+extent:footprint(o)+extent+.35)))continue;
+  const y=height(x,z,seed);
+  const gx=height(x+1,z,seed)-height(x-1,z,seed),gz=height(x,z+1,seed)-height(x,z-1,seed);
+  // Long ground-level props follow the contour so their ends do not float.
+  const grounded=type==='branch'||type==='rootplate'||animal;
+  let rot=hash(index,attempt,seed+806)*Math.PI*2;
+  if(grounded&&Math.hypot(gx,gz)>.015)rot=Math.atan2(gz,-gx)+(hash(index,attempt,seed+807)<.5?0:Math.PI);
+  const sample=extent*.70,edge=[[Math.sin(rot)*sample,Math.cos(rot)*sample],[-Math.sin(rot)*sample,-Math.cos(rot)*sample],[Math.cos(rot)*sample*.60,-Math.sin(rot)*sample*.60],[-Math.cos(rot)*sample*.60,Math.sin(rot)*sample*.60]];
+  if(edge.some(([dx,dz])=>lakeAt(x+dx,z+dz,seed)>.05||(grounded&&Math.abs(height(x+dx,z+dz,seed)-y)>(animal?.16:.29))))continue;
+  if(put(type,x,z,scale,hash(index,attempt,seed+808)<.5?0:1,rot)){added++;if(animal)animals++}
+ }
  return {index,z0,items};
 }
 
@@ -163,6 +195,11 @@ export function obstacleContact(o,x,z){
  if(o.type==='log'){
   nz=lz-clamp(lz,-1.755*scale,1.755*scale);
   distance=Math.hypot(nx,nz)-.325*scale;height=.78*scale;
+ }else if(WILD_TYPES[o.type]?.radius){
+  const art=WILD_TYPES[o.type];
+  if(o.type==='branch')nz=lz-clamp(lz,-1.48*scale,1.48*scale);
+  else if(o.type==='rootplate')nz=lz-clamp(lz,-.60*scale,.78*scale);
+  distance=Math.hypot(nx,nz)-art.contact*scale;height=art.height*scale;
  }else if(o.type==='cabin'){
   const hx=2.24*scale,hz=2.03*scale;
   nx=lx-clamp(lx,-hx,hx);nz=lz-clamp(lz,-hz,hz);
