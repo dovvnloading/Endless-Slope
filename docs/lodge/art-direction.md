@@ -20,6 +20,18 @@ The room, exterior, rider and furniture are meshes built in [lodge-model.js](../
 - Check the fire, mantel and cat bed in daylight and at night. The lens should clear the doorframe on phones. Verify the menu, touch controls, reduced motion setting and return to the mountain.
 - Compare the interior and cutaway views. The player and furniture should stay in place when the camera changes.
 
+## Baked lighting
+
+The [baker](../../tools/lodge-bake/) projects the game's static triangles into a padded texture atlas. It traces soft shadows from the fixtures and grate, samples the open sky through the windows and calculates one diffuse bounce of lamplight and firelight. Nearby surfaces darken seams, the underside of the table and the floor around the sofa feet. The front wall and roof still block light when the cutaway camera lifts them out of view.
+
+The [lighting asset](../../assets/lodge/lighting.bin) contains the mesh signature, UV coordinates and a lossless 3072 × 2696 WebP texture. Red stores fixture light, green stores the hearth and blue stores sky exposure. These channels use a square-root encoding for fine detail in dim areas. Alpha measures how open each surface is to nearby light. The shader blends these channels with the changing fire and sky. It calculates reflections from the viewing angle and draws a separate shadow map for the two riders, cat and selected gear.
+
+### Refreshing the bake
+
+1. Push the geometry or baker change. [Bake lodge lighting](../../.github/workflows/lodge-light.yml) runs on pushes that touch the lodge model, baker or workflow. For changes to shared lighting constants, run the workflow manually on the same branch.
+2. Download the `lodge-lighting` and `lodge-lighting-report` artifacts from that run. Check the file's SHA-256 against `summary.json`, then replace `assets/lodge/lighting.bin`. The regular game build uses the checked-in file. Only the GitHub bake needs Embree and the WebP encoder.
+3. Commit the updated file with the release cache revision. The [lighting test](../../tests/lodge-light.test.mjs) checks that the triangles and emitters match the bake. The [browser review](../../tests/lodge-visual.mjs) checks the texture binding, moving shadows and the change in hearth lighting when a rider warms up.
+
 ## Materials and type
 
 The packed WebP maps in [assets/lodge](../../assets/lodge) use diffuse intensity in red and tangent-space normal X and Y in green and blue. The sources are [Rough Wood](https://polyhaven.com/a/rough_wood), [Wood Floor](https://polyhaven.com/a/wood_floor), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Brown Leather](https://polyhaven.com/a/brown_leather), [Wool Boucle](https://polyhaven.com/a/wool_boucle), [Rock Wall 08](https://polyhaven.com/a/rock_wall_08) and [Snow 02](https://polyhaven.com/a/snow_02) from [Poly Haven under CC0](https://polyhaven.com/license).

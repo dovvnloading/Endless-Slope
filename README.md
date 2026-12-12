@@ -100,7 +100,7 @@ The five regions now have distinct terrain: sheltered pine trails, broad powder 
 
 Left to its own rhythm, the mountain moves through a full day as you descend. A descent begins in the last rose light of dusk with the lanterns lit, and the first lap of the five regions rides on through moonlit meadows and an aurora over the glacial basin to a rose dawn and first light. The second runs from a golden morning through clear alpine light, a glacial afternoon and highland flurries to an amber sunset. The sun stays low, as it does in an alpine winter, so shadows are long and blue and the snow glitters.
 
-The lodge renders at display resolution. On the mountain the scene is modelled, lit and shadowed in full detail, then set onto a grid of about 380 rows with a restrained ordered dither. The overhead camera moves in whole pixels, so trees and tracks hold still instead of shimmering as you ride.
+The lodge renders at display resolution. A [baked lightmap](docs/lodge/art-direction.md#baked-lighting) holds the shadows of the furniture, soft lamplight and reflected firelight. Daylight changes through the windows, the fire flickers and the riders and tabby cast moving shadows. On the mountain the scene is modelled, lit and shadowed in full detail, then set onto a grid of about 380 rows with a restrained ordered dither. The overhead camera moves in whole pixels, so trees and tracks hold still instead of shimmering as you ride.
 
 Open Preferences to stay in one moment instead: alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
 
@@ -193,6 +193,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/rider-model.js` sculpts both riders and their gear. `src/rider.js` poses the joints for carving, walking, grabs, sitting and cabin interactions.
 - `src/lodge.js` handles entry, movement, collision, pathfinding and the two cameras.
 - `src/lodge-model.js` builds the interior and grounds. `src/lodge-renderer.js` and `src/lodge-shaders.js` draw them with material maps, firelight, shadows, steam and snow.
+- `tools/lodge-bake/` traces the room on GitHub Actions. `src/lodge-light.js` reads the resulting UVs and lighting from `assets/lodge/lighting.bin`.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
 - `src/mountain-life.js`: sparse furnished trail stops, route maps, grounded bootprints, scenic skiers and their separate track layer.
 - `src/park.js`: course chapters, feature geometry, named tricks and landing grades.
@@ -206,6 +207,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.13.0** bakes the lodge lighting on GitHub Actions. One lightmap serves base camp, refuge cabins and the cutaway, including offline visits.
 
 **0.12.0** adds a playable rider in a teal parka and berry knit cap. Swap riders at base camp to see each one up close. Both can walk, ski and snowboard with the same handling and scoring.
 
