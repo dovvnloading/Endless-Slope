@@ -4,7 +4,7 @@
 
 <img src="docs/readme/garland.png" width="513" alt="">
 
-**A cozy endless ski and snowboard game, drawn as richly lit pixel art.**<br>
+**A cozy ski and snowboard game with a walkable 3D lodge and an endless pixel-art mountain.**<br>
 Start by the fire in a lantern-lit lodge, pick a line, carve through the pines,<br>
 and stop in at a cabin when you need to warm up.
 
@@ -12,20 +12,20 @@ and stop in at a cabin when you need to warm up.
 
 No account · no install · no runtime libraries · plays offline
 
-<img src="docs/readme/basecamp.gif" width="640" alt="Base camp: a furnished lodge seen from above, with the menu on a log-framed board">
+<img src="docs/readme/lodge.png" width="800" alt="The rider arrives at a timber lodge lit by a stone fireplace">
 
-<sub>Base camp. The cat likes to be said hello to.</sub>
+<sub>The warmest spot in the lodge belongs to the cat.</sub>
 
 </div>
 
 <table>
 <tr>
 <td width="50%"><img src="docs/readme/descent.gif" alt="Carving downhill at dusk between snow-laden firs and lanterns"></td>
-<td width="50%"><img src="docs/readme/cabin.gif" alt="Stepping into a refuge cabin: fire, cocoa and a cat"></td>
+<td width="50%"><img src="docs/readme/lodge-cutaway.png" alt="The lodge, its reading nook and the snowy path to the bridge"></td>
 </tr>
 <tr>
 <td align="center"><sub>The descent begins in the last rose light of dusk.</sub></td>
-<td align="center"><sub>Ride up to a cabin and step inside.</sub></td>
+<td align="center"><sub>Press Q to lift the roof and see the whole room.</sub></td>
 </tr>
 </table>
 
@@ -78,9 +78,11 @@ The course board names the next feature and shows the next medal target. Results
 
 ### <img src="docs/readme/icon-cabin.png" width="34" align="top" alt=""> Come in from the cold
 
-Base camp is a lodge. The menus hang beside its rooms on log-framed boards, seen from above with the roof lifted away: a fire, two sofas, a supper table, a small tree with its lights on, and a cat. Select the picture to say hello to the cat. Outside, a cobbled path runs between lanterns to a footbridge over the creek.
+Select **Walk around** at base camp, or start walking with **WASD** or the **arrow keys**. Drag to look around and use the wheel to zoom. Press **E** beside an object to use it. You can also click a spot on the floor or select the cat, mug, fire, gear or door to walk there. **Q** switches between the room and a cutaway looking down on the lodge and creek. **Esc** opens the menu.
 
-Refuge cabins stand beside the trail in every region, at the end of a path of stepping stones and lanterns. Ride near one and its door is offered: press **E**, select the prompt, or glide slowly onto the porch to walk in. The descent waits exactly where you left it. Inside you can warm up by the fire, which restores one missing chance, drink some cocoa for a little style, say hello to the cat, or swap between skis and snowboard. **Head back out** or **Escape** returns you to the porch, pointed downhill at a gentle pace. Each cabin can be visited once per descent.
+On a touchscreen, tap to walk or interact. Drag on the left to move and on the right to look around. On a gamepad, use the sticks to walk and look, then press the south button to interact.
+
+On the mountain, follow the lanterns to a refuge. Press **E** when you see the door prompt, tap it or glide gently onto the porch. Your descent waits while you explore. Warm up to restore one missing chance, drink cocoa for 60 style points, pet the cat or change gear. Use the door to resume the ride, or choose **Head back out** in the refuge menu. Each refuge is available once per descent.
 
 ### <img src="docs/readme/icon-heart.png" width="34" align="top" alt=""> A little room to recover
 
@@ -96,7 +98,7 @@ The five regions now have distinct terrain: sheltered pine trails, broad powder 
 
 Left to its own rhythm, the mountain moves through a full day as you descend. A descent begins in the last rose light of dusk with the lanterns lit, and the first lap of the five regions rides on through moonlit meadows and an aurora over the glacial basin to a rose dawn and first light. The second runs from a golden morning through clear alpine light, a glacial afternoon and highland flurries to an amber sunset. The sun stays low, as it does in an alpine winter, so shadows are long and blue and the snow glitters.
 
-The picture is pixel art. The scene is modelled, lit and shadowed in full detail, then set onto a grid of about 380 rows with a restrained ordered dither. The overhead camera moves in whole pixels, so trees and tracks hold still instead of shimmering as you ride.
+The lodge renders at display resolution. On the mountain the scene is modelled, lit and shadowed in full detail, then set onto a grid of about 380 rows with a restrained ordered dither. The overhead camera moves in whole pixels, so trees and tracks hold still instead of shimmering as you ride.
 
 Open Preferences to stay in one moment instead: alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
 
@@ -104,7 +106,7 @@ Lens character controls optical bloom, warm halation, subtle flare, soft focus a
 
 ### <img src="docs/readme/icon-sound.png" width="34" align="top" alt=""> Sound and score
 
-Endless Slope has an original instrumental score and a full layer of recorded sound. Base camp has a calm piano and strings theme. Endless and Daily descents alternate between two flowing downtempo pieces, and Zen has its own beatless ambient piece. Pieces crossfade when you change mode and loop seamlessly on long runs. Pausing softens the music instead of stopping it.
+Endless Slope has an original instrumental score and a full layer of recorded sound. Base camp has a calm piano and strings theme. The fire crackles louder as you walk closer. Endless and Daily descents alternate between two flowing downtempo pieces, and Zen has its own beatless ambient piece. Pieces crossfade when you change mode and loop seamlessly on long runs. Pausing softens the music instead of stopping it.
 
 On the slope, wind and air rush build with speed and tuck. Your edge sounds different on packed snow, fresh powder, and ice. Jumps, landings, spins, close calls, trail markers, stumbles, braking, new regions, and photographs each have their own sounds. Consecutive trail markers climb a small scale. Most sounds have several takes, so they vary from one moment to the next.
 
@@ -185,8 +187,10 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/camera.js`: steady Alpine perspective and Classic orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/sculpt.js`: a small modelling kit of smooth surfaces (balls, rounded blocks, lathes, limbs, rings, ropes) with normals taken from their own shape.
-- `src/scenery.js`, `src/assets.js` and `src/rider.js`: firs, boulders and deadfall; cabins, lanterns, markers and the snowman; the articulated rider and equipment.
-- `src/lodge.js`: the lodge at base camp and inside every refuge: its rooms and grounds, camera, lamps and sprites, and the rules for stepping in from the trail.
+- `src/scenery.js` and `src/assets.js` model the forest, granite, cabins, lanterns and markers.
+- `src/rider-model.js` sculpts the rider and kit. `src/rider.js` poses the joints for carving, walking, grabs and cabin interactions.
+- `src/lodge.js` handles entry, movement, collision, pathfinding and the two cameras.
+- `src/lodge-model.js` builds the interior and grounds. `src/lodge-renderer.js` and `src/lodge-shaders.js` draw them with material maps, firelight, shadows, steam and snow.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
 - `src/mountain-life.js`: sparse furnished trail stops, route maps, grounded bootprints, scenic skiers and their separate track layer.
 - `src/park.js`: course chapters, feature geometry, named tricks and landing grades.
@@ -195,11 +199,13 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/app.js`: input, game states, sound scenes, persistence, and interface integration.
 - `assets/audio/`: the score (`music/`) and sound effects (`sfx/`), encoded as MP3.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
-- `styles.css`: the lodge interface. It is laid out on its own canvas with container queries and scaled so one art pixel covers a whole number of screen pixels, the same size as a pixel of the picture.
+- `styles.css` lays out the lodge controls at screen resolution and scales the pixel-art interface on the mountain.
 - `assets/ui/`: the interface art (frames, buttons, icons, decorations and the sign) and the Hearth pixel typeface. Frames and buttons are nine-slices whose edges repeat rather than stretch.
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.11.0 — Whispering Pines** puts the rider inside a walkable lodge at base camp and at each refuge. A new articulated rider wears a quilted red parka, knitted cap and canvas pack. The camera follows on foot or lifts above the rafters. The lodge materials, fonts and fire audio work offline.
 
 **0.10.1** keeps the desktop keyboard guide specific to the selected mode, correcting an overlap caught in the live deployment photograph. Browser and live-site checks now explicitly verify the appropriate guide. The complete offline shell receives the correction as a new release.
 
@@ -233,7 +239,7 @@ The interface art in `assets/ui/` was painted with an image model from written d
 
 ## <img src="docs/readme/icon-leaf.png" width="34" align="top" alt=""> License
 
-Source is licensed under **AGPL-3.0**; see [LICENSE](LICENSE). No third-party art assets are bundled. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.
+The source is licensed under [AGPL-3.0](LICENSE). The lodge uses [CC0 materials from Poly Haven](https://polyhaven.com/license) and the OFL fonts Cinzel and DM Sans. See the [lodge art notes](docs/lodge/art-direction.md) for the individual sources, licenses and concept frames. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.
 
 <div align="center">
 <img src="docs/readme/snowman.png" width="64" alt=""> <img src="docs/readme/cat.png" width="114" alt=""> <img src="docs/readme/cocoa.png" width="54" alt="">
