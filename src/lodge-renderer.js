@@ -1,6 +1,7 @@
 import {clamp,hash} from './world.js';
 import {firelight,lodgeCamera,targets,projectPoint,floorPoint,COMPANION,walker} from './lodge.js';
 import {createLodge} from './lodge-model.js';
+import {SHELL,FIRE,lampData,readLighting} from './lodge-light.js';
 import {poseWalking,poseSeated,IDENTITY3} from './rider.js';
 import {lookAt,mul,ortho,norm,cross,sub} from './math.js';
 import {houseVert,houseFrag,depthFrag,fleckVert,fleckFrag,quadVert,blurFrag,finishFrag} from './lodge-shaders.js';
@@ -30,6 +31,33 @@ async function texture(g,url,wrap=g.REPEAT){
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,wrap);
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,wrap);
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);
+ return id;
+}
+
+async function lightmap(g,buffer,parts,meshes){
+ const bake=readLighting(buffer,parts);
+ // These four independent transport channels are data, not a colour with
+ // transparency. Never let the browser multiply the lighting by occlusion.
+ const image=await createImageBitmap(new Blob([bake.image],{type:'image/webp'}),{
+  colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'none'
+ });
+ const id=g.createTexture();
+ try{
+  if(image.width!==bake.width||image.height!==bake.height)throw Error('Invalid lightmap dimensions');
+  g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,id);
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,image);
+  // Each island has edge padding for bilinear sampling. Generating mips
+  // across unrelated islands would pull light through walls at a distance.
+  for(const filter of [g.TEXTURE_MAG_FILTER,g.TEXTURE_MIN_FILTER])g.texParameteri(g.TEXTURE_2D,filter,g.LINEAR);
+  for(const axis of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,axis,g.CLAMP_TO_EDGE);
+ }finally{image.close()}
+ for(const key of SHELL){
+  g.bindVertexArray(meshes[key].vao);
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER,bake.uv[key],g.STATIC_DRAW);
+  g.enableVertexAttribArray(5);g.vertexAttribPointer(5,2,g.UNSIGNED_SHORT,true,0,0);
+ }
+ g.bindVertexArray(null);
  return id;
 }
 
@@ -82,8 +110,8 @@ export class LodgeRenderer{
   this.blur=program(g,quadVert,blurFrag);
   this.finish=program(g,quadVert,finishFrag);
   this.noise=turbulence(g);
-  this.shadow=target(g,1536,1536,false,true);
-  this.light=mul(ortho(18,16,.1,25),lookAt([.76,11,-1.7],[0,0,0],[0,0,-1]));
+  this.shadow=target(g,1024,1024,false,true);
+  this.light=mul(ortho(14,11,.1,25),lookAt([.76,11,-1.7],[0,0,0],[0,0,-1]));
   this.points=new Float32Array(1536*8);
   this.quad=geometry(g,new Float32Array([-1,-1,1,-1,-1,1,1,1]),[2]);
   this.instances=g.createBuffer();
@@ -96,13 +124,18 @@ export class LodgeRenderer{
   this.screen=g.createVertexArray();g.bindVertexArray(null);
  }
  async load(){
+  const lighting=fetch(new URL('../assets/lodge/lighting.bin',import.meta.url)).then(response=>{
+   if(!response.ok)throw Error('Could not load lodge lighting: '+response.status);
+   return response.arrayBuffer();
+  });
   const textures=Promise.all(imageFiles.map(name=>texture(this.g,new URL(`../assets/lodge/${name}.webp`,import.meta.url))));
   const {parts,lights,halos}=createLodge();
   this.halos=halos;
   this.parts={};
   for(const [key,mesh] of Object.entries(parts))this.parts[key]=geometry(this.g,mesh,[3,3,3,1]);
-  this.lamps=new Float32Array(lights.slice(0,24).flatMap(([x,y,z,w,r])=>[x,y,z,w*r*.236]));
-  this.g.bindVertexArray(null);this.maps=await textures;
+  this.lamps=lampData(lights);
+  this.g.bindVertexArray(null);
+  [this.maps,this.lightmap]=await Promise.all([textures,lighting.then(bytes=>lightmap(this.g,bytes,parts,this.parts))]);
  }
  resize(w,h){
   if(this.scene?.w===w&&this.scene?.h===h)return;
@@ -130,12 +163,14 @@ export class LodgeRenderer{
   g.useProgram(shader.p);g.uniformMatrix4fv(u.uVP,false,vp);
   const place=(pos,m=IDENTITY3)=>{g.uniform3fv(u.uBase,pos);g.uniformMatrix3fv(u.uTransform,false,m)};
   const draw=mesh=>{g.bindVertexArray(mesh.vao);g.drawArrays(g.TRIANGLES,0,mesh.count)};
-  if(!shadow)g.uniform1i(u.uRider,0);
-  place(zero);draw(parts.interior);
-  if(!room.overhead){
-   draw(parts.front);if(!shadow)draw(parts.roof);
+  if(!shadow){
+   g.uniform1i(u.uRider,0);
+   g.uniform1i(u.uBaked,1);
+   place(zero);draw(parts.interior);
+   if(!room.overhead){draw(parts.front);draw(parts.roof)}
+   g.uniform1i(u.uBaked,0);
+   draw(parts.ground);
   }
-  if(!shadow)draw(parts.ground);
   const breath=.004*Math.sin(t*2.2);
   place([1.625,.32+breath,-2.836],yawPose(-.236,1+breath));draw(parts.cat);
   place([2.27,.022,4.137],yawPose(Math.PI,1));draw(parts[room.gear]);
@@ -226,8 +261,10 @@ export class LodgeRenderer{
   g.useProgram(this.house.p);
   this.maps.forEach((tex,i)=>bind(tex,i,u['u'+maps[i]]));
   bind(this.shadow.z,7,u.uShadow);
+  bind(this.lightmap,8,u.uLightmap);
   g.uniform3fv(u.uEye,cam.eye);
   g.uniform3f(u.uFoot,player.x,0,player.z);
+  g.uniform4fv(u.uHearth,FIRE);
   g.uniform4fv(u['uLamp[0]'],this.lamps);g.uniform1i(u.uCount,this.lamps.length/4);
   g.uniform1f(u.uTime,time);g.uniform1f(u.uFire,light);
   g.uniformMatrix4fv(u.uLight,false,this.light);
@@ -244,7 +281,7 @@ export class LodgeRenderer{
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,w,h);
   const f=this.finish.u;
   g.useProgram(this.finish.p);bind(this.scene.rgb,0,f.uImage);bind(this.b.rgb,1,f.uBloom);
-  bind(this.scene.z,2,f.uDepth);g.uniform2f(f.uSize,w,h);g.uniform1f(f.uFx,fx?lens:0.);
+  g.uniform2f(f.uSize,w,h);g.uniform1f(f.uFx,fx?lens:0.);
   g.drawArrays(g.TRIANGLES,0,3);
   g.bindVertexArray(null);g.activeTexture(g.TEXTURE0);
  }

@@ -43,8 +43,36 @@ try{
     const canvas=document.querySelector('#scene'),renderer=new Renderer(canvas,{quality:spec.quality,fx:true,lens:.45,reduced:true});
     await renderer.prepareLodge();
     const visit={id:'review',time:12,player:walker(),overhead:false,walking:false,gear:spec.gear,weather:weatherAt(0,1234,null,spec),hearts:[]};
-    renderer.renderRoom(visit,0);
-    const g=renderer.gl,rgba=new Uint8Array(canvas.width*canvas.height*4);
+    const {gl:g,lodge}=renderer;
+    // Inspect actual draws. A static mesh can look correct yet still be
+    // submitted to the shadow pass on every frame.
+    const casters=new Set(),draws=['drawArrays','drawArraysInstanced'];
+    let sampled=false,stoneRed=0;
+    function inspectDraw(){
+     const shader=g.getParameter(g.CURRENT_PROGRAM),vao=g.getParameter(g.VERTEX_ARRAY_BINDING);
+     if(shader===lodge.depth.p)casters.add(vao);
+     if(shader!==lodge.house.p||vao!==lodge.parts.interior.vao)return;
+     const active=g.getParameter(g.ACTIVE_TEXTURE);
+     g.activeTexture(g.TEXTURE0+g.getUniform(shader,lodge.house.u.uLightmap));
+     sampled=g.isTexture(lodge.lightmap)&&g.getParameter(g.TEXTURE_BINDING_2D)===lodge.lightmap;
+     g.activeTexture(active);
+     if(spec.name==='cabin-night-desktop'){
+      // Sample the right stone jamb before flame particles and bloom.
+      const [u,v]=projectPoint(lodge.camera,[1.16,.78,-3.61]),patch=new Uint8Array(12*12*4);
+      g.readPixels(Math.floor(u*canvas.width)-6,Math.floor((1-v)*canvas.height)-6,12,12,g.RGBA,g.UNSIGNED_BYTE,patch);
+      stoneRed=0;
+      for(let i=0;i<patch.length;i+=4)stoneRed+=patch[i];
+     }
+    }
+    function inspectRoom(){
+     for(const method of draws){
+      const draw=g[method].bind(g);
+      g[method]=(...args)=>{draw(...args);inspectDraw()};
+     }
+     try{renderer.renderRoom(visit,0)}finally{for(const method of draws)delete g[method]}
+    }
+    inspectRoom();
+    const rgba=new Uint8Array(canvas.width*canvas.height*4);
     g.bindFramebuffer(g.FRAMEBUFFER,null);g.readPixels(0,0,canvas.width,canvas.height,g.RGBA,g.UNSIGNED_BYTE,rgba);
     const error=g.getError(),lost=g.isContextLost();
     let lo=255,hi=0,hash=2166136261;
@@ -75,13 +103,22 @@ try{
     const bootY=png.height*projectPoint(renderer.lodge.camera,[x,0,z+.23])[1];
     const sleeveX=png.width*projectPoint(renderer.lodge.camera,[x-.37,1.19,z+.16])[0];
     const report={bootY,sleeveX,flames,inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
+    report.sampledLightmap=sampled;
+    report.staticCasters=['interior','front','roof','ground'].filter(key=>casters.has(lodge.parts[key].vao));
+    report.liveShadows=[lodge.parts.cat,lodge.parts[visit.gear],lodge.riders.male.get('torso'),lodge.riders.female.get('seated-torso')].every(mesh=>casters.has(mesh.vao));
     if(spec.name==='cabin-night-desktop'){
+     report.stoneRed=stoneRed;
+     visit.warmed=true;
+     inspectRoom();
+     report.warmStoneRed=stoneRed;
+     report.warmError=g.getError();
+     report.angles={warmed:canvas.toDataURL('image/png').split(',')[1]};
+     visit.warmed=false;
      renderer.renderRoom({...visit,walking:true,overhead:true},0);
      report.cutaway=canvas.toDataURL('image/png').split(',')[1];
      report.cutawayError=g.getError();
      // Normal orbit / zoom camera with both seating bays visible. Keep
      // front and side views so clothing, joints and upholstery can be reviewed.
-     report.angles={};
      for(const [label,x,z,yaw,orbit,zoom,rider='male'] of [
       ['rider',-.68,1.117,.25,.03,1.95],
       ['female-rider',-.68,1.117,.25,.03,1.95,'female'],
@@ -116,6 +153,9 @@ try{
    assert.equal(result.error,0,spec.name+' WebGL error');
    assert.equal(result.lost,false,spec.name+' WebGL context lost');
    assert.ok(result.inRoom,spec.name+' uses its own render pipeline');
+   assert.ok(result.sampledLightmap,spec.name+' interior samples the baked lightmap');
+   assert.deepEqual(result.staticCasters,[],spec.name+' static geometry stays out of the live shadow pass');
+   assert.ok(result.liveShadows,spec.name+' both riders, cat and gear cast live shadows');
    assert.ok(result.fire>0,spec.name+' has live hearth lighting');
    assert.equal(result.width,spec.width);assert.equal(result.height,spec.height);
    assert.ok(result.contrast>35,spec.name+' must not be a blank frame');
@@ -126,6 +166,8 @@ try{
     await writeFile('artifacts/cabin-cutaway.png',Buffer.from(cutaway,'base64'));
     assert.equal(result.angleError,0,'walking camera renders cleanly');
     for(const [label,data] of Object.entries(angles))await writeFile('artifacts/cabin-'+label+'.png',Buffer.from(data,'base64'));
+    assert.equal(result.warmError,0,'warming the room renders cleanly');
+    assert.ok(result.warmStoneRed>result.stoneRed,'the same hearth stones brighten after warming up with reduced motion');
     assert.equal(result.downhillError,0,'leaving the room restores downhill rendering');
     assert.equal(result.roomExposureAfterExit,0);assert.equal(result.roomMaterialAfterExit,0);
     assert.equal(result.mountainAfterExit,1,'mountain material active on descent');

@@ -5,11 +5,13 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 color;
 layout(location=3) in float material;
+layout(location=5) in vec2 lightUV;
 uniform mat4 uVP;
 uniform vec3 uBase;
 uniform mat3 uTransform;
 uniform bool uRider;
 out vec3 vP,vN,vColor,vLocal;
+out vec2 vLightUV;
 flat out int vM;
 void main(){
  vP=uBase+uTransform*position;
@@ -17,6 +19,7 @@ void main(){
  vec3 scale2=vec3(dot(uTransform[0],uTransform[0]),dot(uTransform[1],uTransform[1]),dot(uTransform[2],uTransform[2]));
  vN=uTransform*(normal/max(scale2,vec3(.0001)));
  vLocal=position;
+ vLightUV=lightUV;
  vColor=color;
  vM=uRider?17:int(material+.5);
  gl_Position=uVP*vec4(vP,1.);
@@ -28,6 +31,10 @@ export const houseFrag=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 vP,vN,vColor,vLocal;
+in vec2 vLightUV;
+uniform highp sampler2D uLightmap;
+uniform bool uBaked;
+uniform vec4 uHearth;
 flat in int vM;
 uniform vec3 uEye;
 uniform vec4 uWeather;
@@ -155,36 +162,61 @@ void main(){
  c*=c;
  float day=uWeather.x;
  vec3 sky=mix(vec3(.096,.17,.385),vec3(.74,.881,1.14),day);
- vec3 ambient=vec3(.162,.092,.068)+vec3(.051,.052,.054)*max(n.y,0.);
+ vec3 warm=vec3(1.,.55,.288),ember=vec3(1.,.322,.083);
  float outdoors=smoothstep(6.49,6.93,abs(p.x));
  outdoors=max(outdoors,smoothstep(4.63,5.04,abs(p.z)));
- if(vM==8||vM==15)outdoors=1.;
- if(vM==20)outdoors=1.;
+ if(vM==8||vM==15||vM==20)outdoors=1.;
  float sun=dot(n,normalize(vec3(-.32,.85,.49)));
  float visibility=shadow(p+.027*n);
- // Sky fill entering through real window openings.
- float glass=exp(-.35*max(0.,6.6-abs(p.x)))*smoothstep(-3.8,0.,p.z);
- glass+=exp(-.62*max(0.,4.6+p.z))*smoothstep(2.6,5.2,abs(p.x));
- ambient+=sky*(.024+.21*glass)*(.51+.48*abs(n.x));
- ambient=mix(ambient,sky*(.36+.39*max(n.y,0.)+.38*max(sun,0.)),outdoors);
- vec3 light=ambient*(.544+.456*visibility);
- vec3 spec=vec3(0.);
- vec3 warm=vec3(1.,.55,.288);
- // Diffuse and glossy response to the grate, candles and warm practicals.
- for(int i=-1;i<24;i++){
-  if(i>=uCount)break;
-  vec4 L=i<0?vec4(0.,.81,-3.44,4.28*uFire):uLamp[i];
-  vec3 d=L.xyz-p;float d2=dot(d,d);
-  if(d2>37.)continue;
-  vec3 l=d*inversesqrt(d2+.0001);
-  float facing=dot(n,l);
-  vec3 radiance=(i<0?vec3(1.,.322,.083):warm)*L.w/(.38+d2);
-  radiance*=1.-smoothstep(19.,37.,d2);
-  if(i<0)radiance*=smoothstep(-4.52,-3.41,p.z)*(.19+.81*smoothstep(-.76,.17,l.z*-1.));
-  float vis=mix(.32,1.,visibility);
-  light+=radiance*vis*(max(facing,0.)+.119);
-  float h=max(0.,dot(normalize(l+view),n));
-  spec+=radiance*max(facing,0.)*pow(h,mix(136.,7.,rough))*polish*vis;
+ vec3 ambient=vec3(.162,.092,.068)+vec3(.051,.052,.054)*max(n.y,0.);
+ vec3 light,spec=vec3(0.);
+ if(uBaked){
+  // Linear irradiance is stored per emitter group. The last channel
+  // measures how much of the nearby hemisphere is unobstructed.
+  vec4 map=texture(uLightmap,vLightUV);
+  vec3 energy=map.rgb*map.rgb*vec3(6.,12.,1.);
+  float access=max(0.,(map.a*255.-1.)/254.);
+  float contact=mix(.115,1.,access);
+  vec3 fixture=warm*energy.r;
+  vec3 fire=ember*energy.g*uFire;
+  // Keep relief from the fine normal maps as well as view-dependent
+  // reflections. The large-scale diffuse lobes are already in the bake.
+  vec3 key=normalize(vec3(0.,2.954,-.506)-p);
+  vec3 grate=normalize(uHearth.xyz-p);
+  vec3 detail=n-normalize(vN);
+  float keyGrain=clamp(dot(key,detail),-.43,.39);
+  float fireGrain=clamp(dot(grate,detail),-.43,.39);
+  vec3 fill=ambient*contact+sky*(.022*contact+.73*energy.b);
+  fill=mix(fill,sky*(.36+.39*max(n.y,0.)+.38*max(sun,0.))*contact,outdoors);
+  light=fill*(.544+.456*visibility);
+  light+=(fixture*(1.07+keyGrain)+fire*(1.04+fireGrain))*(.32+.68*visibility);
+  float power=mix(136.,7.,rough);
+  float lampGlint=pow(max(0.,dot(normalize(key+view),n)),power);
+  float fireGlint=pow(max(0.,dot(normalize(grate+view),n)),power);
+  spec=(fixture*lampGlint+fire*fireGlint)*polish*visibility;
+ }else{
+  // Riders, the tabby, the gear rack contents and exterior can move or
+  // change. Evaluate their lighting at their actual world positions.
+  float glass=exp(-.35*max(0.,6.6-abs(p.x)))*smoothstep(-3.8,0.,p.z);
+  glass+=exp(-.62*max(0.,4.6+p.z))*smoothstep(2.6,5.2,abs(p.x));
+  ambient+=sky*(.024+.21*glass)*(.51+.48*abs(n.x));
+  ambient=mix(ambient,sky*(.36+.39*max(n.y,0.)+.38*max(sun,0.)),outdoors);
+  light=ambient*(.544+.456*visibility);
+  for(int i=-1;i<24;i++){
+   if(i>=uCount)break;
+   vec4 L=i<0?uHearth:uLamp[i];
+   vec3 d=L.xyz-p;float d2=dot(d,d);
+   if(d2>37.)continue;
+   vec3 l=d*inversesqrt(d2+.0001);
+   float facing=dot(n,l);
+   vec3 radiance=(i<0?ember*uFire:warm)*L.w/(.38+d2);
+   radiance*=1.-smoothstep(19.,37.,d2);
+   if(i<0)radiance*=smoothstep(-4.52,-3.41,p.z)*(.19+.81*smoothstep(-.76,.17,l.z*-1.));
+   float vis=mix(.32,1.,visibility);
+   light+=radiance*vis*(max(facing,0.)+.119);
+   float h=max(0.,dot(normalize(l+view),n));
+   spec+=radiance*max(facing,0.)*pow(h,mix(136.,7.,rough))*polish*vis;
+  }
  }
  float contact=length((p.xz-uFoot.xz)*vec2(1.28,1.));
  float foot=mix(1.,.33+.67*smoothstep(.045,.637,contact),1.-smoothstep(.06,.219,p.y));
@@ -193,15 +225,6 @@ void main(){
  float rim=square(1.-max(.0,dot(n,view)));
  spec+=sky*(polish*.27*rim)*(.26+.54*step(.01,n.y));
  vec3 linear=(diffuse+spec)*foot;
- if(vM==3||vM==9){
-  // Broad penumbrae where light from the windows meets the furniture.
-  vec2 sofa=max(abs(vec2(abs(p.x)-2.42,p.z+.50))-vec2(.51,1.43),0.);
-  vec2 table=max(abs(vec2(p.x,p.z+.52))-vec2(.741,.37),0.);
-  vec2 dining=max(abs(vec2(p.x-4.89,p.z+.38))-vec2(.859,1.11),0.);
-  float shade=min(length(sofa),min(length(table),length(dining)));
-  shade=min(shade,min(6.524-abs(p.x),4.551-abs(p.z)));
-  linear*=mix(.312,1.,smoothstep(-.064,.433,shade));
- }
  if(vM==18)linear+=vec3(.118,.062,.027)*rim;
  if(vM==5){
   // A broad amber reflection rolls over the leather as the camera turns.
@@ -316,17 +339,15 @@ void main(){
  fragColor=vec4(sum/weight,1.);
 }`;
 
-// Fine contact shade in the joins, wide glow for the fire and lanterns,
-// and an antialiased finish at the actual display size.
+// Contact occlusion is in the lightmap. Only the view-dependent glow
+// and anti-aliasing need a screen pass.
 export const finishFrag=`#version 300 es
 precision highp float;
 in vec2 v;
 uniform sampler2D uImage,uBloom;
-uniform highp sampler2D uDepth;
 uniform vec2 uSize;
 uniform float uFx;
 out vec4 fragColor;
-float zAt(vec2 st){return .043/(1.-texture(uDepth,st).r*(1.-.043/125.));}
 void main(){
  vec2 inv=1./uSize;
  vec4 scene=texture(uImage,v);
@@ -338,22 +359,6 @@ void main(){
  vec2 tangent=vec2(-grad.y,grad.x)/(length(grad)+.0001)*inv;
  vec3 aa=.5*(texture(uImage,v+tangent*.69).rgb+texture(uImage,v-tangent*.69).rgb);
  c=mix(c,aa,smoothstep(.082,.36,length(grad))*.64);
- float z=zAt(v);
- if(z<23.){
-  float occ=0.;
-  float radius=clamp(.185*uSize.y/z,4.,58.);
-  float spin=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;
-  for(int i=0;i<8;i++){
-   float a=spin+float(i)*2.4;
-   vec2 delta=vec2(cos(a),sin(a))*(.11+.111*float(i))*radius*inv;
-   float x=z-zAt(v+delta),y=z-zAt(v-delta);
-   float r=length(delta)*z+.001;
-   float fx=smoothstep(.007,r+.008,x)*(1.-smoothstep(.14,.71,abs(x)));
-   float fy=smoothstep(.007,r+.008,y)*(1.-smoothstep(.14,.71,abs(y)));
-   occ+=(fx+fy)*smoothstep(.002,.348*r+.025,x+y);
-  }
-  c*=1.-min(.48,occ*.068)*(1.-scene.a);
- }
  vec3 glow=texture(uBloom,v).rgb;
  c+=glow*(.25+.52*uFx)*(1.-.6*c);
  c*=1.-(.24+.25*uFx)*dot(v-.5,v-.5);

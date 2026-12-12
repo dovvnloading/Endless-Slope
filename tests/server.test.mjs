@@ -20,6 +20,8 @@ test('development server serves runtime files only, refuses repository data and 
   const head=await fetch(url+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');assert.equal(head.headers.get('content-length'),'5');
   assert.equal((await fetch(url+'/',{method:'POST'})).status,405);
   assert.throws(()=>runtimePath('/%ZZ'));
+  assert.equal(runtimePath('/assets/lodge/lighting.bin'),'/assets/lodge/lighting.bin');
+  assert.equal(runtimePath('/assets/lodge/scene.bin'),null);
   // Interface art and its typeface are runtime files; nothing else under assets/ui is.
   for(const path of ['/assets/ui/logo.png','/assets/ui/btn-amber.png','/assets/ui/hearth-display.woff2','/assets/lodge/rough-wood.webp','/assets/lodge/cinzel.woff2'])assert.equal(runtimePath(path),path);
   for(const path of ['/assets/ui/notes.txt','/assets/ui/../../package.json','/assets/ui/Logo.PNG','/assets/ui/x/logo.png','/assets/lodge/draft.png','/assets/lodge/draft/source.webp'])assert.equal(runtimePath(path),null,path);

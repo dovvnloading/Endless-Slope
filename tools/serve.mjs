@@ -5,7 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
-const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js','/release.json','/LICENSE','/assets/lodge/cinzel-license.txt','/assets/lodge/dm-sans-license.txt']);
+const PUBLIC=new Set(['/index.html','/styles.css','/favicon.svg','/manifest.webmanifest','/sw.js','/release.json','/LICENSE','/assets/lodge/cinzel-license.txt','/assets/lodge/dm-sans-license.txt','/assets/lodge/lighting.bin']);
 const MIME={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg','.woff2':'font/woff2'};
 export function runtimePath(pathname){
  const path=decodeURIComponent(pathname);

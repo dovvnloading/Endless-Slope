@@ -1,8 +1,8 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.12.0';
+const CACHE='endless-slope-0.13.0';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./manifest.webmanifest',
  './assets/lodge/cinzel-license.txt','./assets/lodge/dm-sans-license.txt',
- './src/lodge-model.js','./src/lodge-renderer.js','./src/lodge-shaders.js',
+ './src/lodge-model.js','./src/lodge-renderer.js','./src/lodge-shaders.js','./src/lodge-light.js','./assets/lodge/lighting.bin',
  './assets/lodge/rough-wood.webp','./assets/lodge/wood-floor.webp','./assets/lodge/rock-boulder-dry.webp','./assets/lodge/brown-leather.webp',
  './assets/lodge/wool-boucle.webp','./assets/lodge/rock-wall-08.webp','./assets/lodge/snow-02.webp','./assets/lodge/cinzel.woff2','./assets/lodge/dm-sans.woff2',
  './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/post.js','./src/world.js','./src/scenery.js','./src/alpine-wilds.js','./src/mountain-life.js','./src/sculpt.js','./src/lodge.js','./src/rider.js','./src/rider-model.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./src/park.js','./src/park-progress.js','./src/park-ui.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
