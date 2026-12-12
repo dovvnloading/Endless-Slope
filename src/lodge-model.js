@@ -1,6 +1,7 @@
 // A timber-frame refuge constructed in metres. Every object has a back,
 // thickness and a footprint. Cutaway mode lifts only the canopy.
-import {Sculpt,hex,blend} from './sculpt.js';
+import {Sculpt,hex} from './sculpt.js';
+import {spruce} from './scenery.js';
 import {hash} from './world.js';
 import {SOFAS,TABLE_Z,WALL_X,WALL_Z} from './lodge.js';
 
@@ -195,13 +196,13 @@ function hearth(b){
    b.box((a+c)*.5,2.078+i*.299,-4.113,c-a-.008,.291,.81+.098*rnd(i,j+38),tint('a18f7d',.74+.4*rnd(i+63,j)),rock,.045);
   }
  }
- b.box(0,1.045,-3.68,1.75,.139,.15,IRON,iron,.01);
+ b.box(0,1.278,-3.694,1.749,.066,.128,IRON,iron,.008);
  for(let i=-5;i<=5;i++)b.rod([i*.143,.33,-4.36],[i*.143,.335,-3.65],.018,IRON,iron);
  for(let i=-1;i<=1;i+=2){
   b.rod([i*.667,.17,-3.67],[i*.667,.45,-3.67],.035,IRON,iron);
   b.ball([i*.667,.47,-3.67],.053,GOLD,brass);
  }
- for(let i=0;i<54;i++)b.ball([(rnd(i,1)-.5)*1.49,.21+rnd(i,2)*.066,-3.91+rnd(i,3)*.44],[.071,.041,.06],i%3?'843523':'ff4817',i%3?rock:coal,6);
+ for(let i=0;i<54;i++)b.ball([(rnd(i,1)-.5)*1.49,.21+rnd(i,2)*.066,-3.91+rnd(i,3)*.44],[.071,.041,.06],i%5?'4e3026':'bd3616',i%5?rock:coal,6);
  for(const [x,y,v,z] of [[.61,.405,.38,-4.10],[.57,.405,.42,-3.86],[.51,.388,.625,-3.78]]){
   b.rod([-x,y,z],[x,v,z+.02],.098,'40201a',wood,.102,13);
   for(let i=0;i<10;i++){
@@ -279,9 +280,25 @@ function sofa(b,count){
   b.soft([x,.581,0],[.313,.62,1.054],c,leather,.456);
   b.rod([x,.878,-.342],[x,.878,.462],.162,c,leather,.169,18);
   b.ring([x,.877,.465],.151,.009,'c17a52',leather,[0,0,1]);
-  for(let i=0;i<14;i++)b.ball([x+.132*cos(i*TAU/14),.873+.13*sin(i*TAU/14),.579],.012,GOLD,brass,5);
+  for(let i=0;i<14;i++)b.ball([x+.132*cos(i*TAU/14),.873+.13*sin(i*TAU/14),.466],.012,GOLD,brass,5);
   b.soft([side*(w*.5-.382),.896,.084],[.676,.634,.287],side<0?'a63026':'eee0bb',side<0?plaid:wool,.584,
     (p,d)=>[p[0]+side*d[1]*.077,p[1]+.073*d[0]*side,p[2]-.101*d[1]-.024*cos(d[0]*6)]);
+ }
+}
+// A wool throw drapes across the rolled arm. Rows follow its profile
+// from the seat over the rail and down to the loose tassels.
+function blanket(b){
+ const path=[[.688,.67],[.901,.716],[1.134,.841],[1.215,1.013],[1.348,1.075],[1.478,1.069],[1.587,.963],[1.625,.761],[1.651,.44],[1.657,.269]];
+ function fold(u,j){
+  const [x,y]=path[j],wave=.024*sin(39*u)+.021*cos(23*u);
+  return [x+wave*.735,y+wave+.041*cos(6*u),-.298+.748*u+.031*sin(j*.73)];
+ }
+ b.mesh(new Sculpt().surface(42,path.length-1,(u,v,i,j)=>({
+  p:fold(u,j),out:j>=6?[1,.1,0]:[-.11,1,0],c:tint(IVORY,.86+.094*cos(i*.983))
+ }),{wrap:false}),wool);
+ for(let i=0;i<36;i++){
+  const p=fold(i/35,path.length-1);
+  b.rod(p,[p[0]+.014,p[1]-.067-rnd(i)*.05,p[2]],.007,IVORY,wool,.005,4);
  }
 }
 function lowTable(b){
@@ -422,24 +439,20 @@ function entrance(b){
 }
 function tabby(b){
  // Body curled to meet the striped tail. The head rests on the paws.
- b.ball([.078,.198,0],[.404,.196,.291],'c27439',wool,22);
- for(let i=0;i<8;i++){
-  const a=(i/7-.5)*.89;
-  b.ball([.078+a*.405,.202,0],[.022,.2*Math.sqrt(1-a*a),.294*Math.sqrt(1-a*a)],'89411c',wool,10);
- }
+ b.ball([.078,.198,0],[.404,.196,.291],'c88041',18,26);
  for(const s of [-1,1]){
-  b.ball([-.316+s*.061,.099,.238],[.091,.05,.074],IVORY,wool);
-  b.rod([-.226+s*.094,.319,.159],[-.226+s*.128,.473,.132],.075,'b46b36',wool,.005);
+  b.ball([-.316+s*.061,.099,.238],[.091,.05,.074],IVORY,18);
+  b.rod([-.226+s*.094,.319,.159],[-.226+s*.128,.473,.132],.075,'b46b36',18,.005);
  }
- b.ball([-.249,.248,.154],[.184,.161,.174],'d78c4c',wool,18);
+ b.ball([-.249,.248,.154],[.184,.161,.174],'d78c4c',18,18);
  for(const s of [-1,1]){
-  b.ball([-.253+.042*s,.197,.307],[.059,.044,.04],IVORY,wool);
+  b.ball([-.253+.042*s,.197,.307],[.059,.044,.04],IVORY,18);
   b.cord([[-.25+s*.098,.248,.296],[-.25+s*.067,.24,.314],[-.25+s*.032,.251,.319]],.005,DARK,0);
   for(let k=0;k<3;k++)b.rod([-.241+s*.058,.203-.009*k,.347],[-.247+s*.203,.224-.027*k,.345],.0017,IVORY,0,.001,4);
  }
  b.ball([-.254,.219,.347],[.026,.014,.015],'5e3326',0);
  const path=Array.from({length:23},(_,i)=>[.433*cos(i*.116),.116,.316*sin(i*.116)]);
- b.mesh(new Sculpt().rope(path,.056,null,{paint:t=>t>.89?hex(IVORY):hex(Math.floor(t*13)%2?'c77937':'894523')}),wool);
+ b.mesh(new Sculpt().rope(path,.056,null,{paint:t=>t>.89?hex(IVORY):hex(Math.floor(t*13)%2?'c77937':'894523')}),18);
 }
 function kit(b,ski){
  for(const i of ski?[-1,1]:[0]){
@@ -462,11 +475,16 @@ function grounds(b){
   b.box(side*3.87,1.45,4.72,5.86,.194,.491,WHITE,snow,.071);
   for(let i=0;i<2;i++){
    const x=side*(2.3+i*2.88);
-   b.box(x,.797,4.912,1.862,1.042,.069,'ffb464',bulb);
+   b.box(x,.797,4.912,1.862,1.042,.069,'ffb464',19);
+   b.box(x,.208,4.986,2.039,.126,.346,CEDAR,wood,.014);
+   b.box(x,.295,5.083,2.015,.079,.176,WHITE,snow,.036);
+   for(const i of [-1,1])b.box(x+i*1.026,.664,4.915,.119,1.382,.142,WALNUT,post);
    for(let k=-2;k<=2;k++)b.box(x+k*.469,.797,4.974,.057,1.235,.106,WALNUT,post);
    for(const y of [.274,.837,1.32])b.box(x,y,4.97,1.96,.074,.094,WALNUT);
    b.glow([x,.806,5.04],1.82,.172);
   }
+  b.box(side*1.121,1.007,4.983,.317,.094,.277,WALNUT);
+  lantern(b,side*1.121,1.053,4.991,.707,false);
   b.local([side*1.18,0,4.72],side>0?1.1:-1.1,()=>{
    b.box(0,.829,0,.906,1.713,.105,OAK,post);
    for(const y of [.231,1.431])b.box(0,y,.014,.921,.114,.152,WALNUT);
@@ -488,6 +506,14 @@ function grounds(b){
   b.rod([s*1.18,.344,8.13],[s*1.18,.344,11.36],.082,WALNUT,wood);
   b.rod([s*1.18,.401,8.13],[s*1.18,.401,11.36],.049,WHITE,snow);
  }
+ // Slatted sled with curled steel runners, left beside the trail.
+ b.local([-3.552,-.456,6.83],-.62,()=>{
+  for(const s of [-1,1]){
+   b.cord([[s*.281,.03,-.742],[s*.281,.03,.59],[s*.281,.083,.754],[s*.281,.207,.801],[s*.281,.293,.741]],.031,'952e29',iron);
+   for(const k of [-1,1])b.box(s*.267,.186,k*.49,.062,.31,.082,CEDAR,post);
+  }
+  for(let i=-2;i<=2;i++)b.box(i*.125,.337,0,.111,.061,1.427,CEDAR,wood,.01);
+ });
  b.local([4.193,-.509,6.71],-.4,()=>{
   b.ball([0,.48,0],.57,WHITE,snow,16);b.ball([0,1.257,0],.376,WHITE,snow,14);
   b.ring([0,.934,0],.266,.069,'af2121',plaid);
@@ -500,18 +526,18 @@ function grounds(b){
   const a=TAU*i/64,r=23+9*rnd(i),h=6+rnd(i,3)*11;
   b.turnWood([r*cos(a),-1,r*sin(a)],[[6,0],[4,h*.4],[2,h*.81],[0,h]],'9db0ce',snow,[0,1,0],6);
  }
- for(let i=0;i<65;i++){
-  const a=TAU*i*.381966,r=8.9+rnd(i,74)*9,x=r*cos(a),z=r*sin(a);
-  if(z>4&&Math.abs(x)<7.6)continue;
-  const h=5+rnd(i,88)*6;
-  b.rod([x,-.57,z],[x,h-.44,z],.177,WALNUT,post,.042);
-  for(let k=0;k<9;k++){
-   const w=(1-k*.098)*h*.21,y=h*(k*.091+.093);
-   const profile=[[0,.28],[w,0],[w*.744,.46],[0,1.34]];
-   b.mesh(new Sculpt().lathe(profile,'17332e',{base:[x,y,z],around:13,shape:(a,j)=>[1+.151*sin(6*a+k),j===1?.194*cos(5*a+k):0]}),leaf);
-   b.mesh(new Sculpt().lathe([[0,.213],[w*.932,.138],[w*.742,.492],[0,1.43]],WHITE,{base:[x,y,z],around:13,shape:(a,j)=>[1+.151*sin(6*a+k),j===1?.201*cos(5*a+k):0]}),snow);
-  }
+ const pines=[0,1,2,3,4,5].map(i=>spruce(i,true));
+ for(let i=0;i<97;i++){
+  const a=TAU*i*.381966,r=8.881+rnd(i,74)*10.8,x=r*cos(a),z=r*sin(a);
+  if(z>4&&Math.abs(x)<9.36)continue;
+  const scale=1.025+rnd(i,88)*.94;
+  const s=new Sculpt();s.place(pines[i%6],[x,-.551,z],i*1.731,scale);
+  b.mesh(s,20);
  }
+ // The stack projects above the back wall and carries its own snow cap.
+ b.box(0,5.406,-4.166,2.212,.172,1.145,'5c4538',rock,.044);
+ b.box(0,5.533,-4.166,2.26,.147,1.221,WHITE,snow,.07);
+ for(const x of [-.47,.47])b.turnWood([x,5.496,-4.14],[[.204,0],[.176,.206],[.201,.23],[.201,.302],[.135,.302],[.135,.196],[0,.184]],IRON,iron);
 }
 function canopy(b){
  for(const side of [-1,1]){
@@ -553,7 +579,7 @@ export function createLodge(){
  // Concealed hooks keep the strands clear of the chimney.
  for(const s of [-1,1])garland(b,t=>[s*(1.48+t*4.975),3.41-.346*sin(t*PI),-4.211],43,false);
  hearth(b);tree(b);
- for(const x of SOFAS)b.local([x,0,-.50],-Math.sign(x)*PI/2,()=>sofa(b,3));
+ for(const x of SOFAS)b.local([x,0,-.50],-Math.sign(x)*PI/2,()=>{sofa(b,3);if(x<0)blanket(b)});
  lowTable(b);sleepingNook(b);kitchen(b);
  b.soft([1.63,.167,-2.83],[1.196,.33,.869],'e6c291',wool,.613);
  b.light([4.91,2.18,-.286],1.364,4.751);

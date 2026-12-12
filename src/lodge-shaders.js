@@ -47,24 +47,33 @@ float shadow(vec3 p){
  return .2*(texture(uShadow,s)+texture(uShadow,s+vec3(k,0.))+texture(uShadow,s-vec3(k,0.))
     +texture(uShadow,s+vec3(k.y,-k.x,0.))+texture(uShadow,s+vec3(-k.y,k.x,0.)));
 }
-// A woven field of stepped diamonds, small stars and multiple guard borders.
+// Indigo rosettes, faded madder and nested vine borders on a worn rug.
+float motif(vec2 p,float n){
+ float radius=length(p),angle=atan(p.y,p.x+.000001);
+ return radius-.041*cos(n*angle);
+}
 vec3 weave(vec2 p){
  vec2 a=abs(p/vec2(2.82,2.457));
  float border=min(1.-a.x,1.-a.y);
- vec2 tile=abs(fract(p*vec2(1.7,1.96)+.5)-.5);
- float d=tile.x+tile.y,h=max(tile.x,tile.y);
- vec3 red=vec3(.55,.105,.073),blue=vec3(.114,.177,.209),gold=vec3(.883,.619,.337);
- vec3 c=mix(red,blue*.774,step(.44,d));
- if(d<.34&&h>.222)c=gold;
- if(abs(d-.271)<.021||abs(d-.50)<.017||h<.083)c=gold;
- if(h<.18&&d>.16&&d<.24)c=blue;
- if(border<.155)c=mix(blue,red,step(.31,h));
- if(border<.143&&border>.061&&abs(d-.461)<.085)c=gold;
- if(abs(border-.162)<.009||abs(border-.031)<.01||abs(border-.048)<.004)c=gold;
- float center=dot(abs(p),vec2(.684,.874));
- if(center<1.13)c=mix(blue,c,.27);
- if(abs(center-1.11)<.031||abs(center-1.20)<.018)c=gold;
- return c;
+ vec3 red=vec3(.431,.171,.129),blue=vec3(.179,.205,.201),flax=vec3(.684,.493,.343);
+ vec2 cell=p*vec2(1.59,1.824);
+ vec2 tile=fract(cell+.5)-.5;
+ float d=motif(tile,8.),fine=motif(fract(cell*2.)-.5,4.);
+ vec3 c=mix(red,blue,.42*smoothstep(.245,.291,d));
+ c=mix(c,blue,(1.-smoothstep(.17,.23,d)));
+ c=mix(c,flax,.63*(1.-smoothstep(.014,.029,abs(d-.16))));
+ c=mix(c,flax,.57*(1.-smoothstep(.008,.036,abs(fine-.194))));
+ c=mix(c,flax,.49*(1.-smoothstep(.02,.07,length(tile))));
+ float center=motif(p*vec2(.76,.89),12.);
+ if(center<1.06)c=mix(blue,c,.30+.16*sin(46.*center));
+ if(abs(center-1.09)<.025||abs(center-1.19)<.021)c=flax*.79;
+ if(border<.173){
+  float rep=fract((a.y>a.x?p.x:p.y)*3.5)-.5;
+  c=mix(blue,red,step(.37,abs(rep))*.77);
+  if(abs(border-.094-.02*cos(rep*6.28))<.009||motif(vec2(rep,(border-.09)*6.),6.)<.156)c=flax*.83;
+  if(abs(border-.152)<.007||abs(border-.036)<.009||abs(border-.018)<.004)c=flax;
+ }
+ return mix(c,vec3(.43,.24,.189),.16+.11*cos(p.x*6.)*sin(p.y*7.));
 }
 vec3 coat(vec3 c){
  vec3 x=max(c-.004,vec3(0.));
@@ -99,12 +108,29 @@ void main(){
  }else if(vM==8){
   uv=st*.23;tex=texture(uSnow,uv).rgb;bump=.57;
  }else if(vM==9){
-  uv=st*2.;c=weave(p.xz+vec2(0.,.52));tex=texture(uHide,uv).rgb;bump=.29;
+  uv=st*1.56;c=weave(p.xz+vec2(0.,.52));tex=texture(uHide,uv).rgb;bump=.29;
  }else if(vM==10||vM==16){
   rough=.28;polish=vM==10?.66:.26;
   uv=st*1.67;tex=texture(uHide,uv).rgb;bump=.088;
+ }else if(vM==18){
+  uv=st*vec2(6.,2.3);tex=texture(uHide,uv);
+  float band=sin(p.x*56.+p.z*6.+sin(p.y*9.)*2.);
+  if(p.x>1.51&&p.y>.516&&p.z<-2.68)c*=1.-.41*smoothstep(.57,.995,band);
+  bump=.71;
+ }else if(vM==19){
+  vec2 glass=vec2(p.x*4.1,p.y*6.7);
+  float edge=pow(abs(sin(glass.x))*.67+abs(cos(glass.y))*.33,4.);
+  c=vec3(.832,.513,.286)*(.54+.36*edge);
+  c*=.73+.20*sin(p.x*31.+sin(p.y*7.));
+  c+=vec3(.68,.42,.227)*smoothstep(.331,.85,p.y);
+  fragColor=vec4(c,.295*edge);return;
+ }else if(vM==20){
+  float needles=texture(uWood,st*.654).x;
+  float cap=smoothstep(.445,.76,n.y+needles*.29-.121);
+  c=mix(c,vec3(.71,.839,.941),cap)*(.77+.37*needles);
+  uv=st*.367;tex=texture(uRock,uv);bump=.82;
  }else if(vM==14||vM==17){
-  uv=st*3.1;tex=texture(uTartan,uv).rgb;tex.r=mix(.50,tex.r,vM==14?.34:.105);bump=.34;
+  uv=st*3.1;tex=texture(uTartan,uv).rgb;tex.r=mix(.50,tex.r,vM==14?.137:.039);bump=.193;
  }else if(vM==15){
   uv=p.xz*.31+vec2(.023,.075)*uTime;
   tex=texture(uRock,uv).rgb;polish=.76;rough=.25;
@@ -125,6 +151,7 @@ void main(){
  float outdoors=smoothstep(6.49,6.93,abs(p.x));
  outdoors=max(outdoors,smoothstep(4.63,5.04,abs(p.z)));
  if(vM==8||vM==15)outdoors=1.;
+ if(vM==20)outdoors=1.;
  float sun=dot(n,normalize(vec3(-.32,.85,.49)));
  float visibility=shadow(p+.027*n);
  // Sky fill entering through real window openings.
@@ -134,7 +161,7 @@ void main(){
  ambient=mix(ambient,sky*(.36+.39*max(n.y,0.)+.38*max(sun,0.)),outdoors);
  vec3 light=ambient*(.544+.456*visibility);
  vec3 spec=vec3(0.);
- vec3 warm=vec3(1.,.474,.181);
+ vec3 warm=vec3(1.,.55,.288);
  // Diffuse and glossy response to the grate, candles and warm practicals.
  for(int i=-1;i<24;i++){
   if(i>=uCount)break;
@@ -146,7 +173,7 @@ void main(){
   vec3 radiance=(i<0?vec3(1.,.322,.083):warm)*L.w/(.38+d2);
   radiance*=1.-smoothstep(19.,37.,d2);
   if(i<0)radiance*=smoothstep(-4.52,-3.41,p.z)*(.19+.81*smoothstep(-.76,.17,l.z*-1.));
-  float vis=mix(.56,1.,visibility);
+  float vis=mix(.32,1.,visibility);
   light+=radiance*vis*(max(facing,0.)+.119);
   float h=max(0.,dot(normalize(l+view),n));
   spec+=radiance*max(facing,0.)*pow(h,mix(136.,7.,rough))*polish*vis;
@@ -158,6 +185,17 @@ void main(){
  float rim=square(1.-max(.0,dot(n,view)));
  spec+=sky*(polish*.27*rim)*(.26+.54*step(.01,n.y));
  vec3 linear=(diffuse+spec)*foot;
+ if(vM==3||vM==9){
+  // Broad penumbrae where light from the windows meets the furniture.
+  vec2 sofa=max(abs(vec2(abs(p.x)-2.42,p.z+.50))-vec2(.51,1.43),0.);
+  vec2 table=max(abs(vec2(p.x,p.z+.52))-vec2(.741,.37),0.);
+  vec2 dining=max(abs(vec2(p.x-4.89,p.z+.38))-vec2(.859,1.11),0.);
+  float shade=min(length(sofa),min(length(table),length(dining)));
+  shade=min(shade,min(6.524-abs(p.x),4.551-abs(p.z)));
+  linear*=mix(.312,1.,smoothstep(-.064,.433,shade));
+ }
+ if(vM==18)linear+=vec3(.118,.062,.027)*rim;
+ if(vM==5)linear*=vec3(.891,.933,.981);
  if(vM==14||vM==17)linear+=warm*rim*.025;
  if(vM==15)linear+=sky*(.185+.125*sin(p.z*21.+uTime*1.43));
  if(vM==8)linear*=.838;
@@ -165,7 +203,8 @@ void main(){
  if(vM==17)linear*=1.145;
  float fog=smoothstep(8.,38.,distToEye)*outdoors;
  linear=mix(linear,sky*.52,fog*.79);
- vec3 rgb=coat(linear*.838);
+ vec3 rgb=coat(linear*.815);
+ rgb=mix(vec3(dot(rgb,vec3(.265,.66,.075))),rgb,.899);
  fragColor=vec4(rgb,smoothstep(1.06,2.82,max(max(linear.r,linear.g),linear.b))*.52);
 }`;
 export const fleckVert=`#version 300 es
