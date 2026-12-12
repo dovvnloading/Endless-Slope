@@ -12,7 +12,7 @@ and stop in at a cabin when you need to warm up.
 
 No account · no install · no runtime libraries · plays offline
 
-<img src="docs/readme/lodge.png" width="800" alt="The rider arrives at a timber lodge lit by a stone fireplace">
+<img src="docs/readme/lodge.png" width="800" alt="Two riders and a sleeping tabby by the fire at base camp">
 
 <sub>The warmest spot in the lodge belongs to the cat.</sub>
 
@@ -37,7 +37,9 @@ Built with native WebGL 2. Use a current browser with WebGL 2 enabled. Settings 
 
 ## <img src="docs/readme/icon-mountain.png" width="34" align="top" alt=""> How to play
 
-Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then select a descent:
+Pick **Male** or **Female** at base camp. The rider facing you is yours to play. Your companion takes the sofa by the cat, both here and at refuges along the trail. The game remembers your choice on this device.
+
+Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then select a descent.
 
 - **Begin descent:** ride for distance and style, collect trail markers, and avoid trees and rocks.
 - **Zen descent:** explore the mountain without ending the run on a collision.
@@ -188,7 +190,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/sculpt.js`: a small modelling kit of smooth surfaces (balls, rounded blocks, lathes, limbs, rings, ropes) with normals taken from their own shape.
 - `src/scenery.js` and `src/assets.js` model the forest, granite, cabins, lanterns and markers.
-- `src/rider-model.js` sculpts the rider and kit. `src/rider.js` poses the joints for carving, walking, grabs and cabin interactions.
+- `src/rider-model.js` sculpts both riders and their gear. `src/rider.js` poses the joints for carving, walking, grabs, sitting and cabin interactions.
 - `src/lodge.js` handles entry, movement, collision, pathfinding and the two cameras.
 - `src/lodge-model.js` builds the interior and grounds. `src/lodge-renderer.js` and `src/lodge-shaders.js` draw them with material maps, firelight, shadows, steam and snow.
 - `src/chunk-stream.js` and `src/terrain.worker.js`: bounded terrain prefetch in a module worker with a deterministic synchronous fallback.
@@ -204,6 +206,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the Hearth typeface: glyph bitmaps and the script that builds the three font files.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.12.0** adds a playable rider in a teal parka and berry knit cap. Swap riders at base camp to see each one up close. Both can walk, ski and snowboard with the same handling and scoring.
 
 **0.11.0 — Whispering Pines** puts the rider inside a walkable lodge at base camp and at each refuge. A new articulated rider wears a quilted red parka, knitted cap and canvas pack. The camera follows on foot or lifts above the rafters. The lodge materials, fonts and fire audio work offline.
 

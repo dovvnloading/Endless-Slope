@@ -35,8 +35,9 @@ test('contoured gear and helmet remain finite and use sloped surfaces',()=>{
 });
 
 test('rider meshes and joints stay valid in boots, on skis and on a board',()=>{
- const parts=createRiderParts();
- for(const mesh of parts.values())validate(mesh);
+ const parts=createRiderParts(),female=createRiderParts({rider:'female'});
+ for(const model of [parts,female])for(const mesh of model.values())validate(mesh);
+ assert.deepEqual([...parts.keys()],[...female.keys()]);
  for(const gear of ['ski','board'])for(const edge of [-.9,0,.9]){
   const pose=poseRider({edge,gear,air:0,time:.55,tuck:.87,land:0});
   const feet=pose.filter(p=>p.key==='boot'),hips=pose.filter(p=>p.key==='thigh').map(p=>p.offset.map((value,i)=>value+.43*p.matrix[3+i]));

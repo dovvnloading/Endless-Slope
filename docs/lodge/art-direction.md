@@ -2,7 +2,9 @@
 
 ![The rider wearing a knitted cap, raised goggles and a quilted parka beside the hearth](../readme/rider.png)
 
-The [entrance view](../readme/lodge.png), [cutaway](../readme/lodge-cutaway.png) and rider portrait above are unedited WebGL frames from the [game's visual review](../../tests/lodge-visual.mjs).
+![Rider in a teal parka with chestnut braids and a patterned knit hat](../readme/female-rider.png)
+
+The [entrance view](../readme/lodge.png), [cutaway](../readme/lodge-cutaway.png) and both rider portraits above are unedited WebGL frames from the [game's visual review](../../tests/lodge-visual.mjs).
 
 ## In the game
 
@@ -12,6 +14,7 @@ The room, exterior, rider and furniture are meshes built in [lodge-model.js](../
 
 ## Review in play
 
+- Switch riders at base camp. Check that the active rider faces the camera and the other sits on the far cushion with boots on the footstool. Both riders and the cat should fit in the phone portrait.
 - Approach a cabin and enter. The run waits while the rider walks in the room. Walk around both sofas, use the hearth, meet the cat and return to the slope.
 - Turn towards the rider. Check the boot contact, knee bends and silhouette. Inspect the chair cushion and the folds over the sofa arm from both sides.
 - Check the fire, mantel and cat bed in daylight and at night. The lens should clear the doorframe on phones. Verify the menu, touch controls, reduced motion setting and return to the mountain.

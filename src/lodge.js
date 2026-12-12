@@ -140,6 +140,11 @@ const cameraBlocks=[
 export function lodgeCamera(width,height,room,cssHeight=height){
  const p=room.player,aspect=width>0&&height>0?width/height:1;
  const menu=!room.walking,stack=menu&&aspect<=1.1,wide=menu&&!stack;
+ // Allow for the menu's minimum control sizes in CSS pixels, even on a
+ // high-density screen. At tablet widths the left rail crowds the rider.
+ const compact=clamp((670-cssHeight)/100,0,1);
+ const tablet=wide?clamp((1.5-aspect)/.4,0,1):0;
+ const narrow=wide?clamp((760-aspect*cssHeight)/220,0,1):0;
  let eye,aim,fov;
  if(room.overhead){
   const dist=Math.max(19.4,(wide?22:17.4)/aspect);
@@ -171,17 +176,19 @@ export function lodgeCamera(width,height,room,cssHeight=height){
   if(menu){
    // Look across the hearth on phones to include the far sofa and the cat.
    const portrait=clamp((.83-aspect)/.27,0,1);
-   eye=[.04-1.43*portrait,2.32,4.22-.04*portrait];aim=[.075*portrait,1.26,-.52];
-   fov=clamp(1.045*Math.pow(1.68/aspect,.26+.05*portrait),.84,1.46+.13*portrait);
+   eye=[.04-1.28*portrait,2.32,4.22-.04*portrait];aim=[.075*portrait,1.26,-.52];
+   // Leave room above a stacked title for the boots. In landscape, widen
+   // the view as we pan so the other rider stays inside the right edge.
+   const minimum=stack?1.345+.23*clamp((1020-cssHeight)/370,0,1)+.105*compact:1.035;
+   const fit=Math.min(1.045*Math.pow(1.68/aspect,.26+.05*portrait),1.46+.13*portrait);
+   fov=Math.max(minimum,fit)+.115*tablet+.19*narrow;
   }else{
    fov=clamp(.98*Math.pow(1.68/aspect,.26),.84,1.46);
   }
  }
  const projection=perspective(fov,aspect,.043,125);
- // The compact menu still needs room for full-size touch controls.
- // Use CSS height so a high-density phone gets the same framing.
- const compact=clamp((670-cssHeight)/100,0,1);
- projection[8]=wide?-.263:0;projection[9]=stack?-.522-.15*compact:0;
+ projection[8]=wide?-.263-.094*tablet-.08*narrow:0;
+ projection[9]=stack?-.522-.128*compact:0;
  const vp=mul(projection,lookAt(eye,aim,[0,1,0]));
  return {vp,eye,aim,inv:invert(vp),aspect,near:.043};
 }
