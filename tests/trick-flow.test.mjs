@@ -54,8 +54,13 @@ test('grabs require a continuous hold, choose equipment-specific names, and reac
   const side=name==='Melon'||name==='Japan'?-1:1;
   const rig=poseRider({gear,air:2,edge:0,tuck:1,land:0,time:1,grabBlend:1,grabCurrent:name});
   const arm=rig.filter(p=>p.key==='forearm')[side===-1?0:1],hand=arm.offset.map((v,i)=>v+arm.matrix[3+i]*.325);
-  const target=name==='Tail grab'?[gear==='ski'?.20:0,.20,-.72]:gear==='ski'?[side*.20,.22,.04]:[side===-1?.23:-.23,.22,side===-1?.20:-.12];
-  assert.ok(Math.hypot(...hand.map((v,i)=>v-target[i]))<1e-6,'the mitten meets the selected edge or tail');
+  // Compare in deck coordinates. The deck comes up to meet the hand.
+  const ski=gear==='ski',deck=rig.find(p=>ski?p.key==='skis'&&p.half===(side+1)/2:p.key==='board');
+  const [x,y,z]=[0,3,6].map(k=>hand.reduce((sum,v,i)=>sum+(v-deck.offset[i])*deck.matrix[k+i],0));
+  assert.ok(y>.055&&y<.115,'the mitten is within a palm radius of the topsheet');
+  if(name==='Tail grab')assert.ok(z<-.68&&z>-.79&&Math.abs(x-(ski?.2:0))<.04);
+  else if(ski)assert.ok(x*side>.2&&x*side<.27&&side*z>.30&&side*z<.46,'outside edge clear of the binding');
+  else assert.ok(x*side>.15&&x*side<.19&&Math.abs(z)<.15,'between bindings, Indy toe-side and Melon heel-side');
   assert.ok(rig.every(p=>[...p.offset,...p.matrix].every(Number.isFinite)));
  }
 });

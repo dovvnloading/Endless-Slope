@@ -3,6 +3,7 @@ import {createModels} from './assets.js';
 import {WILD_TYPES} from './alpine-wilds.js';
 import {mountainGuests,mountainTracks} from './mountain-life.js';
 import {createRiderParts,poseRider,poseLodgeGuest,IDENTITY3} from './rider.js';
+import {placeOnSlope,slopeFrame,pressure,RIDER_SCALE,SKI_CENTRE,BOARD_EDGE} from './riding.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm,cross,dot,invert} from './math.js';
 import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
@@ -254,15 +255,26 @@ export class Renderer{
   const rnd=Math.random;
   const spawn=(x,y,z,vx,vy,vz,life,size,kind)=>{if(ps.length<cap)ps.push({x,y,z,vx,vy,vz,life,max:life,size,kind,turn:rnd()*6.283})};
   if(active&&dt>0){
-   const steer=Math.abs(run.edge||run.turn),s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice',speed=run.speed/29;
-   const h=run.heading,side=Math.sign(run.edge||run.turn)||1;let n=run.air>0?0:Math.ceil((3+steer*15)*(pow?1.60:ice?.47:1)*(.45+speed)*dt*60);
-   const landing=events.includes('land')||events.includes('trick'),burst=landing?70:events.includes('crash')?130:events.includes('stumble')?85:0;n=Math.ceil((n+burst)*(this.reduced?.40:1));
+   const {edge,skid,brake,speed}=pressure(run),ski=run.gear==='ski';
+   const steer=Math.abs(edge),s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice';
+   const h=run.heading+skid,c=Math.cos(h),sn=Math.sin(h),side=Math.sign(edge)||1;
+   const landing=events.includes('land')||events.includes('trick');
+   const burst=landing?54:events.includes('crash')?110:events.includes('stumble')?68:0;
+   const rate=(.45+steer*7+brake*9)*(pow?1.65:ice?.32:1)*(.16+speed)*dt*60;
+   const n=run.air>0||run.grind||run.lift>0?0:Math.floor((rate+burst)*(this.reduced?.40:1)+rnd());
    for(let i=0;i<n;i++){
-    const fan=(rnd()*.9+.1),lateral=(steer>.18?-side:rnd()>.5?1:-1),spread=rnd(),x=run.x+Math.cos(h)*lateral*(.16+spread*.30)-Math.sin(h)*.4,z=run.z-Math.sin(h)*lateral*(.16+spread*.30)-Math.cos(h)*.44;
-    // Most of the spray is fine powder; every few grains a slow cloud lifts
-    // behind it, and now and then one crystal catches the light.
-    const dust=!ice&&(i%4===0),glint=!dust&&i%9===5,vy=ice?.65+rnd()*1.8:1.2+rnd()*3.1+steer*1.7+(landing?1.8:0),v=(1.2+fan*5.7)*(steer*.8+.45),back=1.4+speed*3.0;
-    spawn(x,height(x,z,run.seed)+.20,z,lateral*Math.cos(h)*v-Math.sin(h)*back,vy,-lateral*Math.sin(h)*v-Math.cos(h)*back,dust?1.0+rnd()*1.1:glint?.5+rnd()*.5:.38+rnd()*.62,dust?.26+rnd()*.34:glint?.07+rnd()*.06:ice?.045+rnd()*.06:.07+rnd()*.13,dust?'dust':glint?'glint':ice?'ice':'powder');
+    // The loaded outside ski throws the stronger plume. A board strips
+    // powder along a single engaged edge and fans it out across the skid.
+    const contact=rnd()>.5+(burst?0:.45*steer)?side:-side;
+    const lateral=burst||steer<.1?contact:-side;
+    const across=RIDER_SCALE*(ski?contact*SKI_CENTRE:BOARD_EDGE*(steer>.1?side:contact));
+    const back=RIDER_SCALE*(.64-rnd()*(.36+.61*brake));
+    const x=run.x+c*across-sn*back,z=run.z-sn*across-c*back;
+    const dust=!ice&&rnd()<(pow?.32:.13),glint=!dust&&rnd()<.09;
+    const force=(.15+.78*steer+.57*brake+.72*!!burst)*(.42+.68*speed);
+    const vy=(.44+rnd()*1.95)*(.47+force)*(ice?.53:1);
+    const v=(1+rnd()*4.4)*force,trail=.5+speed*1.4;
+    spawn(x,height(x,z,run.seed)+.105,z,lateral*c*v-sn*trail,vy,-lateral*sn*v-c*trail,dust?.61+rnd()*.77:.27+rnd()*.53,dust?.18+rnd()*.23:ice?.036+rnd()*.045:.055+rnd()*.092,dust?'dust':glint?'glint':ice?'ice':'powder');
    }
    // A close pass shakes the snow from the nearest bough.
    if(events.includes('near')&&!this.reduced){
@@ -337,7 +349,8 @@ export class Renderer{
    {centre:[lookX,cy+31,lookZ-190],span:560,toward:520,depth:900}
   ].slice(0,alpine?2:1).map((c,i)=>({...c,size:this.shadows[i].size,matrix:lightMatrix(sun,c.centre,c.span,c.toward,c.depth,this.shadows[i].size)}));
   const riderMeshes=this.riders[this.rider];
-  const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+(run.lift||0)+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
+  const slope=slopeFrame(run),pose=placeOnSlope(poseRider(run,{reduced:this.reduced}),slope);
+  const riderInstance=new Float32Array([run.x,slope.y,run.z,RIDER_SCALE,slope.c,slope.s,1,0]);
   for(const m of riderMeshes.values())m.instances(riderInstance);
   const scene=(prog,shadow=0)=>{
    if(alpine&&shadow!==1){
@@ -349,7 +362,12 @@ export class Renderer{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
    for(const m of this.guestMeshes.values())m.draw();
-   for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);riderMeshes.get(part.key).draw()}
+   for(const part of pose){
+    g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);
+    const mesh=riderMeshes.get(part.key);
+    if(part.half===undefined)mesh.draw();
+    else mesh.draw(part.half*mesh.count/2,mesh.count/2);
+   }
   };
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
   const fog=alpine?.0007+.0021*weather.fog:.0010+.0050*weather.fog;

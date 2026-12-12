@@ -109,7 +109,7 @@ export function bootPrint(){
 let guestParts;
 export function mountainGuest(variant=0){
  guestParts??=createRiderParts({guest:true});
- const pose=poseRider({gear:'ski',edge:0,turn:0,air:0,tuck:.28,land:0,time:0}),out=[];
+ const pose=poseRider({gear:'ski',edge:0,turn:0,air:0,tuck:.28,land:0,time:0},{guest:true}),out=[];
  for(const part of pose){
   const verts=guestParts.get(part.key),m=part.matrix,o=part.offset;
   for(let i=0;i<verts.length;i+=9){

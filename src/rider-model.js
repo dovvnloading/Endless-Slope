@@ -158,7 +158,7 @@ function boot(s,{reinforcement}){
 
 // Rounded jaw, raised cheeks, low brows and a high wool cap. The back
 // of the head is sculpted as well since it faces the descent camera.
-function head(s,female,{hat,reinforcement,piping}){
+function head(s,female,{hat}){
  const pink=hex(female?'de6a5e':flush),skin=female?'e8a47a':face;
  cut(s,[
   [.008,.071,.075],[.026,.101,.122,.015],[.055,.139,.134,.03],[.103,.17,.162,.027],
@@ -211,6 +211,8 @@ function head(s,female,{hat,reinforcement,piping}){
   const tuft=.008*cos(41*d[0]+15*d[2])*sin(35*d[1]+5);
   return [x+d[0]*tuft,y+d[1]*tuft,z+d[2]*tuft];
  });
+}
+function goggles(s,{reinforcement,piping}){
  // Leather tabs and a curved double lens follow the brim.
  cut(s,[[.291,.223,.239],[.299,.232,.248],[.314,.234,.249],[.325,.231,.248],[.347,.226,.243],[.354,.22,.239]],reinforcement,40,
   ([x,y,z],c,a,j)=>[[x,y+.035*cos(a),z-.025],j===2?piping:c]);
@@ -343,21 +345,133 @@ function guestClothing(put){
  put('eyes',s=>panel(s,[0,.207,.169],[.334,.086,.093],ocean,.52,null,10,4));
  put('scarf',s=>trim(s,[[0,0,0],[0,0,-.223],[.012,-.073,-.443]],.043,ivory,6));
 }
-export function createRiderParts({guest=false,rider='male'}={}){
- const female=!guest&&rider==='female',kit=female?spruce:ember;
- const deck=female?hex(kit.hat):DECK,tips=female?hex(kit.flap):CORAL;
- const map=new Map(),put=(key,fn)=>{const s=new Sculpt();fn(s);map.set(key,s.finish())};
- // A rounded deck with lifted tips and two bindings.
+// Sweep a steel edge, sidewall and printed laminate along the same curve.
+// The loaded waist has a slight camber. Both contact lines sit on y=0.
+function runningSurface(s,kit,x){
+ const ski=x!==0,waist=ski?.060:.170;
+ const field=kit===ember?DECK:hex(kit.hat),tip=kit===ember?CORAL:hex(kit.flap);
+ const dark=hex(kit.reinforcement),metal=hex('c8dae1');
+ for(const sign of [-1,1]){
+  const nose=sign>0,contact=ski?(nose?.66:.68):.60;
+  const length=ski&&nose?.92:.86,rocker=ski?(nose?.162:.068):(nose?.132:.108);
+  const broad=ski?(nose?.076:.072):.190;
+  // Longitudinal stations carry two inks, one on the deck and one on
+  // the base. The pale chevron follows the crest on the leather pack.
+  const rows=[];
+  for(const [t,top,base] of [[0,dark,BASE],[.32,field,BASE],[.62,field,dark],
+   [.767,field,dark],[.773,CREAM,field],[.866,CREAM,field],[.872,tip,CREAM],[1,tip,CREAM]]){
+   rows.push({z:contact*t,w:waist+(broad-waist)*t*t,y:.004*(1-t*t)**2,
+    h:ski?.039-.014*t*t:.031-.006*t*t,top,base,crest:t>.7&&t<1});
+  }
+  for(const t of [.20,.39,.56,.71,.83,.92,.975,1]){
+   // A longer shovel on skis and rounded twin kicks on the board.
+   const taper=Math.max(0,(t-.29)/.71);
+   const w=broad*Math.sqrt(1-(ski&&!nose?.81:.999)*taper**(ski&&nose?1.48:2));
+   rows.push({z:contact+(length-contact)*t,w,y:rocker*t*t,h:.025-.008*t,top:tip,base:field});
+  }
+  for(const face of [1,-1]){
+   s.surface(4,rows.length-1,(u,v,i,j)=>{
+    const {w,y,h,z,top,base,crest}=rows[j],across=2*u-1;
+    const mark=crest?(1-Math.abs(across))*(ski?.061:.07):0;
+    return {p:[x+w*across,y+(face>0?h:0),sign*(z+mark)],out:[0,face,0],c:face>0?top:base};
+   },{wrap:false});
+  }
+  for(const side of [-1,1]){
+   s.surface(3,rows.length-1,(u,v,i,j)=>{
+    const {w,y,h,z}=rows[j];
+    return {p:[x+side*w,y+[0,.005,h-.006,h][i],sign*z],out:[side,0,0],c:[metal,STEEL,dark,field][i]};
+   },{wrap:false});
+  }
+  const {w,y,h}=rows.at(-1);
+  s.surface(1,1,(u,v)=>({p:[x+(2*u-1)*w,y+h*v,sign*length],out:[0,0,sign],c:dark}),{wrap:false});
+ }
+}
+
+// Heel lever and spring housing at the rear, paired release wings around
+// the toe lug at the front. The boot's flat sole rests on the plate at .15.
+function skiBinding(s,kit,x){
+ const block=(y,z,width,height,length,c,warp)=>panel(s,[x,y,z],[width,height,length],c,.3,warp,8,4);
+ block(.061,.017,.129,.058,.507,charcoal);
+ block(.112,.041,.151,.076,.337,kit.reinforcement);
+ block(.152,.241,.142,.121,.073,kit.hat);
+ block(.176,-.178,.145,.146,.104,charcoal);
+ block(.199,-.142,.129,.058,.070,kit.hat);
+ block(.165,-.254,.103,.036,.101,kit.shell,p=>[p[0],p[1]-(p[2]+.254)*.51,p[2]]);
+ for(const side of [-1,1]){
+  const outer=x+side*.080;
+  panel(s,[outer,.183,.204],[.045,.066,.105],kit.reinforcement,.34,null,8,4);
+  // Retracted brake arms hug the sidewall while clipped in.
+  trim(s,[[outer,.089,-.066],[outer,.073,-.154],[outer,.113,-.273]],.009,STEEL,5);
+  grip(s,[outer,.107,-.259],[outer,.122,-.303],.012,black);
+ }
+}
+
+function boardBinding(s,kit,side){
+ // Build in boot coordinates, then set both feet in the duck stance.
+ const b=new Sculpt();
+ b.lathe([[.09,.029],[.103,.04],[.103,.082],[.087,.1]],kit.reinforcement,{around:14});
+ panel(b,[0,.111,.028],[.232,.058,.319],charcoal,.33,null,12,6);
+ for(const k of [-1,1]){
+  panel(b,[k*.11,.15,-.01],[.027,.087,.298],kit.reinforcement,.32,null,8,4);
+  bead(b,[k*.126,.192,-.096],[.013,.019,.019],STEEL,8,5);
+ }
+ // The heel cup wraps both sides of the boot and flares at the calf.
+ const cup=([x,y,z])=>[x*(1-(y-.262)),y,z+3.94*x*x+.135*(y-.262)];
+ panel(b,[0,.262,-.158],[.249,.281,.039],kit.reinforcement,.37,cup,16,8);
+ panel(b,[0,.348,-.177],[.199,.036,.019],kit.hat,.35,cup,12,4);
+ // Padded instep and toe straps with contrasting ratchets. The buckle
+ // faces away from the centre of the board on each foot.
+ for(const [z,top,width] of [[.164,.317,.045],[.063,.367,.067]]){
+  b.surface(8,4,(u,v,i,j)=>{
+   const a=(u-.5)*Math.PI,t=sin(a),up=cos(a);
+   const high=j===1||j===2,depth=[-.5,-.5,.5,.5,-.5][j]*width;
+   return {p:[(.112+(high?.012:0))*t,.173+(top-.173+(high?.012:0))*up,z+depth+.016*t*t],
+    out:[t,up,Math.sign(depth)],c:colour(high?kit.webbing:black)};
+  },{wrap:false});
+  panel(b,[side*.095,top-.046,z+.012],[.059,.036,width+.009],brass,.27,
+   (p,d)=>[p[0],p[1]-side*.029*d[0],p[2]],8,4);
+ }
+ s.place(b.finish(),[0,0,-side*.32],Math.PI/2+side*.24);
+}
+
+function pole(s,kit){
+ // A carbide point, open powder basket and tapered shaft. The mitten
+ // wraps the grip at .93 along the shaft, below the flared end.
+ const bands=[STEEL,STEEL,black,kit.hat,kit.hat,kit.shell,ivory,black,kit.hat,black,charcoal,black,kit.hat,kit.hat].map(colour);
+ s.lathe([[.003,0],[.012,.043],[.013,.081],[.011,.092],[.013,.31],[.015,.71],[.016,.83],
+  [.035,.841],[.035,.866],[.027,.88],[.032,.962],[.038,.986],[.032,1],[.001,1.003]],null,
+  {around:9,paint:(p,v,a,j)=>bands[j]});
+ s.ring([0,.076,0],.055,.009,COAL,{around:12,across:5});
+ for(const [x,z] of [[.054,0],[0,.054]])trim(s,[[-x,.076,-z],[0,.087,0],[x,.076,z]],.006,COAL,5);
+}
+
+function guestGear(put){
+ const deck=DECK,tips=CORAL;
  put('board',s=>{
   s.block([0,.085,0],[.46,.075,1.68],null,{soft:.30,around:22,up:8,warp:p=>[p[0],p[1]+.13*Math.pow(Math.abs(p[2])/.84,3),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(deck,tips,ease(.42,.80,Math.abs(p[2])))});
   for(const z of [-.38,.38])s.block([0,.17,z],[.36,.10,.24],BOOT,{soft:.5,around:10,up:6});
  });
  put('skis',s=>{for(const x of [-.20,.20]){
-  s.block([x,.06,0],[.135,.05,1.72],null,{soft:.30,around:16,up:6,warp:p=>[p[0],p[1]+(p[2]>0?.20*Math.pow(p[2]/.86,4):.05*Math.pow(-p[2]/.86,4)),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(CREAM,female?deck:tips,ease(.30,.86,p[2]))});
+  s.block([x,.06,0],[.135,.05,1.72],null,{soft:.30,around:16,up:6,warp:p=>[p[0],p[1]+(p[2]>0?.20*Math.pow(p[2]/.86,4):.05*Math.pow(-p[2]/.86,4)),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(CREAM,tips,ease(.30,.86,p[2]))});
   s.block([x,.12,0],[.15,.085,.32],BOOT,{soft:.5,around:8,up:5});
  }});
  put('pole',s=>{s.limb([0,0,0],[0,.93,0],.016,.018,STEEL,{around:6});s.ring([0,.075,0],.062,.012,COAL,{around:10,across:4});s.limb([0,.80,0],[0,.93,0],.028,.03,COAL,{around:6})});
- if(guest){guestClothing(put);return map}
+}
+export function createRiderParts({guest=false,rider='male'}={}){
+ const female=!guest&&rider==='female',kit=female?spruce:ember;
+ const map=new Map(),put=(key,fn)=>{const s=new Sculpt();fn(s);map.set(key,s.finish())};
+ if(guest){guestGear(put);guestClothing(put);return map}
+ put('board',s=>{
+  runningSurface(s,kit,0);
+  for(const side of [-1,1])boardBinding(s,kit,side);
+ });
+ put('skis',s=>{
+  for(const x of [-.20,.20]){
+   runningSurface(s,kit,x);
+   skiBinding(s,kit,x);
+  }
+ });
+ put('pole',s=>pole(s,kit));
  put('boot',s=>boot(s,kit));
  put('shin',s=>trousers(s,false,kit));
  put('thigh',s=>trousers(s,true,kit));
@@ -366,6 +480,7 @@ export function createRiderParts({guest=false,rider='male'}={}){
  put('upper-arm',s=>sleeve(s,kit));
  put('forearm',s=>forearm(s,kit));
  put('head',s=>head(s,female,kit));
+ put('goggles',s=>goggles(s,kit));
  put('eyes',s=>eyes(s,false,female));
  put('blink',s=>eyes(s,true,female));
  put('scarf',s=>scarf(s,kit));

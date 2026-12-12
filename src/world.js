@@ -471,8 +471,18 @@ export class Run{
   if(this.collected.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.collected)if(Number(id.split(':')[0])<min)this.collected.delete(id)}
   if(this.nearMisses.size>240){const min=Math.floor(this.z/CHUNK)-3;for(const id of this.nearMisses)if(Number(id.split(':')[0])<min)this.nearMisses.delete(id)}
   if(this.park)this.updateParkReadout();
+  // Render history only. Hold the same side through a braking skid even
+  // as steering returns to neutral. None of this feeds the next physics step.
+  const braking=groundBrake&&!this.air&&!this.lift&&!this.grind;
+  if(braking&&!(this.brakeBlend>.04))this.brakeSide=Math.sign(steer||this.heading)||(ski||this.switchRiding?1:-1);
+  this.brakeBlend=mix(this.brakeBlend||0,braking?1:0,1-Math.exp(-dt*9));
   this.trackClock+=dt;
-  if(this.trackClock>=.037){this.trackClock=0;this.tracks.push({x:this.x,z:this.z,h:this.heading,air:this.air>0,edge:Math.abs(this.edge),surface:s,gear:this.gear});if(this.tracks.length>720)this.tracks.shift()}
+  if(this.trackClock>=.037){
+   this.trackClock=0;
+   this.tracks.push({x:this.x,z:this.z,h:this.heading,air:this.air>0||this.lift>0||!!this.grind,edge:Math.abs(this.edge),
+    turn:this.edge,speed:this.speed,brakeBlend:this.brakeBlend,brakeSide:this.brakeSide,land:this.land,surface:s,gear:this.gear});
+   if(this.tracks.length>720)this.tracks.shift();
+  }
  }
  // The park under the rider: ramps lift, lips launch, rails carry, and the finish arch ends the run.
  ridePark(travel){

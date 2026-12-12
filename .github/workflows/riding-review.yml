@@ -1,0 +1,41 @@
+name: Riding review
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/slope-realism]
+permissions:
+  contents: read
+concurrency:
+  group: riding-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  riding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 3794d6c68ae3212333c78bb52d7d47f1baa2e669
+          path: baseline
+          sparse-checkout: src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Compare gameplay with the previous release
+        run: BASELINE_DIR=baseline node tests/ride-parity.mjs
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Review ski and snowboard technique in the built game
+        run: node tests/riding-visual.mjs
+        env:
+          STATIC_DIRECTORY: dist
+          BASE_URL_PATH: /Endless-Slope/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: riding-visual-review
+          path: artifacts/riding/
+          if-no-files-found: ignore

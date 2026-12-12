@@ -1,8 +1,9 @@
 // The rig faces +Z. Limbs run along their local +Y axis, from joint to
 // joint. The same gear, skeleton and face serve every gameplay camera.
 export {createRiderParts} from './rider-model.js';
-import {norm,cross,sub} from './math.js';
+import {norm,cross,sub,dot} from './math.js';
 import {clamp} from './world.js';
+import {pressure,SKI_CENTRE,SKI_EDGE,BOARD_EDGE} from './riding.js';
 export const IDENTITY3=new Float32Array([1,0,0,0,1,0,0,0,1]);
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const mul=(a,s)=>a.map(v=>v*s);
@@ -21,11 +22,22 @@ const transposeSide=(m,side)=>{
  if(side===-1)for(let k=0;k<3;k++)m[k]=-m[k];
  return m;
 };
-function faceAndScarf(push,hip,neck,body,look,time,wind,reduced=false){
+const transform=(m,v)=>[0,1,2].map(i=>m[i]*v[0]+m[i+3]*v[1]+m[i+6]*v[2]);
+const pitch=(v,a)=>[v[0],v[1]*Math.cos(a)-v[2]*Math.sin(a),v[1]*Math.sin(a)+v[2]*Math.cos(a)];
+const rotateBasis=(m,rotate)=>new Float32Array([0,3,6].flatMap(i=>rotate([m[i],m[i+1],m[i+2]])));
+const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+
+function faceAndScarf(push,hip,neck,body,look,time,wind,reduced=false,riding=false,guest=false){
  const head=add(neck,[0,.006,.024]);
  push('head',head,look);
  const closed=!reduced&&time%4.81>4.69;
- push(closed?'blink':'eyes',head,look);
+ if(!riding||guest)push(closed&&!guest?'blink':'eyes',head,look);
+ if(!guest){
+  // Off the snow the goggles ride on the hat. On the descent they
+  // pivot down around the strap, clear of nose and cheeks.
+  if(riding)push('goggles',add(head,transform(look,[0,-.105,-.053])),rotateBasis(IDENTITY3,v=>transform(look,pitch(v,.16))));
+  else push('goggles',head,look);
+ }
  if(wind===null)return; // The seated rider has tucked the scarf into the collar.
  const attach=[0,1,2].map(k=>hip[k]-.109*body[k]+.573*body[k+3]-.123*body[k+6]);
  // Leave the collar fixed while the trailing ends lift in the wind.
@@ -37,46 +49,120 @@ function faceAndScarf(push,hip,neck,body,look,time,wind,reduced=false){
  }
  push('scarf',attach,scarf);
 }
-export function poseRider(run){
- const ski=run.gear==='ski',edge=clamp(run.edge??run.turn,-1,1),air=clamp(run.air/1.2,0,1),tuck=run.tuck||0,land=run.land||0;
- const grab=clamp(run.grabBlend||0,0,1)*air,grabStyle=run.grabCurrent||run.grabStyle||'',rail=run.grind?1:0;
- const crouch=clamp(.18+Math.abs(edge)*.16+tuck*.43+land*.31+air*.13+grab*.22,0,.88),stance=ski?0:Math.PI*.43;
- const rootRoll=-edge*.16+(run.railBalance||0)*.23*rail,parts=[],push=(key,offset,matrix=IDENTITY3)=>parts.push({key,offset,matrix});
- const base=(v)=>roll(v,rootRoll),angle=stance+edge*.10;
- push(ski?'skis':'board',[0,0,0],turnMatrix(0,rootRoll));
- const hip=[-edge*.22,1.07-crouch*.292-grab*.211,.025+tuck*.13-grab*.08],neck=[hip[0]-edge*.17,hip[1]+.605-crouch*.11-grab*.117,hip[2]+.06+tuck*.30-grab*.18];
- const torso=bone(hip,neck,.6,angle);push('torso',hip,torso);
+// Solve the bend in the plane spanned by the two anchors and the preferred
+// knee/elbow direction. The joint moves on an arc as the rider compresses.
+function hinge(start,end,pole,first,second){
+ const delta=sub(end,start),axis=norm(delta),d=Math.max(.001,Math.hypot(...delta));
+ const along=clamp((d*d+first*first-second*second)/(2*d),0,d);
+ const bend=norm(sub(pole,mul(axis,dot(pole,axis))));
+ return add(add(start,mul(axis,along)),mul(bend,Math.sqrt(Math.max(0,first*first-along*along))));
+}
+
+export function poseRider(run,{guest=false,reduced=false}={}){
+ const ski=run.gear==='ski',rail=run.grind?1:0,direction=run.switchRiding?-1:1;
+ const {edge,bank,flight,speed,brake,skid}=pressure(run);
+ const lean=edge*direction,load=Math.abs(lean),land=run.land||0;
+ const grab=clamp(run.grabBlend||0,0,1)*flight,style=run.grabCurrent||run.grabStyle||'';
+ const grabSide=style==='Melon'||style==='Japan'?-1:1,tail=style==='Tail grab';
+ const tuck=(run.tuck||0)*(1-flight)*(1-rail)*(1-brake);
+ const balance=(run.railBalance||0)*rail;
+ const compression=clamp(.14*speed+.28*load+.54*tuck+.54*land+.22*brake+.18*flight+.12*rail,0,1);
+ const parts=[],push=(key,offset,matrix=IDENTITY3)=>parts.push({key,offset,matrix});
+ const bindings=[];
+ let target;
+ // Each ski edges about its own running edge, with a small inside ski lead.
+ // Both board bindings share a single rigid deck, even during a grab.
  for(const side of [-1,1]){
-  const foot=base(ski?[side*.20,.15,0]:[0,.21,-side*.38]);
-  const bootYaw=ski?edge*.10:stance+side*.192;
-  push('boot',foot,turnMatrix(bootYaw,rootRoll));
-  const local=yaw([side*.132,0,0],angle),h=add(hip,local);
-  const ankle=add(foot,base([0,.222,0])),knee=add(mul(add(ankle,h),.5),yaw([edge*-.07,.017,.073+crouch*.224],bootYaw));
-  push('shin',ankle,bone(ankle,knee,.39,bootYaw));push('thigh',knee,transposeSide(bone(knee,h,.43,angle),side));
-  const shoulder=add(neck,yaw([side*.246,-.066,0],angle));
-  let elbow=add(shoulder,yaw([side*(.20+air*.15+rail*.13),-.21+tuck*.05+rail*.10,.04+air*.12],angle));
-  let hand=add(elbow,yaw([side*(.045+air*.13+rail*.10),-.16+tuck*.14,.20+tuck*.12],angle));
-  if(grab){
-   // Real contact poses: the selected hand reaches the edge or tail while
-   // the free arm counterbalances. Knees and torso compress with the hold.
-   const back=grabStyle==='Melon'||grabStyle==='Japan',grabbing=side===(back?-1:1);
-   if(grabbing){
-    const target=grabStyle==='Tail grab'?[ski?.20:0,.20,-.72]:ski?[back?-.20:.20,.22,.04]:[back?.23:-.23,.22,back?.20:-.12];
-    const bend=add(mul(add(shoulder,target),.5),[side*.13,.02,-.06]);
-    hand=hand.map((v,i)=>v+(target[i]-v)*grab);elbow=elbow.map((v,i)=>v+(bend[i]-v)*grab);
-   }else{elbow[1]+=.12*grab;hand[1]+=.32*grab;hand[0]+=side*.10*grab}
+  const pivot=ski?side*SKI_CENTRE:0;
+  const rollAngle=-direction*bank*(ski?1-side*lean*.085:1)+(tail?0:grabSide*grab*(ski?.34:.79));
+  const tip=tail?grab*.78:0;
+  const orient=v=>pitch(roll(v,rollAngle),tip);
+  const rise=Math.abs(Math.sin(rollAngle))*(ski?SKI_EDGE:BOARD_EDGE);
+  const anchor=[pivot,rise+grab*.18,ski?side*lean*.084:0];
+  const origin=sub(anchor,orient([pivot,0,0]));
+  const onDeck=v=>add(origin,orient(v));
+  if(!guest&&ski){
+   push('skis',origin,rotateBasis(IDENTITY3,orient));
+   parts.at(-1).half=side<0?0:1;
+  }else if(side<0)push(ski?'skis':'board',origin,rotateBasis(IDENTITY3,orient));
+  const yawAngle=ski?0:Math.PI/2+side*.24;
+  const foot=onDeck(ski?[pivot,.15,0]:[0,.14,-side*.32]);
+  const boot=rotateBasis(turnMatrix(yawAngle),orient);
+  bindings.push({side,foot,boot,yawAngle});
+  if(side===grabSide){
+   // Palm centres sit one mitten radius above the actual top sheet.
+   const grip=tail?[pivot,ski?.086:.098,-.72]:ski?[pivot+side*.048,.097,side<0?-.37:.36]:[side*.17,.085,-side*.065];
+   target=onDeck(grip);
   }
-  push('upper-arm',shoulder,bone(shoulder,elbow,.31,angle));push('forearm',elbow,transposeSide(bone(elbow,hand,.325,angle),side));
-  if(ski){const tip=add(hand,[side*.09,-.85,-.25-tuck*.18]);push('pole',tip,bone(tip,hand,.93,0))}
  }
- faceAndScarf(push,hip,neck,torso,turnMatrix(edge*.16,-edge*.08),run.time,.45+.073*Math.sin(run.time*5));
- // A backflip turns the whole rider about the hips, head going back first.
- if(run.flip){const a=-run.flip,c=Math.cos(a),s=Math.sin(a),centre=.72,pitch=v=>[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c];
-  for(const part of parts){const o=pitch([part.offset[0],part.offset[1]-centre,part.offset[2]]);part.offset=[o[0],o[1]+centre,o[2]];const m=part.matrix;part.matrix=new Float32Array([...pitch([m[0],m[1],m[2]]),...pitch([m[3],m[4],m[5]]),...pitch([m[6],m[7],m[8]])])}}
- // A landed half-turn rides switch instead of snapping the model forwards.
- // The world heading and steering remain the same, so this is readable on a
- // keyboard as well as a stick. Future take-offs keep their switch stance.
- if(run.switchRiding)for(const part of parts){part.offset=yaw(part.offset,Math.PI);const m=part.matrix;part.matrix=new Float32Array([...yaw([m[0],m[1],m[2]],Math.PI),...yaw([m[3],m[4],m[5]],Math.PI),...yaw([m[6],m[7],m[8]],Math.PI)])}
+ const turn=ski?-.26*lean:Math.PI/2-direction*.50-lean*.13;
+ const hipAngle=ski?-.09*lean:Math.PI/2-direction*.19;
+ const hip=blend([
+  (ski?.30*lean:.34*lean-.075+.07*lean)-balance*.17,
+  (ski?1.116:1.06)-compression*.285,
+  ski?-.065-.126*tuck-.055*land:direction*(.046-.107*brake)
+ ],tail?[0,.84,-.18]:ski?[0,.79,.01]:[-grabSide*.09,.79,0],grab);
+ // Keep shoulders quieter than the edged equipment. The heel-side sit
+ // and the toe-side drive have different hip and chest positions.
+ const chest=ski?[.115*lean-balance*.15,.192+.59*tuck+.12*land]:
+  [.192+.07*lean-balance*.15,.18+.32*tuck+.09*land];
+ const forward=ski?[chest[0],1,chest[1]]:[chest[0],1,direction*chest[1]];
+ const reach=tail?[.12,.46,-.82]:ski?[grabSide*.47,.47,grabSide*.64]:[grabSide*.78,.46,0];
+ const neck=add(hip,mul(norm(blend(forward,reach,grab)),.599));
+ const angle=turn-.32*skid+(ski&&direction<0?.62:0);
+ const torso=bone(hip,neck,.6,angle);
+ push('torso',hip,torso);
+ for(const {side,foot,boot,yawAngle} of bindings){
+  push('boot',foot,boot);
+  const ankle=add(foot,transform(boot,[0,.222,-.016]));
+  const joint=add(hip,yaw([side*.132,-side*lean*.033,0],hipAngle));
+  const pole=ski?[.55*lean+side*.08,0,1]:[1,0,-side*.32];
+  const knee=hinge(ankle,joint,pole,.39,.43);
+  push('shin',ankle,bone(ankle,knee,.39,yawAngle));
+  push('thigh',knee,transposeSide(bone(knee,joint,.43,hipAngle),side));
+  const shoulder=add(neck,transform(torso,[side*.245,-.066,0]));
+  const wide=.26*flight+.23*rail;
+  let hand;
+  if(ski){
+   // Hands ahead of the body. The inside wrist comes through while
+   // both pole baskets stream behind the boots in a downhill tuck.
+   hand=add(shoulder,[side*(.19-.29*tuck+wide),-.39+.19*tuck+.27*flight+.19*rail+side*lean*.07,.29+.13*tuck+side*lean*.09]);
+  }else{
+   const lead=side===-direction;
+   hand=add(shoulder,[.075+lean*(lead?.14:-.19)+side*balance*.18,
+    -.401+.17*load+.24*flight+.22*rail-.11*side*lean,
+    -side*(.246+.09*load+wide-.15*tuck)]);
+  }
+  if(side===grabSide)hand=blend(hand,target,grab);
+  else hand=add(hand,mul([side*.13,.26,.095],grab));
+  const elbow=hinge(shoulder,hand,yaw([side*.65,-.46,-1],angle),.31,.325);
+  push('upper-arm',shoulder,bone(shoulder,elbow,.31,angle));
+  push('forearm',elbow,transposeSide(bone(elbow,hand,.325,angle),side));
+  if(ski){
+   const drop=clamp(hand[1]-.046-.25*tuck-.17*flight-.09*rail,.05,.89);
+   const spread=side*(.168+.098*load+.11*flight);
+   const trail=Math.sqrt(Math.max(0,.93**2-drop**2-spread**2));
+   const end=add(hand,[spread,-drop,-direction*trail]);
+   push('pole',end,bone(end,hand,.93));
+  }
+ }
+ const lookYaw=ski?(direction<0?1.96:0)+.19*lean:Math.PI/2-direction*1.27+.15*lean;
+ const look=turnMatrix(lookYaw-.58*skid,-.075*lean);
+ const wind=.24+.34*speed+(reduced?0:.059*Math.sin((run.time||0)*8));
+ faceAndScarf(push,hip,neck,torso,look,run.time||0,wind,reduced,true,guest);
+ // The half turn persists after a switch landing. Keep feet and gear in
+ // the same frame through the entire rotation, including during flips.
+ if(run.flip||direction<0){
+  const rotate=v=>{
+   const p=run.flip?pitch(v,-run.flip):v;
+   return direction<0?[-p[0],p[1],-p[2]]:p;
+  };
+  const centre=[0,.72,0];
+  for(const part of parts){
+   part.offset=add(centre,rotate(sub(part.offset,centre)));
+   part.matrix=rotateBasis(part.matrix,rotate);
+  }
+ }
  return parts;
 }
 
