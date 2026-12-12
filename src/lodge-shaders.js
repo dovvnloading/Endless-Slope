@@ -9,11 +9,14 @@ uniform mat4 uVP;
 uniform vec3 uBase;
 uniform mat3 uTransform;
 uniform bool uRider;
-out vec3 vP,vN,vColor;
+out vec3 vP,vN,vColor,vLocal;
 flat out int vM;
 void main(){
  vP=uBase+uTransform*position;
- vN=uTransform*normal;
+ // The pose basis is orthogonal, but the limb length changes at joints.
+ vec3 scale2=vec3(dot(uTransform[0],uTransform[0]),dot(uTransform[1],uTransform[1]),dot(uTransform[2],uTransform[2]));
+ vN=uTransform*(normal/max(scale2,vec3(.0001)));
+ vLocal=position;
  vColor=color;
  vM=uRider?17:int(material+.5);
  gl_Position=uVP*vec4(vP,1.);
@@ -24,7 +27,7 @@ void main(){}`;
 export const houseFrag=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
-in vec3 vP,vN,vColor;
+in vec3 vP,vN,vColor,vLocal;
 flat in int vM;
 uniform vec3 uEye;
 uniform vec4 uWeather;
@@ -130,9 +133,14 @@ void main(){
   c=mix(c,vec3(.71,.839,.941),cap)*(.77+.37*needles);
   uv=st*.367;tex=texture(uRock,uv).rgb;bump=.82;
  }else if(vM==14||vM==17){
-  uv=st*3.1;tex=texture(uTartan,uv).rgb;tex.r=mix(.50,tex.r,vM==14?.137:.039);bump=.193;
+  if(vM==17){
+   uv=(vLocal.xy+vLocal.z*vec2(.64,.22))*2.72;
+   tex=texture(uTartan,uv).rgb;tex.r=mix(.5,tex.r,.067);bump=.084;rough=.61;polish=.073;
+  }else{
+   uv=st*3.1;tex=texture(uTartan,uv).rgb;tex.r=mix(.5,tex.r,.22);bump=.321;
+  }
  }else if(vM==15){
-  uv=p.xz*.31+vec2(.023,.075)*uTime;
+  uv=p.xz*vec2(.17,.82)+vec2(-.047,.025)*uTime;
   tex=texture(uRock,uv).rgb;polish=.76;rough=.25;
  }
  // Cotangent frame for the selected grain orientation. The packed maps
@@ -195,12 +203,32 @@ void main(){
   linear*=mix(.312,1.,smoothstep(-.064,.433,shade));
  }
  if(vM==18)linear+=vec3(.118,.062,.027)*rim;
- if(vM==5)linear*=vec3(.891,.933,.981);
+ if(vM==5){
+  // A broad amber reflection rolls over the leather as the camera turns.
+  vec3 reflected=reflect(-view,n);
+  float highlight=pow(max(0.,dot(reflected,normalize(vec3(0.,2.88,-.52)-p))),11.);
+  linear=linear*vec3(.867,.91,.95)+warm*highlight*.121+vec3(.048,.029,.022)*rim;
+ }
+ if(vM==4&&p.z<-3.45&&abs(p.x)<1.74){
+  vec2 d=vec2(p.x,p.y-.78);
+  float spill=exp(-.78*dot(d,d))*smoothstep(-4.2,-3.6,p.z);
+  linear+=c*vec3(1.43,.564,.128)*spill*uFire;
+ }
  if(vM==14||vM==17)linear+=warm*rim*.025;
- if(vM==15)linear+=sky*(.185+.125*sin(p.z*21.+uTime*1.43));
+ if(vM==15){
+  // Cross currents break the blue sky reflection into short glints.
+  vec3 wave=texture(uSnow,p.zx*vec2(.62,.21)+vec2(-.016,.031)*uTime).rgb;
+  float ripple=clamp(.43+1.65*(wave.g-.5)+1.26*(tex.b-.5)+.53*(wave.r-.5),0.,1.);
+  float bank=smoothstep(1.11,1.57,abs(p.z-9.69)+.33*(wave.r-.49));
+  linear=mix(linear*.78+sky*(.03+.29*ripple*ripple),sky*.543,bank);
+  float shimmer=exp(-6.*square(abs(p.x)-1.27+.113*(tex.r-.5)))*ripple;
+  linear+=warm*.28*shimmer;
+ }
  if(vM==8)linear*=.838;
  if(vM==13)linear*=.657;
- if(vM==17)linear*=1.145;
+ if(vM==17){
+  linear=linear*1.154+c*vec3(.168,.141,.121)+vec3(.121,.071,.045)*rim;
+ }
  float fog=smoothstep(8.,38.,distToEye)*outdoors;
  linear=mix(linear,sky*.52,fog*.79);
  vec3 rgb=coat(linear*.815);

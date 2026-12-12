@@ -60,11 +60,32 @@ try{
      const [u,v]=projectPoint(renderer.lodge.camera,position);
      return [png.width*u,png.height*v];
     });
-    const report={inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
+    // A doorway can project the right way while the camera is still
+    // behind a jamb. Look for actual hot pixels around the projected fire.
+    const [hx,hy]=focusPoints[0],radius=Math.ceil(png.height*.052);
+    let flames=0;
+    for(let y=Math.floor(hy)-radius;y<hy+radius;y++)for(let x=Math.floor(hx)-radius;x<hx+radius;x++){
+     const i=((png.height-y-1)*png.width+x)*4;
+     if(rgba[i]>220&&rgba[i+1]>74&&rgba[i+2]<146)flames++;
+    }
+    const report={flames,inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
     if(spec.name==='cabin-night-desktop'){
      renderer.renderRoom({...visit,walking:true,overhead:true},0);
      report.cutaway=canvas.toDataURL('image/png').split(',')[1];
      report.cutawayError=g.getError();
+     // Normal orbit / zoom camera with both seating bays visible. Keep
+     // front and side views so clothing, joints and upholstery can be reviewed.
+     report.angles={};
+     for(const [label,x,z,yaw,orbit,zoom] of [
+      ['rider',-.68,1.117,.25,.03,1.95],
+      ['left-seats',-1.24,-.41,-Math.PI/2,1.45,3.28],
+      ['right-seats',1.21,-.43,Math.PI/2,-1.64,3.36]
+     ]){
+      const player={...walker(),x,z,yaw,orbit,zoom};
+      renderer.renderRoom({...visit,walking:true,player},0);
+      report.angles[label]=canvas.toDataURL('image/png').split(',')[1];
+     }
+     report.angleError=g.getError();
      const run=new Run(1234,'board','zen');run.z=80;run.x=route(run.z,1234);run.world.ensure(run.z);
      renderer.render(run,0,false);
      report.downhillError=g.getError();
@@ -78,7 +99,7 @@ try{
     }
     return report;
    },spec);
-   const {png,cutaway,...summary}=result;summary.name=spec.name;summaries.push(summary);
+   const {png,cutaway,angles,...summary}=result;summary.name=spec.name;summaries.push(summary);
    await writeFile('artifacts/'+spec.name+'.png',Buffer.from(png,'base64'));
    assert.equal(result.error,0,spec.name+' WebGL error');
    assert.equal(result.lost,false,spec.name+' WebGL context lost');
@@ -86,10 +107,13 @@ try{
    assert.ok(result.fire>0,spec.name+' has live hearth lighting');
    assert.equal(result.width,spec.width);assert.equal(result.height,spec.height);
    assert.ok(result.contrast>35,spec.name+' must not be a blank frame');
+   assert.ok(result.flames>0,spec.name+' unobstructed view into the fireplace');
    assert.ok(result.shellVertices>0&&result.shellVertices<400000,spec.name+' mesh budget');
    if(spec.name==='cabin-night-desktop'){
     assert.equal(result.cutawayError,0,'the cutaway renders cleanly');
     await writeFile('artifacts/cabin-cutaway.png',Buffer.from(cutaway,'base64'));
+    assert.equal(result.angleError,0,'walking camera renders cleanly');
+    for(const [label,data] of Object.entries(angles))await writeFile('artifacts/cabin-'+label+'.png',Buffer.from(data,'base64'));
     assert.equal(result.downhillError,0,'leaving the room restores downhill rendering');
     assert.equal(result.roomExposureAfterExit,0);assert.equal(result.roomMaterialAfterExit,0);
     assert.equal(result.mountainAfterExit,1,'mountain material active on descent');

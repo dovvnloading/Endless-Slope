@@ -54,6 +54,13 @@ class Workshop{
      p[face]-=sign*r;
      for(let k=0;k<3;k++)p[k]+=r*n[k];
     }
+    if(m===rock&&z<-3.5&&r){
+     // Dress each fieldstone independently, keeping shared edges sealed.
+     const a=x+p[0],b=y+p[1],c=z+p[2],k=(x+y)*21;
+     p[0]+=.021*sin(11*b+k)+.009*cos(18*c);
+     p[1]+=.017*sin(9*a+13*c)+.011*sin(21*a+k);
+     p[2]+=.044*cos(5*a+7*b+k)+.017*sin(23*b-18*a);
+    }
     this.vertex(x+p[0],y+p[1],z+p[2],...n,col,m);
    };
    const end=r?3:1;
@@ -183,7 +190,7 @@ function hearth(b){
  b.box(0,.93,-4.61,2.76,1.79,.21,'251914',masonry);
  for(const s of [-1,1]){
   b.box(s*1.165,.9,-4.18,.65,1.59,.95,'4c413c',rock);
-  for(let i=0;i<6;i++)b.box(s*1.162,.29+i*.247,-4.16,.68+rnd(i,s)*.067,.245,1.005+rnd(i,s)*.063,
+  for(let i=0;i<6;i++)b.box(s*1.162,.29+i*.247,-4.16,.68+rnd(i,s)*.067,.245,1.021+rnd(i,s)*.106,
    tint('ad9888',.68+.45*rnd(i,s+57)),rock,.047);
  }
  // Voussoirs and keystone sit above the opening.
@@ -199,7 +206,7 @@ function hearth(b){
   const n=i%2===0?4:5;
   for(let j=0;j<n;j++){
    const a=w*(j/n-.5)+(j===0?0:rnd(i,j)*.105),c=w*((j+1)/n-.5)+(j===n-1?0:rnd(i,j+1)*.105);
-   b.box((a+c)*.5,2.078+i*.299,-4.113,c-a-.008,.291,.81+.098*rnd(i,j+38),tint('a18f7d',.74+.4*rnd(i+63,j)),rock,.045);
+   b.box((a+c)*.5,2.078+i*.299,-4.113,c-a-.008,.295,.81+.136*rnd(i,j+38),tint('a18f7d',.74+.4*rnd(i+63,j)),rock,.045);
   }
  }
  b.box(0,1.278,-3.694,1.749,.066,.128,IRON,iron,.008);
@@ -227,7 +234,7 @@ function hearth(b){
  vessel(b,[1.842,.017,-3.891],.233,.337,'a35c32',brass);
  for(const s of [-1,1]){
   for(let i=0;i<3;i++)candle(b,s*(.96+i*.165),1.94,-3.71+.15*rnd(i,s),.19+.105*(i%2));
-  b.light([s*1.23,2.25,-3.34],.38,1.8);
+  b.light([s*1.23,2.25,-3.25],.86,2.04);
  }
  b.ring([0,2.794,-3.54],.545,.092,'213922',leaf,[0,0,1],36);
  garland(b,t=>[.536*cos(t*TAU),2.794+.536*sin(t*TAU),-3.48],84);
@@ -265,43 +272,55 @@ function tree(b){
   }
  });
 }
-function sofa(b,count){
- const w=count*.861,c='803027';
- for(const x of [-w/2+.089,w/2-.089])for(const z of [-.39,.39])b.turnWood([x,0,z],[[.052,0],[.048,.083],[.07,.154],[.09,.22]],WALNUT);
- b.soft([0,.277,0],[w+.422,.31,1.027],'60221c',leather,.26);
- b.soft([0,.724,-.413],[w+.423,1.01,.315],c,leather,.46);
- // Button-tufted backrest and individual seat cushions with piping.
+// The inside edges of the rolled arms define the clear span. The seat
+// and the padded back share the same bay centres and a recessed joint.
+function sofa(b,count,throwOnRight=false){
+ const bay=.805,half=count*bay*.5,c='803027',frame=2*half+.598;
+ for(const x of [-half-.029,half+.029])for(const z of [-.39,.39])b.turnWood([x,0,z],[[.052,0],[.048,.083],[.07,.154],[.09,.22]],WALNUT);
+ b.soft([0,.276,0],[frame,.304,1.027],'60221c',leather,.26);
+ b.soft([0,.717,-.458],[frame,1.012,.211],c,leather,.35);
  for(let i=0;i<count;i++){
-  const x=(i-(count-1)*.5)*.854;
-  b.soft([x,.504,.097],[.874,.253,.842],c,leather,.35);
-  b.soft([x,.897,-.281],[.855,.643,.292],c,leather,.57,(p,d)=>{
-   const px=p[0]-x,py=p[1]-.897;
-   return [p[0],p[1],p[2]-.18*py-.052*Math.pow(Math.cos(px*PI/.29)*Math.cos(py*PI/.244),10)];
+  const x=(i-(count-1)*.5)*bay;
+  b.soft([x,.519,.181],[bay-.009,.211,.654],c,leather,.31);
+  b.soft([x,.918,-.244],[bay-.008,.627,.253],c,leather,.48,(p,d)=>{
+   const px=p[0]-x,py=p[1]-.918;
+   return [p[0],p[1],p[2]-.088*py-.03*Math.pow(Math.cos(px*PI/.236)*Math.cos(py*PI/.211),10)];
   });
-  for(const a of [-1,0,1])b.ball([x+a*.243,.908,-.154],[.021,.022,.019],'59241a',leather,7);
-  b.rod([x-.371,.472,.518],[x+.371,.472,.518],.009,'aa5841',leather);
+  for(const a of [-1,0,1])b.ball([x+a*.233,.918,-.129],[.021,.021,.021],'56241f',leather,7);
+  b.rod([x-.358,.517,.508],[x+.358,.517,.508],.006,'b06146',leather);
  }
  for(const side of [-1,1]){
-  const x=side*(w*.5+.092);
-  b.soft([x,.581,0],[.313,.62,1.054],c,leather,.456);
-  b.rod([x,.878,-.342],[x,.878,.462],.162,c,leather,.169,18);
-  b.ring([x,.877,.465],.151,.009,'c17a52',leather,[0,0,1]);
-  for(let i=0;i<14;i++)b.ball([x+.132*cos(i*TAU/14),.873+.13*sin(i*TAU/14),.466],.012,GOLD,brass,5);
-  b.soft([side*(w*.5-.382),.896,.084],[.676,.634,.287],side<0?'a63026':'eee0bb',side<0?plaid:wool,.584,
-    (p,d)=>[p[0]+side*d[1]*.077,p[1]+.073*d[0]*side,p[2]-.101*d[1]-.024*cos(d[0]*6)]);
+  const x=side*(half+.152);
+  b.soft([x,.571,0],[.291,.585,1.003],c,leather,.41);
+  b.rod([x,.881,-.372],[x,.881,.48],.148,c,leather,.148,24);
+  b.ring([x,.881,.481],.135,.007,'bd7954',leather,[0,0,1]);
+  for(let i=0;i<14;i++)b.ball([x+.114*cos(i*TAU/14),.881+.114*sin(i*TAU/14),.482],.011,GOLD,brass,5);
+ }
+ function pillow(x,lean,checked){
+  // Lean against the back pad with the bottom seam on the seat.
+  b.soft([x,.902,.091],[.554,.573,.247],checked?'a63026':'eee0bb',checked?plaid:wool,.59,
+    (p,d)=>[p[0]+lean*d[1]*.059,p[1]+.047*d[0]*lean,p[2]-.093*d[1]-.017*cos(d[0]*6)]);
+ }
+ if(count===1)pillow(0,.48,true);
+ else{
+  pillow(-half+.355,-1,true);
+  if(throwOnRight)blanket(b,half+.152);
+  else pillow(half-.355,1,false);
  }
 }
-// A wool throw drapes across the rolled arm. Rows follow its profile
-// from the seat over the rail and down to the loose tassels.
-function blanket(b){
- const path=[[.688,.67],[.901,.716],[1.134,.841],[1.215,1.013],[1.348,1.075],[1.478,1.069],[1.587,.963],[1.625,.761],[1.651,.44],[1.657,.269]];
+// Cross-section follows the seat, then wraps the curved rail. Ripple
+// depth stays above the leather even in the troughs of the folds.
+function blanket(b,arm){
+ const path=[[-.731,.654],[-.517,.669],[-.31,.738],[-.216,.91],[-.154,1.015],[-.079,1.072],[0,1.085],[.097,1.063],[.171,1],[.202,.9],[.213,.702],[.224,.481],[.241,.281]];
  function fold(u,j){
-  const [x,y]=path[j],wave=.024*sin(39*u)+.021*cos(23*u);
-  return [x+wave*.735,y+wave+.041*cos(6*u),-.298+.748*u+.031*sin(j*.73)];
+  const [x,y]=path[j],wave=.012*sin(39*u)+.009*cos(23*u);
+  return [arm+x+wave*.86,y+wave+.006*cos(6*u),-.066+.506*u+.016*sin(j*.73)];
  }
- b.mesh(new Sculpt().surface(42,path.length-1,(u,v,i,j)=>({
-  p:fold(u,j),out:j>=6?[1,.1,0]:[-.11,1,0],c:tint(IVORY,.86+.094*cos(i*.983))
- }),{wrap:false}),wool);
+ const fabric=new Sculpt().surface(42,path.length-1,(u,v,i,j)=>({
+  p:fold(u,j),out:j>=7?[1,.1,0]:[-.11,1,0],c:tint(IVORY,.86+.094*cos(i*.983))
+ }),{wrap:false});
+ b.mesh(fabric,wool);
+ for(let j of [0,1])b.cord(path.map((_,i)=>fold(j,i)),.007,IVORY,wool);
  for(let i=0;i<36;i++){
   const p=fold(i/35,path.length-1);
   b.rod(p,[p[0]+.014,p[1]-.067-rnd(i)*.05,p[2]],.007,IVORY,wool,.005,4);
@@ -585,7 +604,7 @@ export function createLodge(){
  // Concealed hooks keep the strands clear of the chimney.
  for(const s of [-1,1])garland(b,t=>[s*(1.48+t*4.975),3.41-.346*sin(t*PI),-4.211],43,false);
  hearth(b);tree(b);
- for(const x of SOFAS)b.local([x,0,-.50],-Math.sign(x)*PI/2,()=>{sofa(b,3);if(x<0)blanket(b)});
+ for(const x of SOFAS)b.local([x,0,-.50],-Math.sign(x)*PI/2,()=>sofa(b,3,x<0));
  lowTable(b);sleepingNook(b);kitchen(b);
  b.soft([1.63,.167,-2.83],[1.196,.33,.869],'e6c291',wool,.613);
  b.light([4.91,2.18,-.286],1.364,4.751);

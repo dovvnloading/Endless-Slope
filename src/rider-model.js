@@ -1,0 +1,265 @@
+// The same meshes are used for riding, photographs and the walkable
+// interior. All profiles are in rig space, with +Z forwards and Y up.
+import {Sculpt,blend,ease,hex} from './sculpt.js';
+
+const TAU=Math.PI*2,{cos,sin}=Math;
+const colour=c=>typeof c==='string'?hex(c):c;
+const dye=(c,n)=>colour(c).map(x=>x*n);
+const red='c23d2e',scarlet='ec5032',wine='7b2824',blue='225363',teal='30747b',ocean='143643';
+const charcoal='202637',black='141723',brass='f8b650',honey='e9a02c',ivory='ffeaca',snow='fff7df';
+const hide='9f5030',tan='d88b4b',hair='51291e',root='301e20',face='f3b58c',flush='e37b65';
+
+// Profiles have separate widths and depths, with a centre offset for the
+// weight of the garment. Fold peaks and seam troughs have distinct dyes.
+function cut(s,rows,base,n=16,tailor=null){
+ const p=rows.length-1;
+ s.surface(n,p,(u,v,i,j)=>{
+  const [h,x,z,offset=0,c=base]=rows[j],a=u*TAU;
+  let point=[x*sin(a),h,z*cos(a)+offset],tint=colour(c);
+  if(tailor)[point,tint]=tailor(point,tint,a,j,v);
+  return {p:point,out:[sin(a),j===0?-1:j===p?1:0,cos(a)],c:colour(tint)};
+ });
+}
+function bead(s,p,r,c,around=10,up=6,warp){
+ s.ball(p,r,c,{around,up,warp});
+}
+function trim(s,points,r,c,around=6){
+ s.rope(points,r,c,{around});
+}
+function panel(s,p,size,c,soft=.39,warp,around=16,up=8){
+ s.block(p,size,c,{soft,warp,around,up});
+}
+function grip(s,a,b,r,c){s.limb(a,b,r,r,c,{around:7})}
+function buckle(s,x,y,z,size=.047){
+ panel(s,[x,y,z],[size,size*.84,.018],brass,.22,null,8,4);
+ panel(s,[x,y,z-.011],[size*.69,size*.49,.009],hide,.23,null,8,4);
+}
+function mountain(s,x,y,z,size,sign){
+ // Leather patch and enamel mountain mark, readable even on the pack.
+ panel(s,[x,y,z],[size*1.28,size,.018],hide,.24,null,12,6);
+ for(const [u,v,r] of [[-.145,0,.32],[.198,-.061,.21]]){
+  const line=[[-r,-.159],[0,r],[r,-.159]].map(([a,b])=>[x+(u+a)*size,y+(v+b)*size,z+sign*.013]);
+  trim(s,line,.052*size,ivory);
+ }
+}
+
+function jacket(s){
+ // Offset the rear yoke, round the shoulders and pull in the hem.
+ cut(s,[
+  [-.055,.1,.07],[-.05,.235,.164,0,wine],[-.028,.254,.18,0,wine],[-.004,.255,.184,0,red],
+  [.008,.271,.20],[.067,.277,.212],[.108,.26,.193,0,'a43328'],
+  [.132,.273,.208],[.19,.269,.201],[.229,.256,.184,0,'ae392b'],
+  [.25,.264,.204],[.318,.269,.21],[.353,.257,.196,0,'b33229'],
+  [.373,.272,.21],[.431,.283,.217],[.473,.267,.199,0,'ab3829'],
+  [.491,.277,.205,0,scarlet],[.526,.283,.187],[.58,.238,.161],[.607,.155,.124],[.612,.04,.04]
+ ],red,28,([x,y,z],c,a,j)=>[[x,y+.012*sin(3*a+y*7)-.011*cos(a*2),z+.004*sin(a*7+y*27)],dye(c,.97+.074*sin(a*4+y*13))]);
+ // Wind flap, zip, chest pocket and slant pockets.
+ const zip=[[.003,.194],[.058,.219],[.138,.217],[.229,.201],[.324,.217],[.418,.223],[.501,.214],[.557,.193]];
+ for(const k of [-1,1]){
+  trim(s,zip.map(([y,z])=>[k*.016,y,z-.003]),.011,wine);
+  trim(s,[[k*.222,.073,.135],[k*.196,.123,.153],[k*.153,.199,.177],[k*.137,.232,.176]],.013,wine);
+  trim(s,[[k*.214,.082,.143],[k*.152,.197,.18]],.004,brass);
+  panel(s,[k*.211,.074,.149],[.025,.043,.018],charcoal,.3,null,8,4);
+ }
+ trim(s,zip.map(([y,z])=>[0,y,z]),.007,ivory);
+ grip(s,[.019,.457,.227],[.009,.521,.228],.01,brass);
+ panel(s,[.103,.405,.202],[.117,.084,.028],wine,.25,(p,d)=>[p[0],p[1],p[2]-.024*d[0]],12,6);
+ trim(s,[[.057,.423,.234],[.159,.423,.194]],.005,ivory);
+ // Two padded shoulder straps connect the yoke and the waist belt.
+ for(const k of [-1,1]){
+  const path=[[-.228,.181,.18],[-.19,.466,.196],[-.113,.577,.196],[.012,.606,.191],[.127,.573,.187],[.179,.477,.175],[.19,.368,.179],[.158,.247,.221],[.079,.157,.267],[-.133,.109,.221],[-.255,.121,.173]];
+  trim(s,path.map(([z,y,x])=>[k*x,y,z]),.029,ocean,9);
+  trim(s,path.slice(2,8).map(([z,y,x])=>[k*x,y+.009,z+.023]),.008,teal);
+  panel(s,[k*.184,.356,.209],[.062,.051,.03],charcoal,.16,null,10,4);
+  trim(s,[[k*.162,.362,.227],[k*.207,.362,.222]],.005,brass);
+ }
+ // Waxed canvas rucksack. Back, lid, gusset, outer pocket and hardware.
+ panel(s,[0,.295,-.241],[.404,.503,.204],ocean,.46);
+ panel(s,[0,.293,-.276],[.383,.472,.206],teal,.42);
+ panel(s,[0,.132,-.277],[.386,.141,.209],hide,.46);
+ trim(s,[[-.068,.521,-.254],[-.053,.587,-.254],[0,.602,-.245],[.053,.587,-.254],[.068,.521,-.254]],.014,hide);
+ panel(s,[0,.467,-.303],[.419,.188,.202],'27626b',.51,([x,y,z],d)=>[x,y-.022*(1-d[0]*d[0]),z]);
+ panel(s,[0,.221,-.376],[.294,.185,.071],ocean,.44);
+ panel(s,[0,.223,-.387],[.275,.159,.068],'327479',.45);
+ trim(s,[[-.124,.262,-.411],[-.11,.279,-.417],[0,.286,-.419],[.11,.279,-.417],[.124,.262,-.411]],.006,tan);
+ mountain(s,0,.437,-.403,.092,-1);
+ for(const k of [-1,1]){
+  const x=.121*k;
+  panel(s,[x,.384,-.401],[.038,.189,.014],tan,.24,([x,y,z])=>[x,y,z+.012*ease(.4,.48,y)],10,5);
+  buckle(s,x,.355,-.411,.049);
+  bead(s,[x,.305,-.414],.006,brass,7,4);
+  panel(s,[k*.193,.235,-.264],[.074,.202,.132],blue,.49,null,10,6);
+  trim(s,[[k*.218,.274,-.326],[k*.23,.28,-.271],[k*.218,.274,-.209]],.007,tan);
+ }
+ // Folded hood and striped merino neck warmer.
+ cut(s,[[.432,.106,.097,-.136],[.481,.204,.119,-.139],[.538,.231,.136,-.111],[.617,.186,.152,-.066],[.635,.115,.084,-.062]],wine,20,
+  ([x,y,z],c,a)=>[[x,y+.045*cos(a),z],dye(red,.75+.19*sin(4*a))]);
+ cut(s,[[.512,.133,.128,.046],[.541,.204,.19,.037],[.56,.216,.203,.031],[.572,.209,.193,.032,teal],[.582,.213,.2,.036,teal],
+  [.596,.212,.201,.036],[.622,.201,.188,.036],[.638,.175,.164,.036],[.64,.115,.096,.037]],ivory,26,
+  ([x,y,z],c,a)=>[[x,y+.021*sin(a-.27)-.024*cos(a),z],c]);
+}
+function sleeve(s){
+ cut(s,[[-.086,.017,.018],[-.061,.076,.082],[.016,.101,.108],[.057,.102,.108],[.106,.093,.097,0,wine],
+  [.127,.106,.103],[.18,.102,.096],[.206,.094,.09,0,'ac352b'],[.257,.098,.1],[.302,.092,.093],[.352,.071,.074],[.377,.015,.014]],
+ red,16,([x,y,z],c,a)=>[[x,y+.013*sin(a+y*13),z],c]);
+}
+function forearm(s){
+ cut(s,[[-.065,.029,.039],[-.026,.087,.091],[.045,.094,.09],[.092,.084,.083,0,'ae3726'],[.11,.093,.092],[.162,.093,.086],
+  [.206,.08,.078],[.216,.084,.082,0,wine],[.245,.083,.081,0,wine],[.255,.075,.077,0,ivory],[.276,.068,.072,0,ivory]],
+ red,16,([x,y,z],c,a)=>[[x,y+.008*sin(a*2),z],c]);
+ // The palm centre sits on the rig's .325 grab anchor.
+ panel(s,[0,.328,.008],[.138,.182,.152],'daa468',.69,(p,d)=>[p[0],p[1],p[2]+.024*d[1]]);
+ trim(s,[[-.049,.359,.067],[.001,.358,.092],[.049,.359,.067]],.006,ivory);
+ grip(s,[.041,.292,.05],[.072,.344,.058],.035,tan);
+ s.ring([0,.271,0],.072,.012,hide,{around:16,across:5});
+}
+function trousers(s,upper){
+ const profile=upper?
+ [[-.08,.04,.042],[-.03,.097,.101],[.035,.115,.124],[.098,.104,.107],[.131,.115,.115],[.283,.125,.129],[.355,.134,.138],[.421,.124,.124],[.494,.044,.054]]:
+ [[-.076,.082,.086],[-.036,.115,.118],[.007,.116,.12],[.026,.106,.11],[.078,.115,.121],[.108,.1,.102],[.208,.104,.108],[.298,.096,.109],[.359,.106,.111],[.387,.085,.086],[.446,.035,.034]];
+ cut(s,profile,blue,16,([x,y,z],c,a,j)=>[[x,y+.012*sin(2*a+y*31),z],dye(c,(j===3||j===5&&!upper)?.78:1+.092*cos(3*a))]);
+ if(!upper){
+  panel(s,[0,.325,.088],[.156,.156,.065],ocean,.59,null,14,7);
+  s.ring([0,-.03,0],.11,.009,ocean,{around:14,across:5});
+ }else{
+  panel(s,[.114,.219,0],[.029,.174,.142],ocean,.37,null,12,7);
+  trim(s,[[.129,.268,-.065],[.136,.268,0],[.129,.268,.061]],.005,teal);
+ }
+}
+function boot(s){
+ panel(s,[0,.035,.043],[.213,.069,.352],black,.34);
+ panel(s,[0,.067,.051],[.209,.05,.351],tan,.39);
+ panel(s,[0,.105,.048],[.203,.133,.344],charcoal,.54);
+ panel(s,[0,.154,-.024],[.192,.207,.207],ocean,.45);
+ for(const y of [.105,.157]){
+  const z=y<.14?.145:.082;
+  trim(s,[[-.092,y,z-.031],[-.062,y+.039,z],[0,y+.049,z+.013],[.062,y+.039,z],[.092,y,z-.031]],.015,ivory);
+  panel(s,[.081,y+.023,z],[.038,.03,.045],brass,.2,null,8,4);
+ }
+ panel(s,[0,.125,-.121],[.084,.065,.029],hide,.33,null,8,5);
+}
+
+// Rounded jaw, raised cheeks, low brows and a high wool cap. The back
+// of the head is sculpted as well since it faces the descent camera.
+function head(s){
+ const pink=hex(flush);
+ cut(s,[
+  [.008,.071,.075],[.026,.101,.122,.015],[.055,.139,.134,.03],[.103,.17,.162,.027],
+  [.148,.188,.179,.022],[.18,.196,.187,.014],[.207,.197,.189,.009],[.252,.2,.195,.006],
+  [.302,.194,.185],[.351,.172,.171],[.394,.086,.08]
+ ],face,40,([x,y,z],c,a)=>{
+  const cheek=Math.exp(-(((Math.abs(x)-.106)/.052)**2+((y-.143)/.036)**2))*ease(.057,.122,z);
+  const eye=Math.exp(-(((Math.abs(x)-.077)/.039)**2+((y-.202)/.027)**2))*ease(.08,.12,z);
+  const brow=.007*ease(.115,.19,z)*cos(y*50);
+  return [[x,y,z+cheek*.008-eye*.009+brow],blend(dye(c,.978+.046*cos(a)),pink,.79*cheek+.22*eye)];
+ });
+ bead(s,[0,.156,.197],[.028,.024,.024],'ed9c79',16,9);
+ // Upturned corners and a wash of colour beneath the lower lip.
+ trim(s,[[-.043,.116,.188],[-.029,.108,.192],[0,.104,.194],[.023,.108,.192],[.045,.117,.188]],.005,'8a4038',7);
+ bead(s,[0,.094,.191],[.019,.005,.003],'e48c72',10,5);
+ for(const side of [-1,1]){
+  const x=side*.076;
+  bead(s,[side*.19,.165,-.003],[.037,.056,.038],face,12,8);
+  bead(s,[side*.208,.165,.019],[.018,.03,.016],'d48167');
+  trim(s,[[x-side*.032,.246,.198],[x-side*.002,.254,.194],[x+side*.029,.252,.174],[x+side*.045,.244,.157]],v=>.009*(1-.58*v),root,8);
+  // Locks taper past the ears and curl towards the cheeks.
+  for(let j=0;j<3;j++){
+   const z=.083-j*.049;
+   trim(s,[[side*.166,.28,z+.013],[side*.196,.244,z],[side*.188,.184+j*.014,z+.015],[side*.166,.155+j*.016,z+.034]],v=>.039*(1.03-.7*v),j%2?root:hair,9);
+  }
+ }
+ // Tufted nape under the back band, covering the scarf line.
+ bead(s,[0,.208,-.075],[.204,.155,.154],hair,24,12);
+ for(let k=-7;k<=7;k++){
+  const a=k*.192,x=.175*sin(a),z=-.047-.146*cos(a),h=.082+.018*sin(k*4.1);
+  trim(s,[[x,.265,z],[x+.012,.183,z-.019],[x-.008,h+.032,z+.006],[x+.018,h,z+.027]],u=>.048*(1-.64*u*u),k%2?'68311e':'44221d',9);
+ }
+ for(let i=-2;i<=2;i++){
+  const x=i*.056,z=.189-.41*x*x/.2;
+  trim(s,[[x,.293,z],[x-.018,.272,z+.008],[x-.042,.247+.012*cos(i*2),z+.003]],t=>.028*(1-.92*t),hair,8);
+ }
+ // Shaped crown, two-tone knit cuff and offset pom with a crimped edge.
+ cut(s,[[.258,.212,.225],[.314,.228,.235],[.365,.216,.225],[.395,.202,.215],[.442,.159,.175],[.474,.103,.121],[.492,.042,.054],[.497,.004,.006]],honey,64,
+  ([x,y,z],c,a,j,v)=>{
+   const rib=1+.015*cos(32*a)+.009*sin(8*a);
+   return [[x*rib-.035*v*v,y+.018*cos(a),z*rib-.025-.059*v*v],dye(c,.93+.057*cos(a*32)+.09*sin(a*9))];
+  });
+ cut(s,[[.234,.211,.236],[.24,.222,.241],[.253,.232,.249],[.266,.234,.251],[.277,.233,.248],[.297,.228,.244],[.303,.22,.231]],ivory,80,
+  ([x,y,z],c,a)=>[[x,y+.033*cos(a),z-.019],dye(c,.907+.097*cos(a*40))]);
+ bead(s,[-.034,.527,-.092],[.078,.075,.078],ivory,26,17,([x,y,z],d)=>{
+  const tuft=.008*cos(41*d[0]+15*d[2])*sin(35*d[1]+5);
+  return [x+d[0]*tuft,y+d[1]*tuft,z+d[2]*tuft];
+ });
+ // Leather tabs and a curved double lens follow the brim.
+ cut(s,[[.291,.223,.239],[.299,.232,.248],[.314,.234,.249],[.325,.231,.248],[.347,.226,.243],[.354,.22,.239]],ocean,40,
+  ([x,y,z],c,a,j)=>[[x,y+.035*cos(a),z-.025],j===2?teal:c]);
+ for(const k of [-1,1]){
+  panel(s,[k*.224,.327,.012],[.032,.074,.084],hide,.24,null,12,6);
+  bead(s,[k*.243,.328,.017],.009,brass,8,5);
+  const shape=(p,d)=>[p[0],p[1]+k*.012*d[0],p[2]-.55*p[0]*p[0]/.206];
+  const x=k*.093;
+  panel(s,[x,.353,.233],[.203,.128,.07],charcoal,.62,shape,20,10);
+  panel(s,[x,.352,.24],[.19,.116,.073],tan,.61,shape,20,10);
+  s.block([x,.352,.25],[.173,.099,.065],null,{soft:.68,around:23,up:14,warp:shape,
+   paint:(p,d)=>blend(blend(hex('ee9a47'),hex('258497'),ease(-.91,.26,d[1])),hex('95e3ed'),ease(.06,.79,d[1]))});
+  trim(s,[[x-.031,.383,.279-2.7*(x-.031)**2],[x+.003,.389,.277-2.7*x*x],[x+.032,.388,.275-2.7*(x+.032)**2]],.004,snow);
+ }
+ panel(s,[0,.351,.263],[.033,.047,.034],charcoal,.6,null,10,6);
+}
+function eyes(s,closed=false){
+ for(const side of [-1,1]){
+  const x=.076*side;
+  if(!closed){
+   bead(s,[x,.197,.179],[.032,.037,.013],snow,16,10);
+   bead(s,[x*.963,.197,.188],[.025,.035,.012],root,16,10);
+   bead(s,[x*.95,.201,.196],[.017,.024,.008],'171720',12,8);
+   bead(s,[x*.95-.008,.211,.204],.0065,snow,9,6);
+   bead(s,[x*.95+.007,.189,.203],.0029,ivory,7,5);
+  }
+  const y=closed?.195:.223;
+  trim(s,[[x-side*.031,y-.009,.193],[x,y+.007,.19],[x+side*.027,y,.179],[x+side*.039,y-.009,.17]],.0045,root,7);
+ }
+}
+function scarf(s){
+ // A double layer of knit bends over the pack, then hangs clear of it.
+ for(const k of [-1,1]){
+  const path=[[0,0],[-.104,.021],[-.211,.012],[-.319,-.02],[-.418,-.062],[-.46,-.116],[-.469,-.17],[-.48,-.21],[-.487,-.242],[-.493,-.269],[-.5,-.318]];
+  const last=path.length-1-(k<0?2:0);
+  function point(j,v){
+   const [z,y]=path[j],u=j/last;
+   return [k*(.041+.023*u)+.034*v+.014*sin(j*.6),y+.014*v+.03*u*k,z+.012*k+.008*v*v];
+  }
+  s.surface(8,last,(u,v,i,j)=>({p:point(j,2*u-1),out:[0,1-v,-v],c:colour(j===last-2||j===last-3?teal:ivory)}),{wrap:false});
+  for(let i=0;i<7;i++){
+   const [x,y,z]=point(last,i/3-1);
+   trim(s,[[x,y,z],[x+.005,y-.033-.015*cos(i),z-.018]],.004,ivory,5);
+  }
+ }
+}
+
+const BOOT=hex(charcoal),STEEL=hex('697783'),COAL=hex(black),BASE=hex('343b48');
+const DECK=hex('48b6ab'),CORAL=hex('ef7653'),CREAM=hex(ivory);
+export function createRiderParts(){
+ const map=new Map(),put=(key,fn)=>{const s=new Sculpt();fn(s);map.set(key,s.finish())};
+ // A rounded deck with lifted tips and two bindings.
+ put('board',s=>{
+  s.block([0,.085,0],[.46,.075,1.68],null,{soft:.30,around:22,up:8,warp:p=>[p[0],p[1]+.13*Math.pow(Math.abs(p[2])/.84,3),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(DECK,CORAL,ease(.42,.80,Math.abs(p[2])))});
+  for(const z of [-.38,.38])s.block([0,.17,z],[.36,.10,.24],BOOT,{soft:.5,around:10,up:6});
+ });
+ put('skis',s=>{for(const x of [-.20,.20]){
+  s.block([x,.06,0],[.135,.05,1.72],null,{soft:.30,around:16,up:6,warp:p=>[p[0],p[1]+(p[2]>0?.20*Math.pow(p[2]/.86,4):.05*Math.pow(-p[2]/.86,4)),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(CREAM,CORAL,ease(.30,.86,p[2]))});
+  s.block([x,.12,0],[.15,.085,.32],BOOT,{soft:.5,around:8,up:5});
+ }});
+ put('boot',boot);
+ put('shin',s=>trousers(s,false));
+ put('thigh',s=>trousers(s,true));
+ put('torso',jacket);
+ put('upper-arm',sleeve);
+ put('forearm',forearm);
+ put('head',head);
+ put('eyes',s=>eyes(s));
+ put('blink',s=>eyes(s,true));
+ put('scarf',scarf);
+ put('pole',s=>{s.limb([0,0,0],[0,.93,0],.016,.018,STEEL,{around:6});s.ring([0,.075,0],.062,.012,COAL,{around:10,across:4});s.limb([0,.80,0],[0,.93,0],.028,.03,COAL,{around:6})});
+ return map;
+}

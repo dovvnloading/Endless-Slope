@@ -169,6 +169,10 @@ export class LodgeRenderer{
     Math.sin(a*Math.PI)*(room.cocoa?.028:.162),i);
   }
   const weather=room.weather,count=Math.min(830,Math.round(weather.snow*(75+tier*69)*(reduced?.22:1)));
+  if(room.overhead)for(const side of [-1,1])for(let i=0;i<10;i++){
+   const u=(i*.1+t*.24)%1,drift=u*(.61+.2*Math.sin(3*u+t)+weather.wind*.37);
+   emit(side*.47+drift,5.825+u*2.4,-4.14-.285*u,.175+.616*u,.28+.523*u,3,(1-u)*.298);
+  }
   for(let i=0;i<count;i++){
    const a=(hash(i,4,52)+t*(.056+.089*hash(i,3,52)))%1;
    const x=(hash(i,0,52)-.5)*31+weather.wind*(a-.5)*1.47,z=(hash(i,1,52)-.5)*30;
@@ -194,7 +198,11 @@ export class LodgeRenderer{
   const g=this.g,cam=this.camera=lodgeCamera(w,h,room);
   const time=reduced?0:room.time,weather=room.weather;
   const light=firelight(time,reduced)*(room.warmed?1.31:1);
-  const pose=poseWalking(room.player,time,reduced);
+  const event=room.walking&&!reduced&&room.hearts.at(-1),age=event?room.time-event.time:Infinity;
+  const action=age<1.9&&room.player.speed<.15?{
+   at:event.at,amount:clamp(Math.min(age*3.6,(1.9-age)*2.3),0,1)
+  }:null;
+  const pose=poseWalking(room.player,time,reduced,action);
   this.resize(w,h);
   const start=target=>{g.bindFramebuffer(g.FRAMEBUFFER,target.fb);g.viewport(0,0,target.w,target.h)};
   const bind=(tex,id,u)=>{g.activeTexture(g.TEXTURE0+id);g.bindSampler(id,null);g.bindTexture(g.TEXTURE_2D,tex);g.uniform1i(u,id)};

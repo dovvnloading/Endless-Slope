@@ -129,6 +129,11 @@ export function stepWalker(p,dx,dz,dt,overhead=false){
  return null;
 }
 
+const cameraBlocks=[
+ [0,4.65,6.65,.435],[0,-4.08,1.77,.82],[-3.27,-3.56,.69,.68],
+ [-6.29,-.04,.46,1.32],[-2.52,4.28,1.26,.33],
+ [0,-4.62,6.65,.49],[-6.61,0,.47,4.64],[6.61,0,.47,4.64]
+];
 export function lodgeCamera(width,height,room){
  const p=room.player,aspect=width>0&&height>0?width/height:1;
  const menu=!room.walking,stack=menu&&aspect<=1.1,wide=menu&&!stack;
@@ -142,7 +147,16 @@ export function lodgeCamera(width,height,room){
   let distance=menu?3.3:p.zoom;
   // Keep the camera inside the four walls when backing into a corner.
   for(const [value,dir,limit] of [[p.x,sx,WALL_X],[p.z,sz,WALL_Z]]){
-   if(Math.abs(dir)>.001)distance=Math.min(distance,(limit-.17-Math.sign(dir)*value)/Math.abs(dir));
+   if(Math.abs(dir)>.001)distance=Math.min(distance,(limit-.42-Math.sign(dir)*value)/Math.abs(dir));
+  }
+  // A viewer can stand close to shelving, the front jamb, the tree or
+  // the mantel. Stop the lens before the first tall obstruction.
+  for(const [x,z,rx,rz] of cameraBlocks){
+   const enterX=(x-p.x-Math.sign(sx)*rx)/(sx||1e-8),exitX=(x-p.x+Math.sign(sx)*rx)/(sx||1e-8);
+   const enterZ=(z-p.z-Math.sign(sz)*rz)/(sz||1e-8),exitZ=(z-p.z+Math.sign(sz)*rz)/(sz||1e-8);
+   if(!sx&&Math.abs(x-p.x)>rx||!sz&&Math.abs(z-p.z)>rz)continue;
+   const near=Math.max(sx?enterX:-Infinity,sz?enterZ:-Infinity);
+   if(near>=0&&near<=Math.min(sx?exitX:Infinity,sz?exitZ:Infinity))distance=Math.min(distance,near);
   }
   distance=Math.max(.07,distance);
   // Rise smoothly when the rider backs up against a wall. Keep their
@@ -155,7 +169,7 @@ export function lodgeCamera(width,height,room){
    // Move the lens towards the rider on phones. A small counter-pan
    // keeps the hearth and the far side of the cat bed in the frame.
    const portrait=clamp((.83-aspect)/.36,0,1);
-   eye=[.04-portrait,2.32,4.26+.16*portrait];aim=[-.414*portrait,1.26,-.52];
+   eye=[.04-1.11*portrait,2.32,4.22-.07*portrait];aim=[-.49*portrait,1.26,-.52];
   }
   fov=clamp((menu?1.045:.98)*Math.pow(1.68/aspect,.26),.84,1.46);
  }
