@@ -14,6 +14,37 @@ const clamp01=v=>Math.max(0,Math.min(1,v));
 const LADDER=[0,2,4,7,9,12];
 const MUSIC_FADE=2.4,TRACK_TAIL=4.5;
 
+// Make the fire locally, once per audio context. The draught is a low band
+// of noise, with short bursts as the wood splits and quieter after-crackles.
+// The two channels share the draught, but the embers move across the grate.
+export const FIRE_RATE=24000;
+export function fillFire(left,right,random=Math.random){
+ let low=0,sub=0,air=0,gust=.5;
+ for(let i=0;i<left.length;i++){
+  const sample=random()*2-1;
+  if(i%6000===0)gust=random();
+  air+=.0003*(gust-air);
+  low+=.044*(sample-low);
+  sub+=.017*(low-sub);
+  left[i]=right[i]=(low-sub)*(.40+.34*air)+.005*sample;
+ }
+ for(let i=0;i<left.length;){
+  const loud=random()<.16;
+  const peak=loud?.22+.24*random():.024+.11*random();
+  const pan=.22+.56*random(),decay=loud?.989+random()*.008:.94+random()*.045;
+  let wood=0,edge=0;
+  for(let j=i,a=peak;j<left.length&&a>.0005;j++,a*=decay){
+   const w=random()*2-1;
+   edge+=.78*(w-edge);
+   wood+=.14*(edge-wood);
+   const crack=a*(.94*edge+.6*wood);
+   left[j]+=crack*(1.18-pan);
+   right[j]+=crack*(.18+pan);
+  }
+  i+=Math.floor(FIRE_RATE*(.004+Math.pow(random(),2)*.19));
+ }
+}
+
 export class Soundscape{
  constructor(){this.ctx=null;this.enabled=true;this.music=.7;this.sfx=.85;this.list='home';this.index=0;this.muffled=false;this.hidden=false;this.decks=[];this.active=null;this.loops={};this.buffers=new Map();this.loading=null;this.recent={};this.duckUntil=0;this.braking=false;this.brakeAt=0;this.turns=0;this.collectAt=-9;this.collectStep=0;this.flipping=false;this.grabbing=false}
  // Must run inside a user gesture: it creates the context and blesses the music decks.
@@ -38,7 +69,9 @@ export class Soundscape{
   }
   const fade=n=>Float32Array.from({length:n},(_,i)=>Math.sin(i/(n-1)*Math.PI/2));
   this.fadeIn=fade(64);this.fadeOut=this.fadeIn.slice().reverse();
-  for(const name of LOOPS){const f=c.createBiquadFilter(),g=c.createGain();f.type=name==='rush'?'bandpass':'lowpass';f.frequency.value=name==='rush'?2200:3000;f.Q.value=name==='rush'?.7:.5;g.gain.value=0;f.connect(g);g.connect(this.sfxBus);this.loops[name]={f,g,next:0,buffer:null}}
+  const hearth=c.createBuffer(2,FIRE_RATE*19,FIRE_RATE);
+  fillFire(hearth.getChannelData(0),hearth.getChannelData(1));
+  for(const name of [...LOOPS,'hearth']){const f=c.createBiquadFilter(),g=c.createGain();f.type=name==='rush'?'bandpass':'lowpass';f.frequency.value=name==='rush'?2200:3000;f.Q.value=name==='rush'?.7:.5;g.gain.value=0;f.connect(g);g.connect(this.sfxBus);this.loops[name]={f,g,next:0,buffer:name==='hearth'?hearth:null}}
  }
  // iOS only lets a media element start inside a gesture; start both decks silently once.
  prime(){if(this.primed)return;this.primed=true;for(const d of this.decks){if(!d.track){d.track=this.trackFor(0);d.el.src=assetURL(MUSIC[d.track])}const p=d.el.play();if(p)p.then(()=>{if(d!==this.active)d.el.pause()},()=>{})}}
@@ -106,7 +139,12 @@ export class Soundscape{
   this.musicBus.gain.setTargetAtTime(this.musicLevel()*(t<this.duckUntil?.42:1),t,t<this.duckUntil?.06:.6);
   const riding=!!(active&&run),s=riding?clamp01(run.speed/29):0,ground=riding&&run.air===0,turn=riding?Math.abs(run.turn):0,tuck=riding?run.tuck:0,surface=info.surface||'packed';
   const set=(param,value,tc)=>param.setTargetAtTime(value,t,tc);
-  set(L.wind.g.gain,riding?.16+s*.42:this.list==='home'?.11:.05,.4);set(L.wind.f.frequency,riding?650+s*4800:850,.3);
+  const fire=info.hearth||0;
+  if(fire)this.pump(L.hearth);
+  set(L.hearth.g.gain,fire*.33,.17);
+  set(L.hearth.f.frequency,1900+fire*4800,.22);
+  set(L.wind.g.gain,riding?.16+s*.42:fire?.11*(1-.82*fire):this.list==='home'?.11:.05,.4);
+  set(L.wind.f.frequency,riding?650+s*4800:fire?470:850,.3);
   set(L.rush.g.gain,riding?Math.pow(s,2.1)*(.22+tuck*.42):0,.25);set(L.rush.f.frequency,1300+s*2900,.3);
   const carve=ground?(.14+s*.48+turn*.34)*(run.recovery>0?.55:1)*(info.brake?1.2:1):0;
   for(const [name,match] of [['carve','packed'],['powder','powder'],['ice','ice']]){set(L[name].g.gain,surface===match?carve:0,ground?.09:.025);set(L[name].f.frequency,ground?1800+s*8000+turn*3500:900,.12)}

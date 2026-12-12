@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Run,route} from '../src/world.js';
 import {createModels} from '../src/assets.js';
-import {PORCH,REACH,THRESHOLD,GENTLE,ROOM,doorOf,nearestCabin,invited,createLodge,lodgeCamera,lodgeLamps,lodgeSprites} from '../src/lodge.js';
-
-const finite=data=>{for(const v of data)if(!Number.isFinite(v))return false;return true};
-const project=(m,p)=>{const w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return [(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w,(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w,(m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14])/w]};
+import {PORCH,REACH,THRESHOLD,GENTLE,doorOf,nearestCabin,invited,walker,stepWalker,approach,
+ lodgeCamera,projectPoint,floorPoint,firelight,targets,nearTarget,furniture,canStand} from '../src/lodge.js';
+import {createLodge} from '../src/lodge-model.js';
+import {poseWalking,createRiderParts} from '../src/rider.js';
 
 test('a cabin offers its door from the porch, and only to a rider who arrives gently',()=>{
  const run=new Run(1234,'board','zen');run.world.ensure(166);
@@ -25,73 +25,78 @@ test('a cabin offers its door from the porch, and only to a rider who arrives ge
  assert.equal(invited(null,0),false);
 });
 
-test('the lodge is a complete, finite, deterministic place built from the mountain\'s own models',()=>{
- const lodge=createLodge([.2,.3,.7],0),again=createLodge([.2,.3,.7],0),models=createModels();
- for(const key of ['ground','shell','shade','cat']){
-  assert.equal(lodge[key].length%9,0,key+' uses the renderer vertex layout');assert.ok(lodge[key].length>0);assert.ok(finite(lodge[key]),key+' is finite');
-  assert.deepEqual(lodge[key],again[key],key+' is the same every visit');
+test('the rider can reach every object on foot from every other stop',()=>{
+ for(const from of [null,...Object.keys(targets)])for(const goal of Object.keys(targets)){
+  const p=walker();
+  if(from)[p.x,p.z]=targets[from].stop;
+  assert.ok(canStand(p.x,p.z));
+  assert.ok(approach(p,goal),'no route from '+from+' to '+goal);
+  let result;
+  for(let frame=0;frame<600&&!result;frame++){
+   result=stepWalker(p,0,0,frame%3===0?.091:1/60);
+   assert.ok(canStand(p.x,p.z),'route clipped furniture');
+  }
+  assert.equal(result,goal);assert.equal(nearTarget(p),goal);
  }
- for(let i=0;i<lodge.shell.length;i+=9)assert.ok(Math.abs(Math.hypot(lodge.shell[i+3],lodge.shell[i+4],lodge.shell[i+5])-1)<1e-3,'shell normals are unit length');
- assert.ok(lodge.shell.length/9<400000&&lodge.ground.length/9<120000,'the lodge stays within a sensible vertex budget');
- const {props,lights,glows}=lodge.grounds;
- for(const p of props){
-  assert.ok(models.has(p.model),p.model+' is a model the renderer has');
-  assert.ok([p.x,p.y,p.z,p.scale,p.rot,p.sway].every(Number.isFinite));
- }
- const trees=props.filter(p=>p.model.startsWith('tree'));
- assert.ok(trees.length>120,'the lodge stands in a forest');
- // Nothing grows through the walls or blocks the door, the yard and the path.
- for(const t of trees)assert.ok(!(Math.abs(t.x)<6.6&&Math.abs(t.z)<4.6),'a tree stands inside the lodge');
- for(const t of trees)assert.ok(!(Math.abs(t.x)<4&&t.z>3.6&&t.z<6.9),'a tree blocks the door');
- assert.ok(props.some(p=>p.model==='lantern0')&&props.some(p=>p.model==='snowman0'));
- assert.ok(lights.length+6<=16,'every lamp fits the light budget');assert.ok(glows.length>=lights.length);
- // A lighter forest for efficient rendering keeps exactly the same layout.
- const lean=createLodge([.2,.3,.7],0,true).grounds.props;
- assert.equal(lean.length,props.length);assert.ok(lean.every(p=>!/^tree\d/.test(p.model)),'the efficient lodge uses distant-detail trees');
- // The windows follow the sky; nothing else changes.
- assert.notDeepEqual(createLodge([.9,.6,.3],1).shell,lodge.shell);
- assert.equal(createLodge([.9,.6,.3],1).shell.length,lodge.shell.length);
 });
 
-test('the lodge camera frames every room on any screen, with snow under the whole view',()=>{
- const lodge=createLodge(),ground=lodge.ground;let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
- for(let i=0;i<ground.length;i+=9){minX=Math.min(minX,ground[i]);maxX=Math.max(maxX,ground[i]);minZ=Math.min(minZ,ground[i+2]);maxZ=Math.max(maxZ,ground[i+2])}
- for(const aspect of [.42,.46,.56,.75,1,1.33,1.6,1.78,2.33,3.56]){
-  for(const look of [[0,0],[1,1],[-1,-1]]){
-   const camera=lodgeCamera(aspect,3,look,false);
-   assert.equal(camera.projectionKind,'orthographic');assert.ok(finite(camera.vp)&&finite(camera.eye));
-   // Floor corners, the hearth, the cat and the door all stay in frame.
-   for(const p of [[-5.6,0,-3.6],[5.6,0,-3.6],[-5.6,0,3.6],[5.6,0,3.6],ROOM.fire,ROOM.cat,ROOM.seat,[0,2,3.7]]){
-    const s=project(camera.vp,p);assert.ok(Math.abs(s[0])<1&&Math.abs(s[1])<1&&Math.abs(s[2])<1,'aspect '+aspect+' loses '+p);
-   }
-   // The corners of the view land on the snow that was laid for it.
-   const half=camera.vh/2,sin=Math.hypot(camera.eyeOffset[1],camera.eyeOffset[2])/camera.eyeOffset[1];
-   assert.ok(camera.aim[0]-half*aspect>minX&&camera.aim[0]+half*aspect<maxX,'aspect '+aspect+' sees past the snow sideways');
-   assert.ok(camera.aim[2]-half*sin>minZ&&camera.aim[2]+half*sin<maxZ,'aspect '+aspect+' sees past the snow up or down');
+test('collision, manual steering, orbit, and the articulated walk cycle',()=>{
+ const p=walker(),meshes=createRiderParts();
+ for(const [x,z] of furniture)assert.equal(canStand(x,z),false);
+ assert.equal(approach(p,[0,-.52]),false);
+ assert.ok(approach(p,'gear'));
+ const start=p.z;
+ for(let i=0;i<100;i++)stepWalker(p,0,-1,.05);
+ assert.equal(p.goal,null);assert.equal(p.route.length,0);
+ assert.ok(p.z<start-3&&p.z>=-3.2&&canStand(p.x,p.z));
+ p.orbit=Math.PI*.5;stepWalker(p,0,1,.05);
+ assert.ok(p.x>-1.19);
+ for(const moving of [false,true]){
+  p.speed=+moving;
+  for(const part of poseWalking(p,2.7)){
+   assert.ok(meshes.has(part.key));
+   assert.ok(!['board','skis','pole'].includes(part.key));
+   assert.ok([...part.offset,...part.matrix].every(Number.isFinite));
   }
  }
- assert.deepEqual(lodgeCamera(1.6,5,[0,0],true).aim,lodgeCamera(1.6,90,[0,0],true).aim,'reduced motion holds the frame still');
- assert.deepEqual(lodgeCamera(NaN).vh,lodgeCamera(1).vh,'a missing aspect ratio falls back safely');
 });
 
-test('lamps and sprites are bounded, deterministic and keep the weather outside',()=>{
- const {grounds}=createLodge(),{lamps,flicker,glows}=lodgeLamps(grounds,12.5,false);
- assert.ok(lamps.length<=16&&lamps.length>=8);assert.ok(lamps.every(l=>l.length===4&&l.every(Number.isFinite)));
- assert.ok(flicker>.6&&flicker<1.1);assert.equal(lodgeLamps(grounds,12.5,true).flicker,1,'reduced motion steadies the fire');
- const hearts=[{time:10,x:1,y:1,z:-2,seed:.3}],a=lodgeSprites(11,flicker,hearts,1,glows),b=lodgeSprites(11,flicker,hearts,1,glows);
- assert.deepEqual(a,b,'a moment in the lodge always draws the same');
- for(const list of [a.soft,a.glow]){assert.equal(list.length%12,0);assert.ok(finite(list))}
- const count=(sprites,kind)=>{let n=0;for(let i=0;i<sprites.length;i+=12)if(sprites[i+8]===kind)n++;return n};
- assert.equal(count(a.glow,4),1,'a fresh heart floats up');
- assert.equal(count(lodgeSprites(13,flicker,hearts,1,glows).glow,4),0,'and fades away');
- assert.equal(count(lodgeSprites(9,flicker,hearts,1,glows).glow,4),0,'a heart cannot appear before it is given');
- // Flakes drift down outside; none of them is ever drawn over the rooms.
- for(const time of [0,3.7,41,600]){
-  const {soft}=lodgeSprites(time,1,[],1,glows);
-  for(let i=0;i<soft.length;i+=12){
-   if(soft[i+3]>.07||soft[i+7]<=0)continue;
-   const covers=soft[i+2]-soft[i+1]*.534,inside=Math.abs(soft[i])<5.6&&covers>-3.6&&covers<3.6;
-   if(inside)assert.ok(soft[i+1]<2.2,'snow is falling into the lodge at '+time);
+test('cutaway and moving camera agree with world-space taps, even at a wall',()=>{
+ const player=walker();
+ for(const aspect of [.42,.75,1,1.12,1.6,1.778,2.33,3.56])for(const overhead of [true,false]){
+  for(const [x,z] of [[-1.19,1.39],[0,4.34],[.68,-2.43],[0,-3.18]]){
+   player.x=x;player.z=z;
+   const camera=lodgeCamera(aspect*800,800,{player,walking:true,overhead});
+   assert.ok([...camera.vp,...camera.inv,...camera.eye].every(Number.isFinite));
+   const [u,v]=projectPoint(camera,[x,0,z]);
+   assert.ok(u>0&&u<1&&v>0&&v<1,'boots are in view');
+   const pos=floorPoint(camera,u,v);
+   assert.ok(Math.hypot(pos[0]-x,pos[1]-z)<.003);
   }
  }
+});
+
+test('structural meshes, doors, material attributes and dynamic props are valid',()=>{
+ const {parts,lights,halos}=createLodge();
+ for(const key of ['interior','ground','front','roof','cat','ski','board']){
+  const mesh=parts[key];
+  assert.ok(mesh.length>0&&mesh.length%30===0,key);
+  assert.ok(mesh.every(Number.isFinite));
+  for(let i=0;i<mesh.length;i+=10){
+   const l=Math.hypot(mesh[i+3],mesh[i+4],mesh[i+5]);
+   assert.ok(Math.abs(l-1)<.001,key+' normal '+l);
+   assert.ok(Number.isInteger(mesh[i+9])&&mesh[i+9]>=0&&mesh[i+9]<=20);
+  }
+ }
+ assert.ok(lights.length>0&&lights.length<=24&&halos.length+900<1536);
+ assert.ok([...lights,...halos].every(p=>p.every(Number.isFinite)));
+ assert.notEqual(firelight(0),firelight(.5));assert.equal(firelight(12,true),1);
+ const cabin=createModels().get('cabin0');
+ let front=-Infinity,lit=false,stack=false;
+ for(let i=0;i<cabin.length;i+=9){
+  front=Math.max(front,cabin[i+2]);
+  if(cabin[i+6]>1&&cabin[i+2]>2)lit=true;
+  if(cabin[i+1]>5&&Math.hypot(cabin[i]-1.12,cabin[i+2]+.77)<.45)stack=true;
+ }
+ assert.ok(front<PORCH&&lit&&stack);
 });

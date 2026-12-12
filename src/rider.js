@@ -89,3 +89,30 @@ export function poseRider(run){
   for(const part of parts){const o=pitch([part.offset[0],part.offset[1]-centre,part.offset[2]]);part.offset=[o[0],o[1]+centre,o[2]];const m=part.matrix;part.matrix=new Float32Array([...pitch([m[0],m[1],m[2]]),...pitch([m[3],m[4],m[5]]),...pitch([m[6],m[7],m[8]])])}}
  return parts;
 }
+
+// Indoor stance shares the downhill skeleton and clothes. In the walking
+// cycle the planted boot travels back at floor speed and the free knee bends.
+export function poseWalking(player,time,reduced=false){
+ const pace=player.speed,t=player.phase,swing=Math.sin(t)*pace;
+ const bob=pace*.035*Math.abs(Math.cos(t))+(reduced?0:.006*Math.sin(time*2.1));
+ const parts=[],push=(key,offset,matrix=IDENTITY3)=>parts.push({key,offset,matrix});
+ const hip=[.035*swing,.91+bob,.02],neck=add(hip,[0,.549,.05+pace*.027]);
+ push('torso',hip,bone(hip,neck,.55,swing*.113));
+ for(const s of [-1,1]){
+  const lift=pace*.132*Math.max(0,Math.cos(t)*s);
+  const foot=[s*.167,.009+lift,s*.325*swing];
+  const ankle=add(foot,[0,.232,-.016]),upper=add(hip,[s*.142,0,0]);
+  const knee=add(mul(add(upper,ankle),.5),[0,0,.055+lift*.72]);
+  push('boot',foot,turnMatrix(s*.072));
+  push('shin',ankle,bone(ankle,knee,.39));
+  push('thigh',knee,bone(knee,upper,.43));
+  const shoulder=add(neck,[s*.276,-.085,-s*.066*swing]);
+  const elbow=add(shoulder,[s*.101,-.262,-s*.097*swing]);
+  const hand=add(elbow,[s*.039,-.189,.111-s*.124*swing]);
+  push('upper-arm',shoulder,bone(shoulder,elbow,.31));
+  push('forearm',elbow,bone(elbow,hand,.25));
+ }
+ push('head',add(neck,[0,.016,.023]),turnMatrix(reduced?0:.059*Math.sin(time*1.12),swing*.042));
+ push('scarf',add(neck,[-.112,-.012,-.112]),turnMatrix(.26*swing));
+ return parts;
+}

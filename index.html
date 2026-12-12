@@ -12,10 +12,39 @@
  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
  <link rel="manifest" href="./manifest.webmanifest">
+ <link rel="preload" as="image" href="./assets/lodge/overview.webp">
+ <link rel="preload" as="font" href="./assets/lodge/cinzel.woff2" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-state="loading">
  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <!-- Etched brass marks for the lodge. -->
+  <symbol id="l-peaks" viewBox="0 0 184 52">
+   <g fill="currentColor" stroke="none">
+    <path d="M3 46l26-9 15-12 8 3 11-13 12 10L94 7l21 22 12-12 16 15 7-2 13 10 18 6-26-4-18-7 5 1-15-16-6 14 6-5-4 8 10 5-23-5-7-8 3 1-12-19-7 15 5-3-3 7 5 4-17-5-11 12 4-9-11 9-13 2 20-13 6-3-9-9-6 11 5-3-7 10-11-8-8 12 6-4-4 5z"/>
+    <path d="M80 39l8-7 10 4-4-5 15 10-16-4-9 5 3-5zm10-18 5-6 5 11-6-5-2 5zm20 4 5 2 11-10-12 6zm-46-9-9 6-6 3 1-4zM16 48l38-4-10 3 39-3-12 3 41-1-19-4 64 5-83 2z"/>
+    <path d="M116 1l1.3 6.2L122 9l-4.7 1.5L116 17l-1.5-6.5L110 9l4.5-1.8zM47 9l1 4 3 1-3 1-1 4-1-4-3-1 3-1zM149 17l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+    <circle cx="77" cy="10" r="1.25"/><circle cx="135" cy="5" r="1"/><circle cx="32" cy="23" r="1.2"/>
+   </g>
+  </symbol>
+  <symbol id="l-board" viewBox="0 0 32 32"><g transform="rotate(34 16 16)"><path d="M11 6Q11 1 16 1T21 6Q20 16 21 26Q21 31 16 31T11 26Q12 16 11 6Z"/><path d="M13 11l6-2m-6 4 6-2m-6 9 6 2m-6-4 6 2M11 6h10m-10 20h10"/></g></symbol>
+  <symbol id="l-ski" viewBox="0 0 32 32"><path d="M22 4Q25 0 26 3Q27 5 25 8L8 30l-3-2zM11 12L7 7Q4 2 7 2Q9 2 11 5l4 6m6 8 6 9-3 2-6-8M7 25l4 3m10-1 3-2M18 10l4 3M10 8l-2 2M2 5l12 24M30 5 18 29M3 8l2-1m22 0 2 1M10 26l5-2m2 0 5 2"/></symbol>
+  <symbol id="l-arrow" viewBox="0 0 24 24"><path d="M2.5 12H21m-7-7 7 7-7 7"/></symbol>
+  <symbol id="l-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="l-zen" viewBox="0 0 24 24"><path d="M6 18C-2 8 15 7 21 3c0 12-4 20-15 15Zm-3 3 13-11m-7 6 1-5m2 2 4 1"/></symbol>
+  <symbol id="l-tricks" viewBox="0 0 24 24"><path d="M2 18c5-1 9-4 11-8l6 9H2zM13 10V2l7 2-7 2M6 21h15M3 12c1-3 4-5 7-5"/></symbol>
+  <symbol id="l-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h1m3.5 0h1m3.5 0h1m-10 3h1m3.5 0h1"/></symbol>
+  <symbol id="l-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.5Q12 12.3 12 14m0 2.8v.2"/></symbol>
+  <symbol id="l-cabin" viewBox="0 0 24 24"><path d="M1 12 12 3l11 9M4 10v11h16V10m-11 11v-7h6v7M6 7V4h2v1m3 5h2"/></symbol>
+  <symbol id="l-fire" viewBox="0 0 24 24"><path d="M10.5 2c4 9-3 6-3 12l-3-5C-4 26 28 27 19 9l-1 3C16 6 15 5 10.5 2ZM9 21q-1-3 3-8 5 5 3 8"/></symbol>
+  <symbol id="l-paw" viewBox="0 0 24 24"><ellipse cx="4" cy="10" rx="2" ry="2.6"/><ellipse cx="9" cy="5.5" rx="2" ry="2.9"/><ellipse cx="15" cy="5.5" rx="2" ry="2.9"/><ellipse cx="20" cy="10" rx="2" ry="2.6"/><path d="M6 16Q12 5 18 16c4 6-3 5-6 4s-10 3-6-4Z"/></symbol>
+  <symbol id="l-mug" viewBox="0 0 24 24"><path d="M3 9h14v5a7 7 0 0 1-14 0Zm14 1h2a3 3 0 0 1 0 6h-2M6 6c2-2-1-2 1-4m3 4c2-2-1-2 1-4m3 4c2-2-1-2 1-4M2 21h17"/></symbol>
+  <symbol id="l-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
+  <symbol id="l-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+  <symbol id="l-settings" viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2.6 1.5 2.7-.8 2 3.5-2 2v2.4l2 2-2 3.5-2.7-.9-2.6 1.5L14 22h-4l-.7-2.6-2.6-1.5-2.7.9-2-3.5 2-2v-2.4l-2-2 2-3.5 2.7.8 2.6-1.5Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+  <symbol id="l-moon" viewBox="0 0 24 24"><path d="M10 3A9 9 0 1 0 21 14 8 8 0 0 1 10 3ZM18 3v6m-3-3h6"/></symbol>
+  <symbol id="l-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+  <symbol id="l-snow" viewBox="0 0 24 24"><path d="M12 1v22M3 6l18 12M3 18 21 6M9 3l3 3 3-3m0 18-3-3-3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></symbol>
   <symbol id="i-mountain" viewBox="0 0 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-mountain" viewBox="0 0 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
   <symbol id="i-board" viewBox="17 0 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-board" viewBox="34 0 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
   <symbol id="i-ski" viewBox="34 0 17 17"><image href="./assets/ui/icons-s.png" width="136" height="68"/></symbol><symbol id="b-ski" viewBox="68 0 34 34"><image href="./assets/ui/icons.png" width="272" height="136"/></symbol>
@@ -67,45 +96,43 @@
    <div class="wordmark"><span class="mark"><svg><use href="#i-mountain"/></svg></span><span>ENDLESS<span class="wordmark-light"> SLOPE</span><small>THE ALPINE COLLECTION</small></span></div>
    <button class="update-chip" id="update" hidden>Update ready<small> · tap to reload</small></button>
    <div class="top-actions">
-    <button class="icon-button" id="sound" aria-label="Mute sound" title="Sound"><svg><use href="#i-sound"/></svg></button>
-    <button class="icon-button" id="settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
+    <button class="icon-button" id="sound" aria-label="Mute sound" title="Sound"><svg><use href="#i-sound"/></svg><svg aria-hidden="true" class="camp-icon"><use href="#l-sound"/></svg></button>
+    <button class="icon-button" id="settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg><svg aria-hidden="true" class="camp-icon"><use href="#l-settings"/></svg></button>
     <button class="icon-button" id="photo" aria-label="Open photo mode" title="Photo mode (P)" hidden><svg><use href="#i-camera"/></svg></button>
     <button class="icon-button" id="pause" aria-label="Pause descent" title="Pause" hidden><svg><use href="#i-pause"/></svg></button>
    </div>
   </header>
 
   <section id="loading" class="loading" aria-live="polite">
-   <img class="logo" src="./assets/ui/logo.png" width="272" height="146" alt="">
+   <svg aria-hidden="true" class="logo"><use href="#l-peaks"/></svg>
    <p class="eyebrow">ENDLESS SLOPE</p><h1>Finding the snow<span>.</span></h1>
    <div class="loader"><i></i></div><p id="load-message">Preparing the alpine wilderness</p>
    <button id="reload-game" class="primary loading-retry" hidden><span><strong>Try again</strong><small>Reload the game</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
   </section>
 
-  <section id="home" class="home" hidden aria-labelledby="home-title">
-   <div class="hero">
-    <img class="logo" src="./assets/ui/logo.png" width="272" height="146" alt="">
-    <i class="deco cat" aria-hidden="true"></i>
-    <h1 id="home-title" class="visually-hidden">Endless Slope. A little further.</h1>
-    <p class="hero-copy">The fire is lit and the kettle is on. When you are ready, fresh powder and a lantern-lit trail are right outside the door.</p>
-    <div class="equipment-label"><span>YOUR EQUIPMENT</span><span id="gear-description">Fluid · expressive</span></div>
-    <div class="equipment" role="group" aria-label="Equipment">
-     <button data-gear="board" class="gear selected" aria-pressed="true"><svg class="big"><use href="#b-board"/></svg><svg class="tiny"><use href="#i-board"/></svg><span><span class="gear-snow">Snow</span><span class="gear-board">board</span><small>Wide, flowing lines</small></span><i></i></button>
-     <button data-gear="ski" class="gear" aria-pressed="false"><svg class="big"><use href="#b-ski"/></svg><svg class="tiny"><use href="#i-ski"/></svg><span>Skis<small>Precise, quick turns</small></span><i></i></button>
+  <section id="home" class="retreat" hidden aria-labelledby="home-title">
+   <div class="camp-menu">
+    <h1 id="home-title"><svg aria-hidden="true" class="peaks"><use href="#l-peaks"/></svg>Endless <span>Slope</span></h1>
+    <div class="camp-kit" role="group" aria-label="Equipment">
+     <button data-gear="board" aria-pressed="true" title="Wide, flowing lines"><svg aria-hidden="true"><use href="#l-board"/></svg>Snowboard</button>
+     <button data-gear="ski" aria-pressed="false" title="Precise, quick turns"><svg aria-hidden="true"><use href="#l-ski"/></svg>Skis</button>
     </div>
-    <button class="primary" id="start"><span><strong>Begin descent</strong><small>Three chances · a little room to recover</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
-    <button class="secondary" id="zen"><svg><use href="#i-leaf"/></svg><span>Zen<span class="long-label"> descent</span><small>No crashes · room to find your feet</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <button class="secondary" id="park"><svg><use href="#i-park"/></svg><span>Tricks<span class="long-label"> course</span><small>Kickers, rails and medals</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <button class="daily-card" id="daily"><span class="daily-icon"><svg><use href="#i-calendar"/></svg></span><span><strong>Daily mountain</strong><small id="daily-best">One mountain. A new day.</small></span><span class="daily-date" id="daily-date">TODAY</span></button>
-    <button class="help-link" id="help"><svg><use href="#i-help"/></svg><span>First time on the mountain?<strong>How to play</strong></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-    <div class="hero-footer"><span><svg><use href="#i-compass"/></svg> PROCEDURALLY ENDLESS</span><span>NO ACCOUNT NEEDED</span></div>
+    <button class="camp-primary" id="start" title="Start with three chances">Begin descent <svg aria-hidden="true"><use href="#l-arrow"/></svg></button>
+    <div class="camp-routes">
+     <button id="zen" title="No crashes. Take your time."><svg aria-hidden="true"><use href="#l-zen"/></svg><span>Zen<span class="extra"> descent</span></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="park" title="Kickers, rails and medals"><svg aria-hidden="true"><use href="#l-tricks"/></svg><span>Tricks<span class="extra"> course</span></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="daily"><svg aria-hidden="true"><use href="#l-calendar"/></svg><span>Daily mountain<small id="daily-best"></small></span><time id="daily-date"></time><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+    </div>
+    <div class="camp-help">
+     <button id="help"><svg aria-hidden="true"><use href="#l-help"/></svg>How to play</button>
+     <span class="record">Best <strong id="home-best">—</strong></span>
+    </div>
    </div>
-   <div class="postcard">
-    <i class="deco ribbon" aria-hidden="true"></i>
-    <div class="postcard-head"><span><svg><use href="#i-sun"/></svg> <span id="postcard-weather">GOLDEN MORNING</span></span><span id="postcard-region-number">BASE CAMP</span></div>
-    <h2 id="postcard-region">Whispering Pines</h2><p>The lodge at the top of the trail. Say hello to the cat.</p>
-    <div class="postcard-rule"></div>
-    <div class="postcard-stat"><span>PERSONAL BEST</span><strong id="home-best">—</strong></div>
+   <div class="camp-location">
+    <span class="postcard-head"><svg aria-hidden="true"><use href="#l-moon"/></svg><span id="postcard-weather"></span></span>
+    <h2 id="postcard-region">Whispering Pines</h2>
    </div>
+   <button class="camp-view" id="camp-view"><svg aria-hidden="true"><use href="#l-cabin"/></svg><span>Walk around</span></button>
   </section>
 
   <section id="hud" class="hud" hidden aria-label="Descent telemetry">
@@ -231,21 +258,34 @@
     <button class="primary" id="done-help"><span><strong>Ready to ride</strong><small>Back to your descent</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
    </div>
   </section>
-  <section id="lodge-panel" class="lodge" hidden aria-labelledby="lodge-title">
-   <div class="lodge-card">
-    <i class="deco cat" aria-hidden="true"></i>
-    <p class="eyebrow"><span class="dot"></span> <span class="eyebrow-word">REFUGE</span> <span id="lodge-place" class="lodge-place">Whispering Pines</span></p>
-    <h2 id="lodge-title">Come in from the cold<span>.</span></h2>
-    <p class="lodge-copy">Boots off, hands to the fire. Stay as long as you like.</p>
-    <div class="lodge-actions" role="group" aria-label="Things to do in the cabin">
-     <button class="lodge-action" id="lodge-warm"><svg class="big"><use href="#b-fire"/></svg><svg class="tiny"><use href="#i-fire"/></svg><span><strong>Warm up</strong><small>Restores one chance</small></span></button>
-     <button class="lodge-action" id="lodge-cocoa"><svg class="big"><use href="#b-mug"/></svg><svg class="tiny"><use href="#i-mug"/></svg><span><strong>Sip cocoa</strong><small>With marshmallows, obviously</small></span></button>
-     <button class="lodge-action" id="lodge-cat"><svg class="big"><use href="#b-paw"/></svg><svg class="tiny"><use href="#i-paw"/></svg><span><strong>Pet the cat</strong><small>Asleep, but open to offers</small></span></button>
-     <button class="lodge-action" id="lodge-gear"><svg class="big"><use href="#b-board"/></svg><svg class="tiny"><use href="#i-board"/></svg><span><strong>Take skis</strong><small>Your gear is by the door</small></span></button>
-    </div>
-    <p id="lodge-status" class="lodge-status" role="status" aria-live="polite"></p>
-    <button class="primary" id="lodge-leave"><span><strong>Head back out</strong><small>The mountain is waiting</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+  <section id="walk-hud" aria-label="Explore the lodge" hidden>
+   <div class="walk-top">
+    <button id="walk-menu">Base camp</button>
+    <button id="walk-view"><kbd>Q</kbd> <span>Cutaway</span></button>
    </div>
+   <div class="walk-bottom">
+    <p id="walk-status" role="status" aria-live="polite"></p>
+    <button id="walk-action" hidden><kbd>E</kbd> <span>Warm up</span></button>
+    <p class="walk-desktop"><kbd>W A S D</kbd> Walk <i></i> Drag to look <i></i> Click to walk <i></i> <kbd>Esc</kbd> Menu</p>
+    <p class="walk-touch">Tap to walk · Drag left to move · Drag right to look</p>
+   </div>
+   <div id="walk-stick" hidden><i></i></div>
+  </section>
+
+  <section id="lodge-panel" class="retreat" hidden aria-labelledby="lodge-title">
+   <div class="camp-menu">
+    <p class="refuge-place"><svg aria-hidden="true"><use href="#l-cabin"/></svg><span id="lodge-place">Whispering Pines</span></p>
+    <h2 id="lodge-title">Come in from the cold.</h2>
+    <div class="refuge-actions" role="group" aria-label="Things to do in the cabin">
+     <button id="lodge-warm"><svg aria-hidden="true"><use href="#l-fire"/></svg><span><strong>Warm up</strong><small>Restores one chance</small></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="lodge-cocoa"><svg aria-hidden="true"><use href="#l-mug"/></svg><span><strong>Sip cocoa</strong><small>Marshmallows included</small></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="lodge-cat"><svg aria-hidden="true"><use href="#l-paw"/></svg><span><strong>Pet the cat</strong><small>Asleep, but open to offers</small></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="lodge-gear"><svg aria-hidden="true"><use href="#l-ski"/></svg><span><strong>Take skis</strong><small>Your gear is by the door</small></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+    </div>
+    <p id="lodge-status" role="status" aria-live="polite"></p>
+    <button class="camp-primary" id="lodge-leave">Head back out <svg aria-hidden="true"><use href="#l-arrow"/></svg></button>
+   </div>
+   <button class="camp-view" id="refuge-view"><svg aria-hidden="true"><use href="#l-cabin"/></svg><span>Walk around</span></button>
   </section>
   <section id="photo-panel" class="photo-mode" hidden aria-labelledby="photo-title">
    <header class="photo-header">
@@ -277,7 +317,7 @@
     </div>
    </aside>
   </section>
-  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.8.2 · TRICKS COURSE</span></footer>
+  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.9.0 · WHISPERING PINES</span></footer>
   </div>
  </main>
  <noscript><div class="no-script"><h1>A little JavaScript is needed.</h1><p>Enable JavaScript in your browser to play Endless Slope. The mountain runs entirely on your device.</p></div></noscript>

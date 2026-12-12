@@ -10,7 +10,7 @@ import {landscape,distantTrees,distantPine} from './landscape.js';
 export {planCamera} from './camera.js';
 import {sceneVert,sceneFrag,depthFrag,screenVert,skyFrag,spriteVert,spriteFrag} from './shaders.js';
 import {PostChain} from './post.js';
-import {createLodge,lodgeCamera,lodgeLamps,lodgeSprites,ROOM} from './lodge.js';
+import {LodgeRenderer} from './lodge-renderer.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
 // The picture is pixel art of about LINES rows. `samples` is how many internal
 // pixels feed each art pixel along one side; `multisample` smooths their edges.
@@ -23,8 +23,6 @@ const QUALITY={
  ultra:{samples:3,multisample:4,shadow:3072,cascade:2048,tier:3,bloom:6,occlusion:14,shafts:18,particles:4200,snow:660,snowfall:1100,track:1280,lod:34,vista:88}
 };
 const SPRITE=12,POWDER=0,FLAKE=1,GLINT=2,HALO=3;
-// A snowboard or a pair of skis, stood against the cabin wall.
-const LEAN=new Float32Array([1,0,0,0,.20,.98,0,.98,-.20]);
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
@@ -118,6 +116,7 @@ export class Renderer{
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
  }
  settings(opts){
+  this.stillRoom=null;
   if(['alpine','classic'].includes(opts.camera)&&opts.camera!==this.cameraMode){this.cameraMode=opts.camera;this.cameraState=null;this.signature=''}
   if(opts.fx!==undefined)this.fx=opts.fx!==false;if(opts.reduced!==undefined)this.reduced=!!opts.reduced;
   if(TIME_OF_DAY.includes(opts.timeOfDay))this.timeOfDay=opts.timeOfDay;if(WEATHER.includes(opts.weather))this.weather=opts.weather;
@@ -142,6 +141,7 @@ export class Renderer{
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
+  this.stillRoom=null;
   this.canvas.width=w;this.canvas.height=h;this.canvasWidth=w;this.canvasHeight=h;
   // Art pixels are whole screen pixels. Two spare rows and columns let the
   // picture slide a fraction of a pixel without showing its edge.
@@ -283,6 +283,7 @@ export class Renderer{
   return {soft:soft.subarray(0,s),glow:glow.subarray(0,k)};
  }
  render(run,dt=0,active=true,events=[]){
+  this.stillRoom=null;
   const g=this.gl,q=QUALITY[this.quality];
   if(run.seed!==this.lastSeed){this.clearWorld();this.lastSeed=run.seed}
   this.govern(dt,active);this.resize(!!this.photo!==this.photoSized);
@@ -323,7 +324,7 @@ export class Renderer{
    camera:{...camera,up:[0,0,-1]},time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
    lampPower:[2.6*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
-   penumbra:.024+.05*weather.cloud,fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,tracks:true,
+   penumbra:.024+.05*weather.cloud,fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
    sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13}:null,
    sprites:this.buildSprites(run,weather,camera,light.exposure),
    // Mist gathers in the valley and thickens with the weather.
@@ -332,53 +333,22 @@ export class Renderer{
     night:weather.night,flare:weather.flare,lightUV:[.5+lightDirection[0]*.68,.5+lightDirection[1]*.68],lightTint:weather.key,grade:weather.grade,saturation:weather.saturation}
   });
  }
- // The inside of a refuge, drawn with the same light, shadows and lens as the
- // mountain. `visit` carries its clock, the weather outside and who walked in.
+ async prepareLodge(){
+  this.lodge=new LodgeRenderer(this.gl,program,this.riderMeshes);
+  await this.lodge.load();
+ }
  renderRoom(visit,dt=0){
-  const g=this.gl,q=QUALITY[this.quality];
-  this.govern(dt,dt>0);this.resize(!!this.photo!==this.photoSized);
-  const weather=visit.weather,time=visit.time*(this.reduced?.35:1),light=illumination(weather),camera=lodgeCamera(this.w/this.h,time,visit.look,this.reduced);
-  // The windows follow the sky, so the lodge is rebuilt when the light outside changes.
-  const key=Math.round(weather.night*6)+'|'+Math.round(weather.cloud*4)+'|'+q.tier;
-  if(this.roomKey!==key){
-   if(this.room)for(const m of [this.room.ground,this.room.shell,this.room.shade,this.room.cat,...this.room.props])m.dispose();
-   const data=createLodge(weather.sky.map((v,i)=>(v+weather.mist[i])*.5),1-weather.night,q.tier<1),groups=new Map();
-   // The forest around the lodge is the mountain's own trees and stones.
-   for(const o of data.grounds.props){
-    if(!groups.has(o.model))groups.set(o.model,[]);
-    groups.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.93+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.14,o.sway);
-   }
-   this.room={ground:new Mesh(g,data.ground),shell:new Mesh(g,data.shell),shade:new Mesh(g,data.shade),cat:new Mesh(g,data.cat),props:[...groups].map(([model,list])=>new Mesh(g,this.modelData.get(model),new Float32Array(list))),grounds:data.grounds};this.roomKey=key;
-  }
-  const {flicker,lamps,glows}=lodgeLamps(this.room.grounds,time,this.reduced),exposure=light.exposure,burn=Math.max(weather.lamps,.9),sun=light.sun;
-  // The guest stands at the hearth warming up; their gear waits by the door.
-  const guest={gear:visit.gear,edge:Math.sin(time*.55)*.05,turn:0,air:0,tuck:.16+.03*Math.sin(time*1.3),land:0,time},pose=poseRider(guest),seat=ROOM.seat;
-  const facing=Math.atan2(ROOM.fire[0]-seat[0],ROOM.fire[2]-seat[2]),equipment=visit.gear==='ski'?'skis':'board';
-  const seated=new Float32Array([seat[0],.15,seat[2],1,Math.cos(facing),Math.sin(facing),1,0]),leaning=new Float32Array([ROOM.gear[0],.15,ROOM.gear[2],1,-1,0,1,0]);
-  for(const [name,m] of this.riderMeshes)m.instances(name===equipment?leaning:seated);
-  const breath=new Float32Array([1.15,0,0,0,1.15*(1+(this.reduced?0:.035*Math.sin(time*1.5))),0,0,0,1.15]);
-  const scene=(prog,shadow=0)=>{
-   const u=prog.u;
-   if(u.uKind)g.uniform1f(u.uKind,0);this.room.ground.draw();
-   if(u.uKind)g.uniform1f(u.uKind,1);this.room.shell.draw();for(const m of this.room.props)m.draw();if(shadow)this.room.shade.draw();
-   g.uniformMatrix3fv(u.uPoseMatrix,false,breath);g.uniform3fv(u.uPoseOffset,ROOM.cat);this.room.cat.draw();
-   if(u.uKind)g.uniform1f(u.uKind,2);
-   for(const part of pose){
-    if(part.key==='board'||part.key==='skis'||part.key==='pole')continue;
-    g.uniformMatrix3fv(u.uPoseMatrix,false,part.matrix);g.uniform3fv(u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw();
-   }
-   g.uniformMatrix3fv(u.uPoseMatrix,false,LEAN);g.uniform3f(u.uPoseOffset,0,.84,0);this.riderMeshes.get(equipment).draw();
-  };
-  const size=this.shadows[0].size,vp=camera.vp,fw=vp[3]*seat[0]+vp[7]+vp[11]*seat[2]+vp[15],focus=(vp[2]*seat[0]+vp[6]+vp[10]*seat[2]+vp[14])/fw*.5+.5;
-  const lens=this.fx?this.lens:0;
-  this.draw({
-   camera,time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades:[{span:50,depth:150,size,matrix:lightMatrix(sun,[camera.aim[0],1,camera.aim[2]],50,70,150,size)}],scene,lamps,
-   lampPower:[2.1*burn/exposure,(.30+4.6*burn)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),penumbra:.03+.05*weather.cloud,fog:[0,0,0,1],recovery:0,aurora:weather.aurora,tracks:false,sky:null,
-   sprites:lodgeSprites(time,flicker,visit.hearts,1/exposure,glows),
-   post:{ground:[0,0,0],mist:.0035*weather.fog,mistHeight:5,mistReach:26,mistRange:170,bound:[0,0,0,0],boundHalf:[1,1,1],
-    exposure,threshold:Math.max(1.05,light.target*1.6),lens:lens*(this.reduced?.55:1),dof:0,focus,
-    night:weather.night,flare:0,lightUV:[.5,.5],lightTint:[0,0,0],grade:weather.grade,saturation:weather.saturation}
-  });
+  this.resize(!!this.photo!==this.photoSized);
+  // With motion reduced only the short-lived interaction feedback moves.
+  // Leave a completed frame on the canvas until something changes.
+  while(visit.hearts.length&&visit.time-visit.hearts[0].time>=1.9)visit.hearts.shift();
+  const p=visit.player;
+  const still=this.reduced&&!visit.hearts.length&&p.speed<.001&&!p.route.length;
+  const key=still?[visit.gear,visit.overhead,visit.walking,p.orbit,p.pitch,p.zoom,p.x,p.z,p.yaw,visit.warmed,visit.cocoa].join('|'):null;
+  if(still&&this.stillRoom===visit&&this.stillKey===key)return;
+  this.lodge.render(visit,dt,this,QUALITY[this.quality].tier);
+  this.stillRoom=still?visit:null;
+  this.stillKey=key;
  }
  // One frame: shadows, the lit scene, the sky, sprites, then the optical chain.
  draw(f){
@@ -418,8 +388,7 @@ export class Renderer{
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);
   const lampData=new Float32Array(64);f.lamps.slice(0,16).forEach((l,i)=>lampData.set(l,i*4));g.uniform4fv(u['uLamps[0]'],lampData);g.uniform1i(u.uLampCount,Math.min(f.lamps.length,16));
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.bindSampler(0,this.compare);g.uniform1i(u.uShadow0,0);
-  // Indoors there are no tracks: park the atlas where nothing samples it.
-  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,f.tracks?this.trackAtlas.origin:[1e7,1e7]);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);
+  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.uniform1i(u.uShadowDepth0,2);
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.shadows[1].tex);g.bindSampler(3,this.compare);g.uniform1i(u.uShadow1,3);
   g.activeTexture(g.TEXTURE0);f.scene(this.scene,0);

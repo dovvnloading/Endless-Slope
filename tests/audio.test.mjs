@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {MUSIC,PLAYLISTS,SCENES,LOOPS,SHOTS,audioFiles,Soundscape} from '../src/audio.js';
+import {MUSIC,PLAYLISTS,SCENES,LOOPS,SHOTS,audioFiles,Soundscape,fillFire,FIRE_RATE} from '../src/audio.js';
 import {createDevServer} from '../tools/serve.mjs';
 
 const ROOT=resolve(import.meta.dirname,'..');
@@ -23,6 +23,18 @@ test('each descent mode and menu has music, loops cover every snow surface',()=>
  for(const scene of ['home','results','endless','daily','zen'])assert.ok(PLAYLISTS[SCENES[scene]],scene);
  for(const loop of ['wind','carve','powder','ice','rush'])assert.ok(LOOPS.includes(loop));
  for(const event of ['jump','land','collect','near','stumble','crash','recovered','brake','spin'])assert.ok(SHOTS[event]>0,event);
+});
+
+test('fire has a shared low bed and separate stereo transients with mixing headroom',()=>{
+ let seed=71;
+ const left=new Float32Array(3*FIRE_RATE),right=left.slice();
+ fillFire(left,right,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
+ assert.notDeepEqual(left,right);
+ for(const channel of [left,right]){
+  const rms=Math.sqrt(channel.reduce((total,x)=>total+x*x,0)/channel.length);
+  const peak=channel.reduce((max,x)=>Math.max(max,Math.abs(x)),0);
+  assert.ok(rms>.01&&rms<.08&&peak>rms*3&&peak<1);
+ }
 });
 
 test('sound stays optional before a gesture creates an audio context',()=>{

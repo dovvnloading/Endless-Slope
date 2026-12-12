@@ -1,6 +1,6 @@
 // Everything that stands on the slope besides trees and rock: the refuge
 // cabin, lanterns, trail markers, signs, cairns, grass and the odd snowman.
-// All of it is sculpted from soft rounded forms and built once at start-up.
+// Build the models once at start-up.
 import {hash} from './world.js';
 import {Sculpt,blend,ease} from './sculpt.js';
 import {spruce,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
@@ -22,61 +22,128 @@ function tuft(v){
  return s.finish();
 }
 
-// The refuge: round logs, glowing windows, a wreath on the door, and a roof
-// buried under a thick, soft blanket of snow. The footprint, door side and
-// chimney position match the collision shape and the smoke that rises from it.
+// Trail counterpart of the cutaway. Local +Z is the door. The other
+// gable faces approaching riders, so the warm dining bay and upper truss
+// read even when the porch is on the far side of the building.
 function cabin(){
- const s=new Sculpt(),pitch=x=>4.30-.56*Math.sqrt(x*x+.03);
- s.block([0,.17,0],[4.78,.42,4.16],null,{soft:.30,paint:pebble});
- s.block([0,1.60,0],[4.02,2.6,3.40],WOOD_DARK,{soft:.16,around:12,up:6});
- for(let i=0;i<8;i++){
-  const y=.52+i*.30;
-  for(const z of [-1.78,1.78])s.limb([-2.42,y,z],[2.42,y,z],.166,.166,TIMBER[i%3],{around:8});
-  for(const x of [-2.10,2.10])s.limb([x,y+.15,-2.10],[x,y+.15,2.10],.166,.166,TIMBER[(i+1)%3],{around:8});
+ const s=new Sculpt(),oak=[.43,.26,.16],cedar=[.56,.36,.22],endgrain=[.65,.45,.29],
+  soot=[.16,.14,.15],mortar=[.32,.30,.29],open=[.24,.14,.12];
+ // Planed timbers with crisp, flat joints. Work in
+ // wall space so the casements have the same reveals on each elevation.
+ let side=0;
+ const turn=([x,y,z])=>[[x,y,z],[z,y,-x],[-x,y,-z],[-z,y,x]][side];
+ function timber(x,y,z,w,h,d,c,angle=0){
+  const a=Math.cos(angle),b=Math.sin(angle),rot=([i,j,k])=>turn([a*i-b*j,b*i+a*j,k]);
+  const origin=turn([x,y,z]);
+  for(let face=0;face<3;face++)for(const sign of [-1,1]){
+   const n=[0,0,0];n[face]=sign;
+   const normal=rot(n);
+   for(const corner of [0,1,3,0,3,2]){
+    const v=n.slice();v[(face+1)%3]=corner&1?1:-1;v[(face+2)%3]=corner&2?1:-1;
+    const p=rot([v[0]*w/2,v[1]*h/2,v[2]*d/2]);
+    const k=c[0]>1?1:1+.04*v[1]+.023*v[2]-(face===0&&w>h?.10:0);
+    s.data.push(origin[0]+p[0],origin[1]+p[1],origin[2]+p[2],...normal,c[0]*k,c[1]*k,c[2]*k);
+   }
+  }
  }
- for(let k=0;k<5;k++){const y=2.92+k*.29,half=1.98-k*.43;for(const z of [-1.78,1.78])s.limb([-half,y,z],[half,y,z],.16,.16,TIMBER[k%3],{around:8})}
- // Roof boards, then the snow that hides most of them.
- s.block([0,0,0],[5.46,.12,4.98],PLANK,{soft:.3,around:20,up:6,warp:p=>[p[0],pitch(p[0])-.10+p[1],p[2]]});
- s.block([0,0,0],[5.76,.46,5.30],null,{soft:.42,around:28,up:10,
-  warp:p=>[p[0],pitch(p[0])+.17+p[1]*(p[1]>0?1:.45)-.11*Math.pow(Math.abs(p[0])/2.88,6)+.035*Math.sin(p[2]*2.3+p[0]*1.1),p[2]],
-  paint:p=>blend(SNOW_SHADE,SNOW,ease(2.5,4.2,p[1]))});
- for(const side of [-1,1])for(let k=0;k<9;k++){
-  const z=-2.3+k*.575+.12*Math.sin(k*2.7+side),length=.16+hash(k,31,909+side)*.30;
-  s.lathe([[0,-length],[.048,0]],ICE,{base:[side*2.80,pitch(2.80)-.02,z],around:6});
+ const drift=(p,r)=>s.ball(turn(p),side%2?[r[2],r[1],r[0]]:r,SNOW,{around:10,up:4});
+ const stone=(p,d,i)=>s.block(turn(p),d,blend(STONE_DARK,STONE,hash(i,side,37)),{soft:.34,around:8,up:4});
+ function casement(x,y,z,w,h){
+  timber(x,y,z,w+.18,h+.16,.14,oak);
+  timber(x,y,z+.086,w,h,.035,WINDOW);
+  timber(x,y,z+.127,.062,h,.078,oak);
+  timber(x,y+h*.15,z+.13,w,.053,.07,oak);
+  timber(x,y-h*.5-.09,z+.052,w+.29,.091,.32,cedar);
+  drift([x,y-h*.5-.01,z+.166],[w*.56,.071,.122]);
  }
- // Chimney of rounded stones under its own cap of snow.
- for(let k=0;k<4;k++)s.block([1.12,3.36+k*.41,-.77],[.68-.03*k,.47,.68-.03*k],null,{soft:.5,around:10,up:6,paint:pebble});
- s.ball([1.12,4.96,-.77],[.42,.15,.42],SNOW,{around:10,up:5});
- // An arched door with a small round window, a wreath and a brass knob.
- s.block([0,1.06,1.92],[1.04,1.84,.18],WOOD_DARK,{soft:.28,around:12,up:8});
- s.ball([0,1.94,1.92],[.52,.36,.09],WOOD_DARK,{around:12,up:6});
- s.block([0,1.06,1.97],[.84,1.66,.12],WOOD,{soft:.3,around:12,up:8});
- s.ball([0,1.90,1.97],[.42,.30,.06],WOOD,{around:12,up:6});
- s.ball([0,1.56,2.02],[.15,.15,.035],WINDOW,{around:10,up:5});
- s.ring([0,1.56,2.05],.235,.06,PINE,{axis:[0,0,1],around:16,across:6});
- for(const x of [-.07,.07])s.ball([x,1.33,2.10],[.06,.045,.035],CHERRY,{around:6,up:4});
- s.ball([.30,1.02,2.05],.055,BRASS,{around:8,up:5});
- s.block([0,.15,2.38],[1.56,.26,.70],WOOD,{soft:.42,around:12,up:6});
- s.ball([0,.31,2.42],[.64,.10,.27],SNOW,{around:10,up:5});
- // Windows: a warm pane behind a cross, green shutters, and snow on the sill.
- for(const x of [-1.37,1.37]){
-  s.block([x,1.60,1.91],[1.00,1.00,.16],WOOD_DARK,{soft:.32,around:12,up:8});
-  s.block([x,1.60,1.97],[.74,.74,.10],WINDOW,{soft:.36,around:12,up:6});
-  s.limb([x,1.26,2.02],[x,1.94,2.02],.024,.024,WOOD_DARK,{around:5});s.limb([x-.34,1.60,2.02],[x+.34,1.60,2.02],.024,.024,WOOD_DARK,{around:5});
-  for(const side of [-1,1])s.block([x+side*.64,1.60,1.96],[.23,.88,.09],PINE,{soft:.36,around:10,up:6});
-  s.block([x,1.06,2.07],[1.08,.19,.30],WOOD,{soft:.42,around:12,up:6});
-  s.ball([x,1.19,2.09],[.50,.10,.15],SNOW,{around:10,up:5});
+ timber(0,.165,0,4.47,.70,4.02,mortar);
+ timber(0,1.6,0,4.27,2.32,3.80,open);
+ for(side=0;side<4;side++){
+  const gable=side%2===0,w=gable?4.42:3.92,z=gable?1.927:2.163;
+  for(let k=0;k<7;k++)stone([(k-3)*w/7,.23,z-.04],gable?[w/7,.48,.26]:[.26,.48,w/7],k);
+  for(let row=0;row<10;row++){
+   const c=blend(oak,cedar,.18+.8*hash(row,side,29));
+   timber(0,.589+row*.226,z,w,.216,.108,c);
+  }
+  for(const sign of [-1,1]){
+   const x=sign*(w*.5-.13);
+   timber(x,1.6,z+.025,.185,2.54,.19,oak);
+   timber(x,2.54,z+.233,.165,.15,.76,cedar);
+   for(const y of [1.04,2.17])timber(x,y,z+.032,.192,.083,.20,soot);
+  }
+  timber(0,2.69,z+.04,w+.26,.18,.25,oak);
+  if(gable){
+   for(let row=0;row<7;row++)timber(0,2.85+row*.198,z-.03,4.36-row*.62,.195,.118,row%2?oak:cedar);
+   for(const sign of [-1,1]){
+    timber(sign*1.27,3.375,2.28,3.1,.165,.33,oak,-sign*.545);
+    timber(sign*.89,3.05,2.18,1.18,.084,.14,cedar,-sign*.573);
+    timber(sign*1.79,2.78,2.24,.145,.38,.48,endgrain);
+    casement(sign*1.397,1.62,z+.09,.937,1.13);
+   }
+   timber(0,2.75,2.15,4.56,.18,.34,cedar);
+   timber(0,3.427,z+.152,.74,.903,.154,oak);
+   timber(0,3.427,z+.24,.532,.68,.061,EMBER);
+   timber(0,3.45,z+.283,.049,.77,.06,oak);
+   timber(0,3.49,z+.285,.59,.048,.06,oak);
+   timber(0,4.052,2.227,.20,.23,.602,endgrain);
+   for(let k=-6;k<=6;k++){
+    const x=k*.321,y=2.58-.095*Math.cos(x*3.16);
+    s.ball(turn([x,y,2.282]),.042,WINDOW,{around:5,up:3});
+   }
+  }else{
+   for(const x of [-.913,.913])casement(x,1.58,z+.091,1.15,1.10);
+   for(let i=-2;i<=2;i++)timber(i*.865,2.612,z+.26,.16,.18,.754,cedar);
+  }
  }
- s.ball([0,3.32,1.88],[.25,.25,.07],EMBER,{around:10,up:5});
- s.ring([0,3.32,1.92],.265,.045,WOOD_DARK,{axis:[0,0,1],around:14,across:6});
- // A string of small lights under the front eave.
- for(let k=0;k<9;k++)s.ball([-1.80+k*.45,2.72-.06*Math.sin(k*1.9),2.03],.052,k%2?[2.2,1.4,.6]:[2.3,.62,.42],{around:6,up:4});
- // Firewood against the back wall and drifts banked into the corners.
- for(let k=0;k<7;k++){
-  const x=-1.72+(k%4)*.27+(k>3?.13:0),y=.50+(k>3?.24:0);
-  s.lathe([[0,0],[.105,0],[.12,.03],[.12,.60],[.105,.63],[0,.63]],null,{base:[x,y,-2.62],axis:[0,0,1],around:8,paint:(p,v,a,row)=>row<2||row>3?CREAM:blend(WOOD_DARK,WOOD,.5+.5*Math.sin(a*3))});
+ side=0;
+ // Paired plank doors, iron straps, brass handles and entry lamps.
+ timber(0,1.385,2,1.425,2.115,.2,oak);
+ timber(0,1.382,2.11,1.189,1.97,.034,open);
+ for(const sign of [-1,1]){
+  for(let k=0;k<3;k++)timber(sign*(.11+k*.188),1.36,2.145,.18,1.888,.066,TIMBER[k]);
+  timber(sign*.301,1.86,2.185,.417,.461,.024,EMBER);
+  timber(sign*.301,1.86,2.204,.038,.469,.046,oak);
+  for(const y of [.6,1.485])timber(sign*.416,y,2.18,.298,.076,.045,soot);
+  timber(sign*.091,1.24,2.235,.046,.192,.056,BRASS);
+  timber(sign*.778,1.99,2.173,.126,.226,.133,WINDOW);
+  for(const y of [1.86,2.13])timber(sign*.778,y,2.17,.20,.046,.19,soot);
  }
- for(const [x,z,r] of [[-2.35,2.05,.62],[2.38,1.95,.55],[-2.3,-2.05,.58],[2.3,-2.1,.66]])s.ball([x,.22,z],[r,.26,r*.8],SNOW,{around:10,up:5});
+ for(let i=0;i<3;i++){
+  timber(0,.309-i*.112,2.229+i*.29,1.84+i*.188,.15,.32,STONE_DARK);
+  for(const sign of [-1,1])drift([sign*(.72+i*.091),.386-i*.112,2.23+i*.29],[.31,.055,.18]);
+ }
+ side=2;casement(0,1.535,2.038,1.10,1.40);
+ // Cut ends of split firewood stacked against the lee wall.
+ for(let i=0;i<12;i++){
+  const x=(i%6-2.5)*.203,y=.106+Math.floor(i/6)*.19;
+  s.lathe([[.099,0],[.105,.376],[.087,.39],[0,.39]],null,{base:[x,y,-1.996],axis:[0,0,-1],around:7,paint:(p,t)=>t>.52?endgrain:oak});
+ }
+ drift([0,.43,2.19],[.81,.09,.242]);
+ side=0;
+ // Two overhanging rafters carry a soft continuous snow layer. Snow
+ // sags over the fascia, ending in narrow streaks of ice.
+ const pitch=x=>4.22-.603*Math.abs(x);
+ for(const sign of [-1,1]){
+  timber(sign*1.365,3.398,0,3.25,.172,5.05,oak,-sign*.543);
+  timber(sign*2.738,2.494,0,.113,.202,5.09,PLANK);
+  for(let k=0;k<15;k++){
+   const z=-2.29+k*.323+.092*Math.sin(k*2.7+sign),length=.085+.31*hash(k,31,909+sign);
+   s.lathe([[0,-length],[.037,.02]],ICE,{base:[sign*2.78,pitch(2.78)+.021,z],around:5});
+  }
+ }
+ s.block([0,0,0],[5.78,.47,5.33],null,{soft:.38,around:48,up:14,
+  warp:([x,y,z])=>[x,pitch(x)+.24+y-.108*Math.pow(x/2.89,6)+.035*Math.sin(z*2.3+x*1.1),z],
+  paint:p=>blend(SNOW_SHADE,SNOW,ease(2.3,4.2,p[1]))});
+ // The stack meets the existing plume above the ridge.
+ timber(1.12,4.065,-.77,.72,1.51,.73,mortar);
+ for(let k=0;k<6;k++)for(const sign of [-1,1]){
+  const p=k%2?[sign*.18,0]:[0,sign*.18];
+  stone([1.12+p[0],3.647+k*.209,-.77+p[1]],k%2?[.356,.214,.79]:[.78,.214,.355],7+k+sign);
+ }
+ timber(1.12,4.877,-.77,.92,.153,.88,soot);
+ s.block([1.12,4.985,-.77],[.97,.18,.937],SNOW,{soft:.47,around:16,up:6});
+ for(const sign of [-1,1])s.lathe([[.136,0],[.117,.162],[.137,.17],[.137,.21],[.09,.21],[.086,.16],[0,.15]],soot,
+  {base:[1.12+sign*.2,4.953,-.77],around:12});
  return s.finish();
 }
 
