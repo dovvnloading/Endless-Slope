@@ -113,7 +113,7 @@ void main(){
   rough=.28;polish=vM==10?.66:.26;
   uv=st*1.67;tex=texture(uHide,uv).rgb;bump=.088;
  }else if(vM==18){
-  uv=st*vec2(6.,2.3);tex=texture(uHide,uv);
+  uv=st*vec2(6.,2.3);tex=texture(uHide,uv).rgb;
   float band=sin(p.x*56.+p.z*6.+sin(p.y*9.)*2.);
   if(p.x>1.51&&p.y>.516&&p.z<-2.68)c*=1.-.41*smoothstep(.57,.995,band);
   bump=.71;
@@ -128,7 +128,7 @@ void main(){
   float needles=texture(uWood,st*.654).x;
   float cap=smoothstep(.445,.76,n.y+needles*.29-.121);
   c=mix(c,vec3(.71,.839,.941),cap)*(.77+.37*needles);
-  uv=st*.367;tex=texture(uRock,uv);bump=.82;
+  uv=st*.367;tex=texture(uRock,uv).rgb;bump=.82;
  }else if(vM==14||vM==17){
   uv=st*3.1;tex=texture(uTartan,uv).rgb;tex.r=mix(.50,tex.r,vM==14?.137:.039);bump=.193;
  }else if(vM==15){
