@@ -134,7 +134,7 @@ const cameraBlocks=[
  [-6.29,-.04,.46,1.32],[-2.52,4.28,1.26,.33],
  [0,-4.62,6.65,.49],[-6.61,0,.47,4.64],[6.61,0,.47,4.64]
 ];
-export function lodgeCamera(width,height,room){
+export function lodgeCamera(width,height,room,cssHeight=height){
  const p=room.player,aspect=width>0&&height>0?width/height:1;
  const menu=!room.walking,stack=menu&&aspect<=1.1,wide=menu&&!stack;
  let eye,aim,fov;
@@ -174,7 +174,10 @@ export function lodgeCamera(width,height,room){
   fov=clamp((menu?1.045:.98)*Math.pow(1.68/aspect,.26),.84,1.46);
  }
  const projection=perspective(fov,aspect,.043,125);
- projection[8]=wide?-.263:0;projection[9]=stack?-.522:0;
+ // The compact menu still needs room for full-size touch controls.
+ // Use CSS height so a high-density phone gets the same framing.
+ const compact=clamp((670-cssHeight)/100,0,1);
+ projection[8]=wide?-.263:0;projection[9]=stack?-.522-.15*compact:0;
  const vp=mul(projection,lookAt(eye,aim,[0,1,0]));
  return {vp,eye,aim,inv:invert(vp),aspect,near:.043};
 }

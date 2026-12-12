@@ -18,6 +18,7 @@ const cases=[
  {name:'cabin-day-compact-desktop',width:1000,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
  {name:'cabin-day-tall-tablet',width:761,height:650,timeOfDay:'day',weather:'clear',quality:'low',gear:'board'},
  {name:'cabin-night-small-landscape',width:761,height:600,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'},
+ {name:'cabin-compact-phone',width:320,height:568,timeOfDay:'night',weather:'snow',quality:'low',gear:'ski'},
  {name:'cabin-snow-phone',width:390,height:844,timeOfDay:'blue',weather:'snow',quality:'low',gear:'ski'},
  {name:'cabin-night-landscape',width:844,height:390,timeOfDay:'night',weather:'clear',quality:'low',gear:'ski'}
 ];
@@ -68,7 +69,9 @@ try{
      const i=((png.height-y-1)*png.width+x)*4;
      if(rgba[i]>220&&rgba[i+1]>74&&rgba[i+2]<146)flames++;
     }
-    const report={flames,inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
+    const {x,z}=visit.player;
+    const bootY=png.height*projectPoint(renderer.lodge.camera,[x,0,z+.16])[1];
+    const report={bootY,flames,inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
     if(spec.name==='cabin-night-desktop'){
      renderer.renderRoom({...visit,walking:true,overhead:true},0);
      report.cutaway=canvas.toDataURL('image/png').split(',')[1];
@@ -126,18 +129,27 @@ try{
    const layoutUrl=url+'?cabin-layout';
    await page.route(layoutUrl,route=>route.fulfill({contentType:'text/html',body:layoutHTML}));
    await page.goto(layoutUrl,{waitUntil:'load'});
-   const layout=await page.evaluate(async ({png,width,height,focusPoints})=>{
+   await page.evaluate(async ({png,width,height})=>{
     const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
     const canvas=document.querySelector('#world');canvas.width=width;canvas.height=height;
     canvas.getContext('2d').drawImage(img,0,0);
-    document.body.dataset.state='lodge';document.body.dataset.ready='true';document.body.classList.add('reduced');
-    document.querySelector('#loading').hidden=true;document.querySelector('#lodge-panel').hidden=false;
+    document.body.dataset.state='home';document.body.dataset.ready='true';document.body.classList.add('reduced');
+    document.querySelector('#loading').hidden=true;
+    document.querySelector('#home').hidden=false;
+    await document.fonts.ready;
+   },{png,width:spec.width,height:spec.height});
+   if(spec.height>spec.width)await page.screenshot({path:'artifacts/'+spec.name+'-home.png',animations:'disabled'});
+   const titleTop=await page.locator('#home-title').evaluate(el=>el.getBoundingClientRect().top);
+   const layout=await page.evaluate(async ({focusPoints})=>{
+    document.body.dataset.state='lodge';document.querySelector('#home').hidden=true;
+    document.querySelector('#lodge-panel').hidden=false;
     document.querySelector('#lodge-place').textContent='Whispering Pines';
     document.querySelector('#lodge-status').textContent='The fire restores a chance.';
     await document.fonts.ready;
     const rect=document.querySelector('#lodge-panel .camp-menu').getBoundingClientRect(),covers=focusPoints.some(([x,y])=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
     return {covers,card:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom}};
-   },{png,width:spec.width,height:spec.height,focusPoints:result.focusPoints});
+   },{focusPoints:result.focusPoints});
+   layout.titleTop=titleTop;
    await page.screenshot({path:'artifacts/'+spec.name+'-layout.png',animations:'disabled'});
    layout.targets=[];
    for(const id of ['lodge-warm','lodge-cocoa','lodge-cat','lodge-gear','lodge-leave']){
@@ -155,6 +167,7 @@ try{
    // Preserve the complete geometry before assertions, including a failing
    // case, so the corresponding frame can be reviewed without another run.
    await writeFile('artifacts/'+spec.name+'-layout.json',JSON.stringify(summary,null,2)+'\n');
+   if(spec.height>spec.width)assert.ok(result.bootY<titleTop,spec.name+' boots clear the home title');
    assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat: '+JSON.stringify({card:layout.card,focusPoints:result.focusPoints}));
    for(const target of layout.targets){
     assert.ok(target.width>=40&&target.height>=40&&target.clear,spec.name+' '+target.id+' is usable');

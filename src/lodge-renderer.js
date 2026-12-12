@@ -195,7 +195,7 @@ export class LodgeRenderer{
   g.bindTexture(g.TEXTURE_3D,null);g.disable(g.BLEND);g.depthMask(true);
  }
  render(room,dt,{canvasWidth:w,canvasHeight:h,reduced,lens,fx},tier){
-  const g=this.g,cam=this.camera=lodgeCamera(w,h,room);
+  const g=this.g,cam=this.camera=lodgeCamera(w,h,room,g.canvas.clientHeight);
   const time=reduced?0:room.time,weather=room.weather;
   const light=firelight(time,reduced)*(room.warmed?1.31:1);
   const event=room.walking&&!reduced&&room.hearts.at(-1),age=event?room.time-event.time:Infinity;
