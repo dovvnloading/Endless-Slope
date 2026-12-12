@@ -207,6 +207,10 @@ static void bake(const Atlas& atlas,const Scene& scene,const std::vector<Vertex>
  // Denoise within each chart. Reject edges across deep creases and
  // preserve tiny contact shadows that would be lost to a mip chain.
  std::vector<uint8_t> rgba(size*4);
+ // WebP may substitute neighbouring RGB in fully transparent pixels.
+ // Encode even unused atlas space as zero access (byte 1) so a byte-for-
+ // byte verification includes the empty regions between charts.
+ for(int i=0;i<size;i++)rgba[4*i+3]=1;
  int occupied=0,invalid=0;
  double steady=0,hearth=0,sky=0,occlusion=0;
  #pragma omp parallel for reduction(+:occupied,invalid,steady,hearth,sky,occlusion)
@@ -240,8 +244,12 @@ static void bake(const Atlas& atlas,const Scene& scene,const std::vector<Vertex>
  size_t bytes=WebPEncodeLosslessRGBA(rgba.data(),w,h,w*4,&webp);
  int width=0,height=0;
  uint8_t *check=bytes?WebPDecodeRGBA(webp,bytes,&width,&height):nullptr;
- if(!check || width!=w || height!=h || !std::equal(rgba.begin(),rgba.end(),check))
+ if(!check || width!=w || height!=h)throw std::runtime_error("Invalid WebP dimensions");
+ auto difference=std::mismatch(rgba.begin(),rgba.end(),check);
+ if(difference.first!=rgba.end()){
+  std::cerr<<"Mismatch at "<<difference.first-rgba.begin()<<": "<<int(*difference.first)<<" vs "<<int(*difference.second)<<"\n";
   throw std::runtime_error("Lighting did not survive encoding");
+ }
  WebPFree(check);
  std::ofstream("lighting.webp",std::ios::binary).write((char*)webp,bytes);
  WebPFree(webp);
