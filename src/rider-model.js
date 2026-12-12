@@ -239,7 +239,32 @@ function scarf(s){
 
 const BOOT=hex(charcoal),STEEL=hex('697783'),COAL=hex(black),BASE=hex('343b48');
 const DECK=hex('48b6ab'),CORAL=hex('ef7653'),CREAM=hex(ivory);
-export function createRiderParts(){
+// Skiers crossing the far slope use the same joint locations and gear.
+// At that distance the colour blocks and silhouette survive the pixel grid.
+function guestClothing(put){
+ put('boot',s=>panel(s,[0,.124,.034],[.21,.242,.364],charcoal,.51,null,8,5));
+ put('shin',s=>s.limb([0,0,0],[0,.39,0],.111,.105,blue,{around:8}));
+ put('thigh',s=>s.limb([0,0,0],[0,.43,0],.113,.131,blue,{around:8}));
+ put('torso',s=>{
+  panel(s,[0,.294,0],[.54,.664,.416],red,.54,null,12,7);
+  panel(s,[0,.281,-.227],[.373,.476,.24],ocean,.45,null,8,5);
+  s.ring([0,.578,0],.166,.058,ivory,{around:12,across:5});
+ });
+ put('upper-arm',s=>s.limb([0,0,0],[0,.31,0],.105,.093,red,{around:8}));
+ put('forearm',s=>{
+  s.limb([0,0,0],[0,.25,0],.093,.081,red,{around:8});
+  bead(s,[0,.327,0],[.077,.09,.074],ivory,8,5);
+ });
+ put('head',s=>{
+  bead(s,[0,.193,0],[.203,.196,.209],face,12,7);
+  bead(s,[0,.319,-.028],[.232,.185,.246],honey,12,7);
+  s.ring([0,.26,0],.21,.032,ivory,{around:12,across:5});
+  bead(s,[0,.511,-.068],.074,ivory,8,4);
+ });
+ put('eyes',s=>panel(s,[0,.207,.169],[.334,.086,.093],ocean,.52,null,10,4));
+ put('scarf',s=>trim(s,[[0,0,0],[0,0,-.223],[.012,-.073,-.443]],.043,ivory,6));
+}
+export function createRiderParts({guest=false}={}){
  const map=new Map(),put=(key,fn)=>{const s=new Sculpt();fn(s);map.set(key,s.finish())};
  // A rounded deck with lifted tips and two bindings.
  put('board',s=>{
@@ -250,6 +275,8 @@ export function createRiderParts(){
   s.block([x,.06,0],[.135,.05,1.72],null,{soft:.30,around:16,up:6,warp:p=>[p[0],p[1]+(p[2]>0?.20*Math.pow(p[2]/.86,4):.05*Math.pow(-p[2]/.86,4)),p[2]],paint:(p,d)=>d[1]<-.2?BASE:blend(CREAM,CORAL,ease(.30,.86,p[2]))});
   s.block([x,.12,0],[.15,.085,.32],BOOT,{soft:.5,around:8,up:5});
  }});
+ put('pole',s=>{s.limb([0,0,0],[0,.93,0],.016,.018,STEEL,{around:6});s.ring([0,.075,0],.062,.012,COAL,{around:10,across:4});s.limb([0,.80,0],[0,.93,0],.028,.03,COAL,{around:6})});
+ if(guest){guestClothing(put);return map}
  put('boot',boot);
  put('shin',s=>trousers(s,false));
  put('thigh',s=>trousers(s,true));
@@ -260,6 +287,5 @@ export function createRiderParts(){
  put('eyes',s=>eyes(s));
  put('blink',s=>eyes(s,true));
  put('scarf',scarf);
- put('pole',s=>{s.limb([0,0,0],[0,.93,0],.016,.018,STEEL,{around:6});s.ring([0,.075,0],.062,.012,COAL,{around:10,across:4});s.limb([0,.80,0],[0,.93,0],.028,.03,COAL,{around:6})});
  return map;
 }
