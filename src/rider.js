@@ -26,6 +26,7 @@ function faceAndScarf(push,hip,neck,body,look,time,wind,reduced=false){
  push('head',head,look);
  const closed=!reduced&&time%4.81>4.69;
  push(closed?'blink':'eyes',head,look);
+ if(wind===null)return; // The seated rider has tucked the scarf into the collar.
  const attach=[0,1,2].map(k=>hip[k]-.109*body[k]+.573*body[k+3]-.123*body[k+6]);
  // Leave the collar fixed while the trailing ends lift in the wind.
  const a=wind,c=Math.cos(a),s=Math.sin(a);
@@ -83,6 +84,29 @@ export function poseRider(run){
 // Relaxing by the hearth uses the same joints as walking.
 export function poseLodgeGuest(time=0,reduced=false){
  return poseWalking({phase:0,speed:0},time,reduced,{at:'fire',amount:1});
+}
+// The cushion carries the hips. Keep both heels planted on the footstool
+// as the shoulders rise and the rider looks over at their companion.
+export function poseSeated(time=0,reduced=false){
+ const parts=[],push=(key,offset,matrix)=>parts.push({key,offset,matrix});
+ const t=reduced?0:time,breath=.006*Math.sin(t*1.73);
+ const hip=[0,.835,0],neck=[0,1.418+breath,.131+breath];
+ const body=bone(hip,neck,.6,.094);
+ push('seated-torso',hip,body);
+ for(const s of [-1,1]){
+  const upper=add(hip,[s*.122,0,0]),knee=[s*.122,.803,.469];
+  const foot=[s*.141,.177,.533+.03*s],ankle=add(foot,[0,.22,-.016]);
+  push('thigh',knee,transposeSide(bone(knee,upper,.43),s));
+  push('shin',ankle,bone(ankle,knee,.39));
+  push('boot',foot,turnMatrix(s*.07));
+  const shoulder=add(neck,[s*.243,-.072,-s*.023]);
+  const elbow=[s*.311,1.061+breath,.166-s*.015],hand=[s*.134,.999,.413-s*.024];
+  push('upper-arm',shoulder,bone(shoulder,elbow,.31));
+  push('forearm',elbow,transposeSide(bone(elbow,hand,.325),s));
+ }
+ const look=turnMatrix(.36+.15*Math.sin(t*.54),-.065+.021*Math.sin(t*.83));
+ faceAndScarf(push,hip,neck,body,look,t+2.25,null,reduced);
+ return parts;
 }
 export function poseWalking(player,time,reduced=false,action=null){
  const pace=player.speed,t=player.phase,swing=Math.sin(t)*pace;

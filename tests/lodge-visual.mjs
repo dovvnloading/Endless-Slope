@@ -37,7 +37,7 @@ try{
    await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));
    await page.goto(url,{waitUntil:'load'});
    const result=await page.evaluate(async spec=>{
-    const [{Renderer},{weatherAt},{walker,projectPoint,targets},{Run,route}]=await Promise.all([import('./src/renderer.js'),import('./src/weather.js'),import('./src/lodge.js'),import('./src/world.js')]);
+    const [{Renderer},{weatherAt},{walker,projectPoint,targets,COMPANION},{Run,route}]=await Promise.all([import('./src/renderer.js'),import('./src/weather.js'),import('./src/lodge.js'),import('./src/world.js')]);
     const canvas=document.querySelector('#scene'),renderer=new Renderer(canvas,{quality:spec.quality,fx:true,lens:.45,reduced:true});
     await renderer.prepareLodge();
     const visit={id:'review',time:12,player:walker(),overhead:false,walking:false,gear:spec.gear,weather:weatherAt(0,1234,null,spec),hearts:[]};
@@ -57,7 +57,7 @@ try{
     png.getContext('2d').putImageData(new ImageData(pixels,png.width,png.height),0,0);
     const inRoom=()=>g.getParameter(g.CURRENT_PROGRAM)===renderer.lodge.finish.p;
     const lit=()=>g.getUniform(renderer.lodge.house.p,renderer.lodge.house.u.uFire);
-    const focusPoints=[targets.fire,targets.cat].map(({position})=>{
+    const focusPoints=[targets.fire,targets.cat,{position:[COMPANION.x-.13,1.38,COMPANION.z]}].map(({position})=>{
      const [u,v]=projectPoint(renderer.lodge.camera,position);
      return [png.width*u,png.height*v];
     });
@@ -79,18 +79,24 @@ try{
      // Normal orbit / zoom camera with both seating bays visible. Keep
      // front and side views so clothing, joints and upholstery can be reviewed.
      report.angles={};
-     for(const [label,x,z,yaw,orbit,zoom] of [
+     for(const [label,x,z,yaw,orbit,zoom,rider='male'] of [
       ['rider',-.68,1.117,.25,.03,1.95],
+      ['female-rider',-.68,1.117,.25,.03,1.95,'female'],
       ['left-seats',-1.24,-.41,-Math.PI/2,1.45,3.28],
-      ['right-seats',1.21,-.43,Math.PI/2,-1.64,3.36]
+      ['right-seats',1.21,-.43,Math.PI/2,-1.64,3.36],
+      ['seated',1.21,-.43,Math.PI/2,-1.64,3.36,'female']
      ]){
+      renderer.settings({rider});
       const player={...walker(),x,z,yaw,orbit,zoom};
       renderer.renderRoom({...visit,walking:true,player},0);
       report.angles[label]=canvas.toDataURL('image/png').split(',')[1];
      }
+     renderer.renderRoom(visit,0);
+     report.angles['female-camp']=canvas.toDataURL('image/png').split(',')[1];
      report.angleError=g.getError();
      const run=new Run(1234,'board','zen');run.z=80;run.x=route(run.z,1234);run.world.ensure(run.z);
      renderer.render(run,0,false);
+     report.angles['female-descent']=canvas.toDataURL('image/png').split(',')[1];
      report.downhillError=g.getError();
      report.roomExposureAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomExposure);
      report.roomMaterialAfterExit=g.getUniform(renderer.scene.p,renderer.scene.u.uRoomMaterial);
@@ -138,7 +144,15 @@ try{
     document.querySelector('#home').hidden=false;
     await document.fonts.ready;
    },{png,width:spec.width,height:spec.height});
-   if(spec.height>spec.width)await page.screenshot({path:'artifacts/'+spec.name+'-home.png',animations:'disabled'});
+   await page.screenshot({path:'artifacts/'+spec.name+'-home.png',animations:'disabled'});
+   for(const rider of ['male','female']){
+    const clear=await page.locator('[data-rider="'+rider+'"]').evaluate(button=>{
+     const rect=button.getBoundingClientRect();
+     return rect.width>=40&&rect.height>=40&&button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+    });
+    assert.ok(clear,spec.name+' '+rider+' rider selectable');
+   }
+   assert.ok(result.focusPoints.every(([x,y])=>x>0&&x<spec.width&&y>0&&y<spec.height),spec.name+' hearth, cat and companion in frame');
    const titleTop=await page.locator('#home-title').evaluate(el=>el.getBoundingClientRect().top);
    const layout=await page.evaluate(async ({focusPoints})=>{
     document.body.dataset.state='lodge';document.querySelector('#home').hidden=true;

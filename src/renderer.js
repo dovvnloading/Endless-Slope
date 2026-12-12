@@ -118,7 +118,10 @@ export class Renderer{
   this.quality=QUALITY[options.quality]?options.quality:'high';
   this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
-  this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
+  this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
+  const outfit=rider=>new Map([...createRiderParts({rider})].map(([key,verts])=>[key,new Mesh(g,verts)]));
+  this.riders={male:outfit('male'),female:outfit('female')};
+  this.rider=options.rider==='female'?'female':'male';
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.cameraState=null;this.currentCamera=null;this.cameraMode=options.camera==='alpine'?'alpine':'classic';this.landscapeIndex=null;this.landscapeMesh=null;this.forestMesh=null;this.canvasWidth=0;this.canvasHeight=0;
   this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];
   this.emptyVAO=g.createVertexArray();
@@ -134,6 +137,7 @@ export class Renderer{
  }
  settings(opts){
   this.stillRoom=null;
+  if(opts.rider==='male'||opts.rider==='female')this.rider=opts.rider;
   if(['alpine','classic'].includes(opts.camera)&&opts.camera!==this.cameraMode){this.cameraMode=opts.camera;this.cameraState=null;this.signature=''}
   if(opts.fx!==undefined)this.fx=opts.fx!==false;if(opts.reduced!==undefined)this.reduced=!!opts.reduced;
   if(TIME_OF_DAY.includes(opts.timeOfDay))this.timeOfDay=opts.timeOfDay;if(WEATHER.includes(opts.weather))this.weather=opts.weather;
@@ -332,8 +336,9 @@ export class Renderer{
    {centre:[lookX,cy,lookZ-(alpine?14:0)],span,toward:alpine?240:210,depth:alpine?420:340},
    {centre:[lookX,cy+31,lookZ-190],span:560,toward:520,depth:900}
   ].slice(0,alpine?2:1).map((c,i)=>({...c,size:this.shadows[i].size,matrix:lightMatrix(sun,c.centre,c.span,c.toward,c.depth,this.shadows[i].size)}));
+  const riderMeshes=this.riders[this.rider];
   const pose=poseRider(run),heading=run.heading+(run.spin||0),riderInstance=new Float32Array([run.x,height(run.x,run.z,run.seed)+run.air+(run.lift||0)+.04,run.z,1.30,Math.cos(heading),Math.sin(heading),1,0]);
-  for(const m of this.riderMeshes.values())m.instances(riderInstance);
+  for(const m of riderMeshes.values())m.instances(riderInstance);
   const scene=(prog,shadow=0)=>{
    if(alpine&&shadow!==1){
     // Mountains receive the far shadows but are too large to cast into them.
@@ -344,7 +349,7 @@ export class Renderer{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
    for(const m of this.guestMeshes.values())m.draw();
-   for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw()}
+   for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);riderMeshes.get(part.key).draw()}
   };
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
   const fog=alpine?.0007+.0021*weather.fog:.0010+.0050*weather.fog;
@@ -365,7 +370,7 @@ export class Renderer{
   });
  }
  async prepareLodge(){
-  this.lodge=new LodgeRenderer(this.gl,program,this.riderMeshes);
+  this.lodge=new LodgeRenderer(this.gl,program,this.riders);
   await this.lodge.load();
  }
  renderRoom(visit,dt=0){
@@ -375,7 +380,7 @@ export class Renderer{
   while(visit.hearts.length&&visit.time-visit.hearts[0].time>=1.9)visit.hearts.shift();
   const p=visit.player;
   const still=this.reduced&&!visit.hearts.length&&p.speed<.001&&!p.route.length;
-  const key=still?[visit.gear,visit.overhead,visit.walking,p.orbit,p.pitch,p.zoom,p.x,p.z,p.yaw,visit.warmed,visit.cocoa].join('|'):null;
+  const key=still?[this.rider,visit.gear,visit.overhead,visit.walking,p.orbit,p.pitch,p.zoom,p.x,p.z,p.yaw,visit.warmed,visit.cocoa].join('|'):null;
   if(still&&this.stillRoom===visit&&this.stillKey===key)return;
   this.lodge.render(visit,dt,this,QUALITY[this.quality].tier);
   this.stillRoom=still?visit:null;

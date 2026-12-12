@@ -119,6 +119,12 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'classic','Existing settings without a camera choice must adopt Classic');
  assert.equal(await page.locator('#home-best').textContent(),'—','Invalid old records must recover');
  await capture(page,{path:'artifacts/home.png'});
+ const chosen=page=>page.locator('[data-rider][aria-pressed=true]').getAttribute('data-rider');
+ assert.equal(await chosen(page),'male','Existing saves keep their original rider');
+ await page.locator('[data-rider=female]').click();
+ assert.equal(await chosen(page),'female');
+ assert.equal(await page.locator('[data-gear=board]').getAttribute('aria-pressed'),'true');
+ await capture(page,{path:'artifacts/home-female.png'});
  await page.locator('#camp-view').click();
  await page.keyboard.down('KeyW');
  try{
@@ -165,6 +171,7 @@ try{
  assert.equal(await state(page),'paused');await page.locator('#quit').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
  await page.reload({waitUntil:'domcontentloaded'});await ready(page);
+ assert.equal(await chosen(page),'female','Rider choice persists after changing gear, riding and reloading');
  await page.locator('#settings').click();assert.equal(await page.locator('#fx').isChecked(),false);
  assert.equal(await page.locator('#camera').inputValue(),'classic','Classic camera must persist across a reload');
  await page.locator('#camera').selectOption('alpine');await page.locator('#quality').selectOption('high');await page.locator('#fx').check({force:true});await page.locator('#reduced').uncheck({force:true});
@@ -329,6 +336,10 @@ try{
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
  await capture(phone,{path:'artifacts/mobile-menu.png'});
+ await phone.locator('[data-rider=female]').tap();
+ assert.equal(await chosen(phone),'female');
+ await phone.locator('[data-rider=male]').tap();
+ assert.equal(await chosen(phone),'male');
  await phone.locator('#camp-view').tap();
  await phone.locator('#walk-view').tap();
  assert.match(await phone.locator('#walk-view').textContent(),/inside view/i);

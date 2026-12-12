@@ -1,7 +1,7 @@
 import {clamp,hash} from './world.js';
-import {firelight,lodgeCamera,targets,projectPoint,floorPoint} from './lodge.js';
+import {firelight,lodgeCamera,targets,projectPoint,floorPoint,COMPANION,walker} from './lodge.js';
 import {createLodge} from './lodge-model.js';
-import {poseWalking,IDENTITY3} from './rider.js';
+import {poseWalking,poseSeated,IDENTITY3} from './rider.js';
 import {lookAt,mul,ortho,norm,cross,sub} from './math.js';
 import {houseVert,houseFrag,depthFrag,fleckVert,fleckFrag,quadVert,blurFrag,finishFrag} from './lodge-shaders.js';
 
@@ -73,8 +73,9 @@ function transform(m,v){
  return [0,1,2].map(i=>m[i]*v[0]+m[i+3]*v[1]+m[i+6]*v[2]);
 }
 export class LodgeRenderer{
- constructor(g,program,rider){
-  this.g=g;this.rider=rider;
+ constructor(g,program,riders){
+  this.g=g;this.riders=riders;
+  this.menuPlayer={...walker(),yaw:.255};
   this.house=program(g,houseVert,houseFrag);
   this.depth=program(g,houseVert,depthFrag);
   this.fx=program(g,fleckVert,fleckFrag);
@@ -124,7 +125,7 @@ export class LodgeRenderer{
   }
   return key||floorPoint(cam,x,y);
  }
- drawRoom(shader,vp,room,pose,t,shadow){
+ drawRoom(shader,vp,room,actors,t,shadow){
   const g=this.g,u=shader.u,parts=this.parts;
   g.useProgram(shader.p);g.uniformMatrix4fv(u.uVP,false,vp);
   const place=(pos,m=IDENTITY3)=>{g.uniform3fv(u.uBase,pos);g.uniformMatrix3fv(u.uTransform,false,m)};
@@ -138,13 +139,15 @@ export class LodgeRenderer{
   const breath=.004*Math.sin(t*2.2);
   place([1.625,.32+breath,-2.836],yawPose(-.236,1+breath));draw(parts.cat);
   place([2.27,.022,4.137],yawPose(Math.PI,1));draw(parts[room.gear]);
-  const p=room.player,rot=yawPose(p.yaw,.834);
   if(!shadow)g.uniform1i(u.uRider,1);
-  for(const part of pose){
-   const m=part.matrix,o=transform(rot,part.offset);
-   const joint=[...transform(rot,m.subarray(0,3)),...transform(rot,m.subarray(3,6)),...transform(rot,m.subarray(6,9))];
-   place([p.x+o[0],.036+o[1],p.z+o[2]],joint);
-   this.rider.get(part.key).draw();
+  for(const {p,meshes,pose} of actors){
+   const rot=yawPose(p.yaw,.834);
+   for(const part of pose){
+    const m=part.matrix,o=transform(rot,part.offset);
+    const joint=[...transform(rot,m.subarray(0,3)),...transform(rot,m.subarray(3,6)),...transform(rot,m.subarray(6,9))];
+    place([p.x+o[0],.036+o[1],p.z+o[2]],joint);
+    meshes.get(part.key).draw();
+   }
   }
  }
  particles(room,t,tier,light,reduced,optics){
@@ -194,7 +197,7 @@ export class LodgeRenderer{
   g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,n/8);
   g.bindTexture(g.TEXTURE_3D,null);g.disable(g.BLEND);g.depthMask(true);
  }
- render(room,dt,{canvasWidth:w,canvasHeight:h,reduced,lens,fx},tier){
+ render(room,dt,{canvasWidth:w,canvasHeight:h,reduced,lens,fx,rider},tier){
   const g=this.g,cam=this.camera=lodgeCamera(w,h,room,g.canvas.clientHeight);
   const time=reduced?0:room.time,weather=room.weather;
   const light=firelight(time,reduced)*(room.warmed?1.31:1);
@@ -202,14 +205,20 @@ export class LodgeRenderer{
   const action=age<1.9&&room.player.speed<.15?{
    at:event.at,amount:clamp(Math.min(age*3.6,(1.9-age)*2.3),0,1)
   }:null;
-  const pose=poseWalking(room.player,time,reduced,action);
+  // Show the selected rider face-on at the entrance. Opening the menu
+  // leaves their actual position and camera intact for the next walk.
+  const player=room.walking?room.player:this.menuPlayer;
+  const actors=[
+   {p:player,meshes:this.riders[rider],pose:poseWalking(player,time,reduced,action)},
+   {p:COMPANION,meshes:this.riders[rider==='female'?'male':'female'],pose:poseSeated(time,reduced)}
+  ];
   this.resize(w,h);
   const start=target=>{g.bindFramebuffer(g.FRAMEBUFFER,target.fb);g.viewport(0,0,target.w,target.h)};
   const bind=(tex,id,u)=>{g.activeTexture(g.TEXTURE0+id);g.bindSampler(id,null);g.bindTexture(g.TEXTURE_2D,tex);g.uniform1i(u,id)};
   g.disable(g.BLEND);g.disable(g.CULL_FACE);g.enable(g.DEPTH_TEST);g.depthMask(true);
   g.depthFunc(g.LEQUAL);g.clearDepth(1);
   start(this.shadow);g.clear(g.DEPTH_BUFFER_BIT);
-  this.drawRoom(this.depth,this.light,room,pose,time,true);
+  this.drawRoom(this.depth,this.light,room,actors,time,true);
   start(this.scene);
   const day=clamp(1-weather.night*1.384,0,1);
   g.clearColor(.055+.596*day,.107+.647*day,.217+.659*day,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
@@ -218,12 +227,12 @@ export class LodgeRenderer{
   this.maps.forEach((tex,i)=>bind(tex,i,u['u'+maps[i]]));
   bind(this.shadow.z,7,u.uShadow);
   g.uniform3fv(u.uEye,cam.eye);
-  g.uniform3f(u.uFoot,room.player.x,0,room.player.z);
+  g.uniform3f(u.uFoot,player.x,0,player.z);
   g.uniform4fv(u['uLamp[0]'],this.lamps);g.uniform1i(u.uCount,this.lamps.length/4);
   g.uniform1f(u.uTime,time);g.uniform1f(u.uFire,light);
   g.uniformMatrix4fv(u.uLight,false,this.light);
   g.uniform4f(u.uWeather,day,weather.cloud,weather.wind,weather.key[1]);
-  this.drawRoom(this.house,cam.vp,room,pose,time,false);
+  this.drawRoom(this.house,cam.vp,room,actors,time,false);
   this.particles(room,time,tier,light,reduced,fx?lens:0);
   g.bindVertexArray(this.screen);g.disable(g.DEPTH_TEST);
   const q=this.blur.u;

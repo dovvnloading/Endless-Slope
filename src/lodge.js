@@ -26,6 +26,9 @@ export function invited(found,speed){return !!found&&found.distance<=THRESHOLD&&
 // navigation, camera and the screen-space prompts.
 export const WALL_X=6.6,WALL_Z=4.6,RADIUS=.293;
 export const SOFAS=[-2.42,2.42],TABLE_Z=-.52;
+// Far cushion of the right sofa. Keep the footstool out of the main aisle.
+export const COMPANION={x:SOFAS[1]-.202,z:-1.27,yaw:-Math.PI/2+.227};
+export const FOOTSTOOL=[1.74,-1.16,.197,.313];
 export const targets={
  fire:{position:[0,.74,-3.98],stop:[0,-2.53],range:2.36,label:'Warm up'},
  cocoa:{position:[.52,.69,-.31],stop:[.5,.53],range:1.25,label:'Sip cocoa'},
@@ -36,7 +39,7 @@ export const targets={
 export const furniture=[
  // centre x,z and half extents of the footprints
  [0,-4,1.59,.81],[-1.99,-4.06,.41,.47],[-3.2,-3.66,.76,.77],
- [1.63,-2.83,.64,.43],...SOFAS.map(x=>[x,-.5,.55,1.53]),
+ [1.63,-2.83,.64,.43],...SOFAS.map(x=>[x,-.5,.55,1.53]),FOOTSTOOL,
  [0,TABLE_Z,.83,.53],[-5.28,-3.03,1.02,1.49],[-6.29,-.04,.32,1.21],
  [-4.83,.15,.61,.62],[-5.86,1.72,.56,.53],[-5.06,4.2,1.39,.4],
  [4.67,-4.1,1.93,.5],[4.88,-.38,1.39,1.43],[5.4,4.12,1.08,.47],
@@ -166,12 +169,13 @@ export function lodgeCamera(width,height,room,cssHeight=height){
   eye=[p.x+sx*distance,Math.min(3.026,Math.max(1.95+lift,head+distance*Math.tan(pitch))),p.z+sz*distance];
   aim=[p.x-sx*lead,head-.25*lift,p.z-sz*lead];
   if(menu){
-   // Move the lens towards the rider on phones. A small counter-pan
-   // keeps the hearth and the far side of the cat bed in the frame.
-   const portrait=clamp((.83-aspect)/.36,0,1);
-   eye=[.04-1.11*portrait,2.32,4.22-.07*portrait];aim=[-.49*portrait,1.26,-.52];
+   // Look across the hearth on phones to include the far sofa and the cat.
+   const portrait=clamp((.83-aspect)/.27,0,1);
+   eye=[.04-1.43*portrait,2.32,4.22-.04*portrait];aim=[.075*portrait,1.26,-.52];
+   fov=clamp(1.045*Math.pow(1.68/aspect,.26+.05*portrait),.84,1.46+.13*portrait);
+  }else{
+   fov=clamp(.98*Math.pow(1.68/aspect,.26),.84,1.46);
   }
-  fov=clamp((menu?1.045:.98)*Math.pow(1.68/aspect,.26),.84,1.46);
  }
  const projection=perspective(fov,aspect,.043,125);
  // The compact menu still needs room for full-size touch controls.

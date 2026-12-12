@@ -582,7 +582,11 @@ body.walking #world:focus-visible{outline:none}
 }
 #home-title span{color:var(--brass);font-size:1.28em;letter-spacing:.105em;text-indent:.105em}
 #home-title .peaks{width:3.9em;height:1.1em;margin-bottom:.19em;color:var(--brass)}
-.camp-kit{display:flex;gap:10px;margin-bottom:clamp(12px,2cqh,24px)}
+.camp-choices{display:grid;gap:clamp(7px,1.3cqh,14px);margin-bottom:clamp(12px,2cqh,24px)}
+.camp-kit{display:flex;gap:10px}
+.camp-kit [data-rider=male]{--cap:#edac39;--parka:#de493a}
+.camp-kit [data-rider=female]{--cap:#ed5778;--parka:#31b9ac}
+.camp-kit [data-rider] svg{width:2.26em;height:2.26em;filter:drop-shadow(0 1px 2px #160e08aa)}
 .camp-kit button{
  flex:1 1 50%;gap:7px;border:1px solid #eee0c54d;border-radius:6px;color:#e2e4e7;
  background:#14243e42;font-size:.92em;font-weight:600;height:clamp(48px,7.6cqh,76px)
@@ -654,7 +658,7 @@ body[data-state=home] .footer{
  #home-title{font-size:clamp(23px,6.4cqw,35px);display:block;text-align:center;margin-bottom:2.6cqh;line-height:1.1}
  #home-title span{font-size:inherit;letter-spacing:inherit}
  #home-title .peaks{height:1.15em;width:4.1em;margin:0 auto .2em}
- .camp-kit{margin-bottom:12px}
+ .camp-choices{margin-bottom:12px}
  .camp-kit button{height:clamp(44px,6.6cqh,60px)}
  .camp-primary{height:clamp(46px,6.8cqh,62px)}
  .camp-routes{margin-top:8px}
@@ -710,7 +714,7 @@ body[data-state=home] .footer{
  #home-title .peaks{display:none}
  .camp-kit,.camp-primary,.camp-kit button,.camp-routes button,.refuge-actions button{height:42px}
  .camp-routes button{gap:8px}
- .camp-kit{margin-bottom:9px}
+ .camp-choices{margin-bottom:9px}
  .camp-help,.camp-routes{margin-top:4px}
  .refuge-actions small,.camp-location,body[data-state=home] .footer{display:none}
  #lodge-title{font-size:22px;margin:.38em 0}
@@ -722,6 +726,20 @@ body[data-state=home] .footer{
  #home-title,.refuge-place{display:none}
 }
 
+/* Give each pair its own column when another row would cover the lodge. */
+@container (max-aspect-ratio:11/10) or (max-height:460px){
+ .camp-choices{grid-template-columns:1fr 1fr;gap:clamp(8px,3cqw,16px)}
+ .camp-kit{gap:4px;height:auto}
+ .camp-kit button{flex-direction:column;gap:2px;height:clamp(52px,7.2cqh,64px);font-size:clamp(11px,3.3cqw,14px);line-height:1.1}
+ .camp-kit svg{width:23px;height:23px}
+ .camp-kit [data-rider] svg{width:28px;height:28px}
+ .camp-kit .snow{display:none}
+ .camp-kit button>span{text-transform:capitalize}
+}
+@container (aspect-ratio>11/10) and (max-height:460px){
+ .camp-choices{gap:8px}
+ .camp-kit button{font-size:11px}
+}
 body.walking .retreat,body.walking .footer{display:none}
 #walk-hud{position:absolute;inset:0;pointer-events:none;z-index:4;font:600 clamp(14px,1.14cqw,18px)/1.32 var(--lodge-type);color:#fff2d7}
 .walk-top,.walk-bottom{display:flex;gap:10px;position:absolute}

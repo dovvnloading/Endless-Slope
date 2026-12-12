@@ -3,7 +3,7 @@
 import {Sculpt,hex} from './sculpt.js';
 import {spruce} from './scenery.js';
 import {hash} from './world.js';
-import {SOFAS,TABLE_Z,WALL_X,WALL_Z} from './lodge.js';
+import {SOFAS,TABLE_Z,WALL_X,WALL_Z,FOOTSTOOL} from './lodge.js';
 
 const wood=1,post=2,floor=3,rock=4,leather=5,plaid=6,masonry=7,snow=8,rug=9,brass=10,bulb=11,coal=12,leaf=13,wool=14,water=15,iron=16;
 const OAK='945332',CEDAR='b87646',WALNUT='623725',DARK='38211b',IRON='393235',GOLD='e8b464',IVORY='f5dbac',GREEN='335542',WHITE='f5f7ff';
@@ -305,11 +305,10 @@ function sofa(b,count,throwOnRight=false){
     (p,d)=>[p[0]+lean*d[1]*.059,p[1]+.047*d[0]*lean,p[2]-.093*d[1]-.017*cos(d[0]*6)]);
  }
  if(count===1)pillow(0,.48,true);
- else{
+ else if(throwOnRight){
   pillow(-half+.355,-1,true);
-  if(throwOnRight)blanket(b,half+.152);
-  else pillow(half-.355,1,false);
- }
+  blanket(b,half+.152);
+ }else pillow(half-.355,1,false);
 }
 // Cross-section follows the seat, then wraps the curved rail. Ripple
 // depth stays above the leather even in the troughs of the folds.
@@ -611,6 +610,10 @@ export function createLodge(){
  for(const s of [-1,1])garland(b,t=>[s*(1.48+t*4.975),3.41-.346*sin(t*PI),-4.211],43,false);
  hearth(b);tree(b);
  for(const x of SOFAS)b.local([x,0,-.50],-Math.sign(x)*PI/2,()=>sofa(b,3,x<0));
+ // A low tartan footstool supports the seated rider's boots.
+ const [sx,sz,sw,sd]=FOOTSTOOL;
+ b.box(sx,.076,sz,2*sw-.035,.09,2*sd-.035,WALNUT,wood,.02);
+ b.soft([sx,.145,sz],[2*sw,.078,2*sd],'853226',plaid,.35);
  lowTable(b);sleepingNook(b);kitchen(b);
  b.soft([1.63,.167,-2.83],[1.196,.33,.869],'e6c291',wool,.613);
  b.light([4.91,2.18,-.286],1.364,4.751);

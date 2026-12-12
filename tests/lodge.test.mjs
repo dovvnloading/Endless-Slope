@@ -3,9 +3,9 @@ import test from 'node:test';
 import {Run,route} from '../src/world.js';
 import {createModels} from '../src/assets.js';
 import {PORCH,REACH,THRESHOLD,GENTLE,doorOf,nearestCabin,invited,walker,stepWalker,approach,
- lodgeCamera,projectPoint,floorPoint,firelight,targets,nearTarget,furniture,canStand} from '../src/lodge.js';
+ lodgeCamera,projectPoint,floorPoint,firelight,targets,nearTarget,furniture,canStand,COMPANION,FOOTSTOOL} from '../src/lodge.js';
 import {createLodge} from '../src/lodge-model.js';
-import {poseWalking,createRiderParts} from '../src/rider.js';
+import {poseWalking,poseRider,poseSeated,createRiderParts} from '../src/rider.js';
 
 test('a cabin offers its door from the porch, and only to a rider who arrives gently',()=>{
  const run=new Run(1234,'board','zen');run.world.ensure(166);
@@ -76,10 +76,41 @@ test('cutaway and moving camera agree with world-space taps, even at a wall',()=
  }
 });
 
-test('the menu portrait includes the whole rider on a phone',()=>{
+test('both riders can walk, ride and take the sofa without a pack or trailing scarf',()=>{
+ const male=createRiderParts(),female=createRiderParts({rider:'female'});
+ assert.notEqual(male.get('head').length,female.get('head').length);
+ const seated=poseSeated(0);
+ for(const model of [male,female]){
+  assert.ok(model.get('seated-torso').length<model.get('torso').length);
+  for(const pose of [poseWalking(walker(),0),seated,poseSeated(2.49),...['board','ski'].map(gear=>poseRider({gear,edge:.3,air:0,time:2}))]){
+   for(const part of pose){
+    assert.ok(model.has(part.key));
+    assert.ok([...part.matrix,...part.offset].every(Number.isFinite));
+   }
+  }
+ }
+ assert.ok(!seated.some(p=>['scarf','torso','pole','board','skis'].includes(p.key)));
+ assert.deepEqual(poseSeated(0,true),poseSeated(6,true));
+ const [x,z,w,d]=FOOTSTOOL,c=Math.cos(COMPANION.yaw),s=Math.sin(COMPANION.yaw);
+ const boots=seated.filter(p=>p.key==='boot');
+ assert.equal(boots.length,2);
+ for(const {offset:[u,y,v]} of boots){
+  assert.ok(Math.abs(COMPANION.x+.834*(u*c+v*s)-x)<w);
+  assert.ok(Math.abs(COMPANION.z+.834*(v*c-u*s)-z)<d);
+  assert.ok(Math.abs(.036+.834*y-.184)<.001);
+ }
+ assert.equal(canStand(x,z),false);
+ assert.equal(canStand(1.21,z),true);
+});
+
+test('the menu portrait includes both riders and the cat on a phone',()=>{
  const player=walker();
- for(const [w,h] of [[360,840],[390,844],[430,932],[768,1024]]){
+ for(const [w,h] of [[320,568],[360,840],[390,844],[430,932],[768,1024]]){
   const camera=lodgeCamera(w,h,{player,walking:false});
+  for(const point of [targets.cat.position,[COMPANION.x+.22,1.7,COMPANION.z+.2]]){
+   const [u,v]=projectPoint(camera,point);
+   assert.ok(u>0&&u<1&&v>0&&v<1,'visible in '+w+'×'+h);
+  }
   for(const dx of [-.42,.42])for(const y of [0,1.9]){
    const [u,v]=projectPoint(camera,[player.x+dx,y,player.z]);
    assert.ok(u>0&&u<1&&v>0&&v<1,'visible in '+w+'×'+h);
