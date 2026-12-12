@@ -119,6 +119,16 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'classic','Existing settings without a camera choice must adopt Classic');
  assert.equal(await page.locator('#home-best').textContent(),'—','Invalid old records must recover');
  await capture(page,{path:'artifacts/home.png'});
+ await page.locator('#camp-view').click();
+ await page.keyboard.down('KeyW');
+ try{
+  await page.locator('#walk-action').filter({hasText:'Warm up'}).waitFor({state:'visible'});
+ }finally{await page.keyboard.up('KeyW')}
+ await page.keyboard.press('e');
+ assert.match(await page.locator('#walk-status').textContent(),/toasty/i);
+ await capture(page,{path:'artifacts/camp-hearth.png'});
+ await page.keyboard.press('Escape');
+ assert.ok(await page.locator('#start').isVisible());
  await page.locator('#help').click();assert.equal(await state(page),'help');
  await page.locator('#done-help').focus();await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'close-help','Help keyboard focus must wrap');
@@ -273,6 +283,7 @@ try{
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);
  assert.ok(cached.includes(basePath+'src/terrain.worker.js'));assert.ok(cached.includes(basePath+'src/camera.js'));assert.ok(cached.includes(basePath+'src/boot.js'));assert.ok(cached.includes(basePath+'assets/icons/icon-192.png'));
+ for(const asset of ['src/lodge-renderer.js','src/rider-model.js','assets/lodge/wood-floor.webp','assets/lodge/dm-sans.woff2'])assert.ok(cached.includes(basePath+asset),asset+' precached');
  assert.ok(cached.includes(basePath+'assets/audio/music/basecamp.mp3'));assert.ok(cached.includes(basePath+'assets/audio/sfx/wind-loop.mp3'));
  // Music streams through media elements, which ask the offline shell for byte ranges.
  assert.deepEqual(await page.evaluate(async path=>{const r=await fetch(path,{headers:{Range:'bytes=100-199'}});return [r.status,r.headers.get('content-range')?.startsWith('bytes 100-199/'),(await r.arrayBuffer()).byteLength]},basePath+'assets/audio/music/zen.mp3'),[206,true,100]);
@@ -318,6 +329,12 @@ try{
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
  await capture(phone,{path:'artifacts/mobile-menu.png'});
+ await phone.locator('#camp-view').tap();
+ await phone.locator('#walk-view').tap();
+ assert.match(await phone.locator('#walk-view').textContent(),/inside view/i);
+ await capture(phone,{path:'artifacts/mobile-cutaway.png'});
+ await phone.locator('#walk-menu').tap();
+ assert.ok(await phone.locator('#start').isVisible());
  await phone.locator('#zen').tap();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  // A phone rides by gesture: no buttons on the snow, only a small compass under the thumb while it is down.
  const cdp=await mobile.newCDPSession(phone);

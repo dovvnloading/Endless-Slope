@@ -100,7 +100,7 @@ export function poseWalking(player,time,reduced=false,action=null){
   const phase=s>0?t:t+Math.PI;
   const up=Math.max(0,Math.cos(phase)),lift=pace*.117*up*up;
   const step=up>0?Math.sin(phase):Math.asin(Math.sin(phase))*2/Math.PI;
-  const foot=[s*.148,.001+lift,.334*pace*step+s*(.028+.133*pet)];
+  const foot=[s*.148,.001+lift,.369*pace*step+s*(.028+.133*pet)];
   const ankle=add(foot,[0,.22,-.016]),upper=add(hip,[s*.122,0,0]);
   const flex=Math.sqrt(Math.max(.002,.413**2-.25*sub(upper,ankle).reduce((acc,v)=>acc+v*v,0)));
   const knee=add(mul(add(upper,ankle),.5),[s*(.012+.052*pet),-.008,flex*.86]);
@@ -109,7 +109,7 @@ export function poseWalking(player,time,reduced=false,action=null){
   push('thigh',knee,transposeSide(bone(knee,upper,.43),s));
   const shoulder=add(neck,[s*.246,-.068,-s*.042*swing]);
   const elbow=add(shoulder,[s*.097,-.279+.07*warm,-s*.13*swing-.047+.191*warm+.086*pet]);
-  const hand=add(elbow,[s*.014,-.252,.139-s*.164*swing]);
+  const hand=add(elbow,[s*.014,-.25,.134-s*.159*swing]);
   hand[0]-=s*(.205*warm+.177*pet);
   hand[1]+=warm*.338;hand[2]+=warm*.145;
   if(s===1){

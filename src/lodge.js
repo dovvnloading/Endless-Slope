@@ -24,7 +24,7 @@ export function invited(found,speed){return !!found&&found.distance<=THRESHOLD&&
 
 // Metres. The front steps face +Z. The same dimensions drive the mesh,
 // navigation, camera and the screen-space prompts.
-export const WALL_X=6.6,WALL_Z=4.6,RADIUS=.25;
+export const WALL_X=6.6,WALL_Z=4.6,RADIUS=.293;
 export const SOFAS=[-2.42,2.42],TABLE_Z=-.52;
 export const targets={
  fire:{position:[0,.74,-3.98],stop:[0,-2.53],range:2.36,label:'Warm up'},
@@ -95,7 +95,7 @@ export function approach(p,goal){
 }
 export function stepWalker(p,dx,dz,dt,overhead=false){
  let turn=overhead?0:p.orbit,x=dx*Math.cos(turn)+dz*Math.sin(turn),z=dz*Math.cos(turn)-dx*Math.sin(turn);
- let stride=2.95*dt;
+ let stride=1.77*dt;
  if(Math.hypot(x,z)>.08){p.route=[];p.goal=null}
  else if(p.route.length){
   const [u,v]=p.route[0];x=u-p.x;z=v-p.z;
@@ -115,7 +115,7 @@ export function stepWalker(p,dx,dz,dt,overhead=false){
   const delta=Math.atan2(x,z)-p.yaw;p.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*17));
  }
  const dist=Math.hypot(p.x-oldX,p.z-oldZ);
- p.phase+=dist*5.65;p.speed+=(Math.min(1,dist/Math.max(.001,2.65*dt))-p.speed)*(1-Math.exp(-dt*19));
+ p.phase+=dist*5.10;p.speed+=(Math.min(1,dist/Math.max(.001,1.68*dt))-p.speed)*(1-Math.exp(-dt*19));
  if(p.route.length){
   const [u,v]=p.route[0];
   if(Math.hypot(p.x-u,p.z-v)<.028)p.route.shift();
@@ -174,7 +174,7 @@ export function lodgeCamera(width,height,room){
   fov=clamp((menu?1.045:.98)*Math.pow(1.68/aspect,.26),.84,1.46);
  }
  const projection=perspective(fov,aspect,.043,125);
- projection[8]=wide?-.263:0;projection[9]=stack?-.474:0;
+ projection[8]=wide?-.263:0;projection[9]=stack?-.522:0;
  const vp=mul(projection,lookAt(eye,aim,[0,1,0]));
  return {vp,eye,aim,inv:invert(vp),aspect,near:.043};
 }

@@ -672,9 +672,14 @@ body[data-state=home] .footer{
 }
 @container (max-aspect-ratio:11/10) and (height>740px){
  #lodge-panel .camp-menu{margin-bottom:2cqh}
- .refuge-actions{display:block}
- .refuge-actions button{height:clamp(54px,7.4cqh,82px);font-size:1em;gap:14px}
- .refuge-actions small,.refuge-actions svg:last-child{display:block}
+ .refuge-actions button{height:clamp(54px,7.4cqh,82px);font-size:1em;gap:9px}
+ .refuge-actions small{display:block;line-height:1.25}
+ #home-title .peaks{display:none}
+ #home-title{margin-bottom:1.75cqh}
+ .camp-routes{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+ #daily{grid-column:1/-1}
+ .camp-routes button{gap:7px;padding:0 3px}
+ .camp-routes .extra{display:none}
 }
 @container (max-aspect-ratio:11/10) and (max-height:740px){
  .retreat{padding-bottom:max(6px,env(safe-area-inset-bottom));font-size:14px}

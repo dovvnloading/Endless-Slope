@@ -134,6 +134,9 @@ function wall(b,width,openings){
   for(const k of [.34,.68])b.box(x,y+k*h,-.045,w,.036,.086,CEDAR,wood);
  }
  plank(start,width/2,0,3.78);
+ // Continuous plinth covers the expansion joint below the boards.
+ b.box(0,.041,.027,width,.174,.141,WALNUT,wood,.012);
+ b.box(0,.136,.056,width,.028,.119,CEDAR);
  b.box(0,3.62,0,width+.2,.34,.39,DARK,wood,.025);
  for(const x of [-width/2+.14,width/2-.14]){
   b.box(x,1.86,.071,.29,3.72,.42,WALNUT,post,.028);
@@ -466,17 +469,17 @@ function tabby(b){
  // Body curled to meet the striped tail. The head rests on the paws.
  b.ball([.078,.198,0],[.404,.196,.291],'c88041',18,26);
  for(const s of [-1,1]){
-  b.ball([-.316+s*.061,.099,.238],[.091,.05,.074],IVORY,18);
+  b.ball([-.316+s*.061,.067,.238],[.091,.05,.074],IVORY,18);
   b.rod([-.226+s*.094,.319,.159],[-.226+s*.128,.473,.132],.075,'b46b36',18,.005);
  }
- b.ball([-.249,.248,.154],[.184,.161,.174],'d78c4c',18,18);
+ b.ball([-.249,.227,.154],[.184,.161,.174],'d78c4c',18,18);
  for(const s of [-1,1]){
   b.ball([-.253+.042*s,.197,.307],[.059,.044,.04],IVORY,18);
   b.cord([[-.25+s*.098,.248,.296],[-.25+s*.067,.24,.314],[-.25+s*.032,.251,.319]],.005,DARK,0);
   for(let k=0;k<3;k++)b.rod([-.241+s*.058,.203-.009*k,.347],[-.247+s*.203,.224-.027*k,.345],.0017,IVORY,0,.001,4);
  }
  b.ball([-.254,.219,.347],[.026,.014,.015],'5e3326',0);
- const path=Array.from({length:23},(_,i)=>[.433*cos(i*.116),.116,.316*sin(i*.116)]);
+ const path=Array.from({length:23},(_,i)=>[.433*cos(i*.116),.066,.316*sin(i*.116)]);
  b.mesh(new Sculpt().rope(path,.056,null,{paint:t=>t>.89?hex(IVORY):hex(Math.floor(t*13)%2?'c77937':'894523')}),18);
 }
 function kit(b,ski){
@@ -566,8 +569,11 @@ function grounds(b){
 }
 function canopy(b){
  for(const side of [-1,1]){
-  const roof=(p)=>[p[0],p[1]+.29*(6.64-Math.abs(p[0])),p[2]];
-  b.mesh(new Sculpt().block([side*3.334,3.779,0],[6.706,.237,9.91],OAK,{soft:.061,around:24,up:6,warp:roof}),wood);
+  // Continuous sheathing behind the staggered boards. Each sheet
+  // spans the full eave and meets its opposite exactly at the ridge.
+  b.mesh(new Sculpt().surface(1,1,(u,v)=>({
+   p:[side*u*6.84,3.696+.29*(6.64-u*6.84),9.99*(v-.5)],out:[-side*.29,-1,0],c:hex(DARK)
+  }),{wrap:false}),wood);
   for(let k=0;k<13;k++)b.box(side*(.222+k*.52),3.619+.29*(6.64-.222-k*.52),0,.513,.083,9.62,tint(OAK,.613+.244*rnd(k,5)));
  }
  for(let j=-2;j<=2;j++){
@@ -579,7 +585,7 @@ function canopy(b){
   }
   b.box(0,4.472,j*2.121,.186,1.822,.192,CEDAR,post);
  }
- for(let j of [-1,1])for(let k=0;k<11;k++)b.box(0,3.793+k*.159,j*4.648,13.11-k*1.127,.151,.144,OAK);
+ for(const j of [-1,1])for(let k=0;k<12;k++)b.box(0,3.793+k*.159,j*4.648,13.38-k*1.076,.166,.144,OAK);
  b.box(0,5.434,0,.28,.295,9.644,DARK,wood);
  b.ring([0,3.091,-.517],1.07,.041,IRON,iron);
  for(let j=0;j<12;j++){
@@ -593,7 +599,7 @@ function canopy(b){
 export function createLodge(){
  const b=new Workshop(),parts={};
  // Shared walls and contents. A small gap between boards catches light.
- b.box(0,-.089,0,13.24,.149,9.214,'ad7952',floor);
+ b.box(0,-.077,0,13.36,.156,9.36,'ad7952',floor);
  b.box(0,.01,TABLE_Z,5.64,.042,4.917,'b53924',rug,.014);
  for(let k=-53;k<=53;k++)for(const s of [-1,1])b.rod([k*.046,.031,TABLE_Z+s*2.437],[k*.046,.032,TABLE_Z+s*(2.512+.031*rnd(k,s))],.010,IVORY,wool,.012,4);
  b.local([0,0,-WALL_Z],0,()=>wall(b,WALL_X*2,[[-5.18,2.124],[5.211,2.151]]));
