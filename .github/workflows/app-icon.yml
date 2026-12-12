@@ -1,0 +1,30 @@
+name: Render app icons
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'favicon.svg'
+      - 'tools/app-icon.mjs'
+      - '.github/workflows/app-icon.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund sharp@0.34.5
+      - run: node tools/app-icon.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-icons
+          path: artifacts/icons/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icon-preview
+          path: artifacts/icon-preview.png
