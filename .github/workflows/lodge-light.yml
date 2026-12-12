@@ -1,0 +1,37 @@
+name: Bake lodge lighting
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/lodge-light.yml'
+      - 'tools/lodge-bake/**'
+      - 'src/lodge-model.js'
+permissions:
+  contents: read
+concurrency:
+  group: bake-lodge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install CPU ray tracing and lossless texture encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libembree-dev libwebp-dev
+      - name: Trace the static lodge and validate the lightmap
+        run: node tools/lodge-bake/bake.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lodge-lighting
+          path: artifacts/lodge-bake/lighting.bin
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lodge-lighting-report
+          path: artifacts/lodge-bake/summary.json
