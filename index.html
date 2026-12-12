@@ -120,7 +120,7 @@
     <button class="camp-primary" id="start" title="Start with three chances">Begin descent <svg aria-hidden="true"><use href="#l-arrow"/></svg></button>
     <div class="camp-routes">
      <button id="zen" title="No crashes. Take your time."><svg aria-hidden="true"><use href="#l-zen"/></svg><span>Zen<span class="extra"> descent</span></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
-     <button id="park" title="Kickers, rails and medals"><svg aria-hidden="true"><use href="#l-tricks"/></svg><span>Tricks<span class="extra"> course</span></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
+     <button id="park" title="Find your flow. Build your own line."><svg aria-hidden="true"><use href="#l-tricks"/></svg><span>Tricks<span class="extra"> course</span></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
      <button id="daily"><svg aria-hidden="true"><use href="#l-calendar"/></svg><span>Daily mountain<small id="daily-best"></small></span><time id="daily-date"></time><svg aria-hidden="true"><use href="#l-next"/></svg></button>
     </div>
     <div class="camp-help">
@@ -139,18 +139,32 @@
    <div class="hud-panel distance-panel"><div class="eyebrow"><span class="dot"></span> <span class="eyebrow-word">DESCENT</span> <span id="mode-label">ENDLESS</span></div><div class="distance-value"><span id="distance" data-meters="0">0</span><small>m</small></div><div class="hud-sub" id="region">Whispering Pines</div>
     <div class="resolve" role="group" aria-label="Riding chances"><div class="resolve-row"><span id="resolve-meter" aria-hidden="true"><span class="resolve-pip"></span><span class="resolve-pip"></span><span class="resolve-pip"></span></span><span id="resolve-label"><span id="resolve-count">3 chances</span><span id="resolve-next"></span></span></div><div class="resolve-track" aria-hidden="true"><span id="resolve-progress"></span></div></div>
    </div>
-   <div class="hud-panel weather-panel"><svg><use href="#i-sun"/></svg><div><strong id="weather-label">Golden morning</strong><small id="surface-label">Fresh powder</small></div></div>
+   <div id="weather-panel" class="hud-panel weather-panel"><svg><use href="#i-sun"/></svg><div><strong id="weather-label">Golden morning</strong><small id="surface-label">Fresh powder</small></div></div>
+   <div id="park-guide" class="hud-panel park-guide" hidden aria-label="Tricks course guide">
+    <div id="park-chapter" class="park-chapter">01 / WARM-UP</div>
+    <div class="park-feature-row"><strong id="park-feature">First kicker</strong><span id="park-feature-distance">150 m</span></div>
+    <small id="park-feature-hint">Ride the ramp · jump at the lip</small>
+    <div class="park-medal-row"><svg aria-hidden="true"><use href="#i-medal-gold"/></svg><span id="park-medal">3,500 to Bronze</span></div>
+    <div class="park-medal-track" aria-hidden="true"><i id="park-medal-progress"></i></div>
+   </div>
    <div class="bottom-hud">
     <div class="hud-panel speed-panel"><div class="eyebrow">VELOCITY</div><div class="hud-value"><strong id="speed">0</strong><span> km/h</span></div><div class="speed-meter"><i id="speed-bar"></i></div></div>
     <div class="hud-stack">
+     <div id="trick-card" class="trick-card" hidden>
+      <div class="trick-card-top"><span id="trick-phase">IN THE AIR</span><span id="trick-points">0 pending</span></div>
+      <strong id="trick-name">Find your flow</strong><small id="trick-detail">Release the turn to line up the landing</small>
+      <div id="rail-balance" class="rail-balance" role="meter" aria-label="Rail balance; keep the marker in the centre" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><span></span><i id="rail-balance-mark"></i></div>
+     </div>
+     <span id="trick-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
      <div id="toast" class="toast" role="status" aria-live="polite"></div>
      <button id="lodge-prompt" class="lodge-prompt" hidden><svg><use href="#i-cabin"/></svg><span>A warm cabin<strong>Step inside</strong></span><kbd>E</kbd></button>
      <div id="recovery-banner" class="recovery-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
      <div id="play-hint" class="play-hint" role="status" hidden>Make gentle turns. Brake before the trees. Your descent has begun.</div>
     </div>
-    <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div class="hud-value"><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small></div>
+    <div class="hud-panel score-panel"><div class="eyebrow">STYLE</div><div class="hud-value"><strong id="score">0</strong><span id="combo">×1.0</span></div><small>Keep a clean line</small><div id="chain-meter" class="chain-meter" hidden><div aria-hidden="true"><i id="chain-fill"></i></div><span id="chain-caption">Find your flow</span></div></div>
    </div>
-   <div class="keyboard-hint"><kbd>A</kbd><kbd>D</kbd> Carve <span>·</span> <kbd>W</kbd> Tuck <span>·</span> <kbd>S</kbd> Brake <span>·</span> <kbd>Space</kbd> Jump</div>
+   <div class="keyboard-hint descent-keys"><kbd>A</kbd><kbd>D</kbd> Carve <span>·</span> <kbd>W</kbd> Tuck <span>·</span> <kbd>S</kbd> Brake <span>·</span> <kbd>Space</kbd> Jump</div>
+   <div class="keyboard-hint park-keys"><kbd>A</kbd><kbd>D</kbd> Spin / balance <span>·</span> <kbd>W</kbd> Grab <span>·</span> <kbd>S</kbd> Flip <span>·</span> <kbd>Space</kbd> Pop</div>
    <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><svg class="stick-tuck"><use href="#i-tuck"/></svg><i></i><svg class="stick-brake"><use href="#i-brake"/></svg></div>
    <div class="touch-controls" aria-label="Touch controls">
     <div class="touch-steering" role="group" aria-label="Steering"><span class="touch-hint">CARVE OR DRAG</span><div><button data-touch="left" aria-label="Steer left"><svg><use href="#i-left"/></svg></button><button data-touch="right" aria-label="Steer right"><svg><use href="#i-right"/></svg></button></div></div>
@@ -160,11 +174,11 @@
 
   <section id="pause-panel" class="overlay" role="dialog" aria-modal="true" hidden aria-labelledby="pause-title">
    <div class="modal pause-modal"><i class="deco cocoa emblem" aria-hidden="true"></i>
-    <div class="modal-intro"><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p class="modal-note">The mountain isn't going anywhere.</p></div>
+    <div class="modal-intro"><p class="eyebrow">TAKE A MOMENT</p><h2 id="pause-title">Breathe<span>.</span></h2><p id="pause-note" class="modal-note">The mountain isn't going anywhere.</p></div>
     <div class="modal-actions">
      <button id="resume" class="primary"><span><strong>Keep riding</strong><small>Back to the snow</small></span><span class="round-arrow"><svg><use href="#i-play"/></svg></span></button>
      <button class="secondary" id="pause-photo"><svg><use href="#i-camera"/></svg><span>Photo studio<small>Capture the mountain</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
-     <button class="secondary" id="restart"><span>Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
+     <button class="secondary" id="restart"><span id="restart-label">Start a new run</span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
     </div>
     <div class="pause-links"><button class="text-button" id="pause-help">How to play</button><button class="text-button" id="end-run">End &amp; save run</button><button class="text-button" id="quit">Return to base camp</button></div>
    </div>
@@ -174,8 +188,14 @@
    <div class="modal result-modal"><i class="deco garland" aria-hidden="true"></i>
     <div class="modal-intro"><svg id="result-medal" class="result-medal" aria-hidden="true" hidden><use href="#b-medal-gold"/></svg><p class="eyebrow" id="record-label">DESCENT COMPLETE</p><h2 id="result-title">What a ride<span>.</span></h2><p class="modal-note" id="result-note">Every line leaves a story.</p></div>
     <div class="result-stats"><div><small>DISTANCE</small><strong id="result-distance">0 m</strong></div><div><small>STYLE</small><strong id="result-score">0</strong></div><div><small>TIME</small><strong id="result-time">0:00</strong></div><div><small>MARKERS</small><strong id="result-markers">0</strong></div><div><small>RECOVERIES</small><strong id="result-crashes">0</strong></div></div>
+    <section id="park-report" class="park-report" hidden aria-label="Your park line">
+     <div class="park-report-best"><span>BEST MOMENT</span><strong id="park-report-name">Your next line starts here</strong></div>
+     <dl><div><dt>CHAIN</dt><dd id="park-report-chain">×1</dd></div><div><dt>CLEAN</dt><dd id="park-report-landings">0</dd></div><div><dt>VARIETY</dt><dd id="park-report-variety">0</dd></div></dl>
+     <p id="park-report-advice"></p>
+     <details id="park-report-details"><summary id="park-report-goals">0 / 6 skills learned</summary><p id="park-report-records" class="park-records"></p><ul id="park-goals"></ul></details>
+    </section>
     <div class="modal-actions">
-     <button id="retry" class="primary"><span><strong>Ride again</strong><small>A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
+     <button id="retry" class="primary"><span><strong>Ride again</strong><small id="retry-note">A new line awaits</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
      <button class="secondary share-run" id="share-run"><svg><use href="#i-compass"/></svg><span>Share route<small>Copy a link to the same route</small></span><svg class="end-arrow"><use href="#i-arrow"/></svg></button>
      <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
      <button class="text-button" id="result-home">Return to base camp</button>
@@ -247,9 +267,9 @@
      <div><span><svg><use href="#i-park"/></svg></span><strong>Tricks course: ride a kicker to fly · jump on the lip for pop</strong></div>
      <div><span><svg><use href="#i-spin"/></svg></span><strong>Carve in the air to spin</strong></div>
      <div><span><svg><use href="#i-flip"/></svg></span><strong>Brake in the air to backflip · come round before you land</strong></div>
-     <div><span><svg><use href="#i-grab"/></svg></span><strong>Tuck in the air to grab</strong></div>
-     <div><span><svg><use href="#i-rail"/></svg></span><strong>Ride up the snow ramp to slide a rail</strong></div>
-     <div><span><svg><use href="#i-medal-gold"/></svg></span><strong>Land different tricks in a row to build your chain</strong></div>
+     <div><span><svg><use href="#i-grab"/></svg></span><strong>Tuck + left, right or neutral to choose a grab · release before landing</strong></div>
+     <div><span><svg><use href="#i-rail"/></svg></span><strong>Ride onto a rail · steer gently to balance · tuck for a styled slide · jump to exit</strong></div>
+     <div><span><svg><use href="#i-medal-gold"/></svg></span><strong>Link different clean tricks to build ×3 · watch the chain meter</strong></div>
     </div>
     <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On a touchscreen, push up to tuck, pull down to brake and tap to jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
     <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. A stumble slows you down and gives you a short protected recovery; the final chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Refuge cabins</strong> along the trail are open: warming up by the fire restores a chance.</p></div>
@@ -317,7 +337,7 @@
     </div>
    </aside>
   </section>
-  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.9.0 · WHISPERING PINES</span></footer>
+  <footer class="footer"><span>A QUIET PLACE TO PLAY. <span class="footer-divider">/</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">SOURCE</a></span><span class="version">BUILD 0.11.0 · WHISPERING PINES</span></footer>
   </div>
  </main>
  <noscript><div class="no-script"><h1>A little JavaScript is needed.</h1><p>Enable JavaScript in your browser to play Endless Slope. The mountain runs entirely on your device.</p></div></noscript>

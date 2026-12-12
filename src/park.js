@@ -4,6 +4,23 @@
 import {route,height,hash} from './world.js';
 
 export const PARK={start:46,first:150,spacing:108,count:12,finish:1500};
+export const CHAIN_WINDOW=11;
+export const PARK_CHAPTERS=Object.freeze([
+ Object.freeze({name:'Warm-up',index:0,start:0,end:440}),
+ Object.freeze({name:'Flow',index:1,start:440,end:870}),
+ Object.freeze({name:'Skyline',index:2,start:870,end:PARK.finish})
+]);
+export function parkChapter(z){return PARK_CHAPTERS.find(c=>z<c.end)||PARK_CHAPTERS[2]}
+export function grabName(gear,steer=0){return gear==='ski'?(steer<-.28?'Japan':steer>.28?'Tail grab':'Safety'):(steer<-.28?'Melon':steer>.28?'Tail grab':'Indy')}
+// Half turns can land forwards or switch. Releasing the controls gives the
+// rider a small spotting assist; a sideways landing is recoverable, not fatal.
+export function landingGrade({spin=0,flip=0,grabHeld=false,railSlip=false}){
+ const turn=Math.PI*2,part=((flip%turn)+turn)%turn,flipError=Math.min(part,turn-part),yawError=Math.abs(spin-Math.round(spin/Math.PI)*Math.PI);
+ if(flipError>1.05)return 'bail';
+ if(railSlip||grabHeld||yawError>.70||flipError>.56)return 'sketchy';
+ return yawError<.23&&flipError<.24?'stomped':'clean';
+}
+export function featureName(o){return o.type==='rail'?'Log rail':o.type==='kicker'?['Roller kicker','Tabletop kicker','Skyline kicker'][o.variant]:'Finish arch'}
 // The mountain falls about this much per metre. A feature is built for the grade of its own
 // stretch of trail, to the nearest of a few, so its snow, logs and trestles sit on the ground.
 export const GRADE=.164;
@@ -50,7 +67,7 @@ export function parkFeatures(seed){
   }
   return best;
  };
- const put=(type,z,offset,variant=0)=>{const s=seat(type,z,offset,variant);list.push({id:'park:'+serial++,type,x:s.x,z:s.z,y:s.y,scale:1,variant,rot:s.rot,radius:0,grade:s.grade,model:type==='gate'?'gate'+variant:type+variant+'g'+s.bucket})};
+ const put=(type,z,offset,variant=0)=>{const s=seat(type,z,offset,variant);list.push({id:'park:'+serial++,type,chapter:parkChapter(s.z).name,x:s.x,z:s.z,y:s.y,scale:1,variant,rot:s.rot,radius:0,grade:s.grade,model:type==='gate'?'gate'+variant:type+variant+'g'+s.bucket})};
  put('gate',PARK.start,0,0);
  for(let i=0;i<PARK.count;i++){
   const z=PARK.first+i*PARK.spacing+(hash(i,3,seed+501)-.5)*16,side=(hash(i,5,seed+501)-.5)*3.6,roll=hash(i,7,seed+501);
@@ -59,8 +76,8 @@ export function parkFeatures(seed){
   else if(i===PARK.count-1)put('kicker',z,side*.4,2);
   // Every third feature is a rail, so no stretch of the park is all one thing.
   else if(i%3===2)put('rail',z,side);
-  else if(roll<.34){put('kicker',z-32,side,0);put('kicker',z+24,side,1)}
-  else put('kicker',z,side,roll<.72?1:2);
+  else if(roll<.34){put('kicker',z-32,side,i<7?0:1);put('kicker',z+24,side,i<7?1:2)}
+  else put('kicker',z,side,i<3?0:i<7?1:2);
  }
  put('gate',PARK.finish,0,1);
  return list;
@@ -69,20 +86,21 @@ export function parkFeatures(seed){
 export function parkItems(index,seed,chunk=48){return parkFeatures(seed).filter(o=>Math.floor(o.z/chunk)===index)}
 
 // Points. Spins and flips grow faster than their count; a grab is worth more the longer it is held.
-export function trickPoints({spins=0,flips=0,grab=0,rail=0,air=0}){
+export function trickPoints({spins=0,onSpins=0,flips=0,grab=0,rail=0,air=0,railStyle='',railStyled=0}){
  let points=0,kinds=0;
- if(spins){points+=50*spins*(spins+3)/2;kinds++}
+ if(spins||onSpins){const turns=spins+onSpins;points+=50*turns*(turns+3)/2;kinds++}
  if(flips){points+=300*flips+100*flips*flips;kinds++}
  if(grab>=.3){points+=100+150*Math.min(grab,1.2);kinds++}
- if(rail>=2){points+=30+rail*8;kinds++}
+ if(rail>=2){points+=30+rail*8+(railStyle?Math.min(rail,railStyled)*3:0);kinds++}
  points+=Math.min(air,2.5)*40;
  return Math.round(points*(1+.25*Math.max(0,kinds-1)));
 }
-export function trickName({spins=0,flips=0,grab=0,rail=0}){
+export function trickName({spins=0,onSpins=0,flips=0,grab=0,rail=0,direction=0,grabName:grabLabel='',railStyle='',switch:fromSwitch=false}){
  const parts=[];
- if(rail>=2)parts.push('Rail slide');
- if(spins)parts.push(String(spins*180));
+ if(rail>=2&&onSpins)parts.push(String(onSpins*180)+' on');
+ if(rail>=2)parts.push(railStyle||'Rail slide');
+ if(spins)parts.push((direction?(direction>0?'Frontside ':'Backside '):'')+String(spins*180));
  if(flips)parts.push(flips>1?(flips===2?'Double':'Triple')+' backflip':'Backflip');
- if(grab>=.3)parts.push('Grab');
- return parts.join(' · ')||'Clean air';
+ if(grab>=.3)parts.push(grabLabel||'Grab');
+ return (fromSwitch&&parts.length?'Switch ':'')+(parts.join(' · ')||'Clean air');
 }

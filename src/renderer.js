@@ -1,6 +1,8 @@
 import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
 import {createModels} from './assets.js';
-import {createRiderParts,poseRider,IDENTITY3} from './rider.js';
+import {WILD_TYPES} from './alpine-wilds.js';
+import {mountainGuests,mountainTracks} from './mountain-life.js';
+import {createRiderParts,poseRider,poseLodgeGuest,IDENTITY3} from './rider.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
 import {lookAt,ortho,mul,norm,cross,dot,invert} from './math.js';
 import {weatherAt,TIME_OF_DAY,WEATHER} from './weather.js';
@@ -22,6 +24,21 @@ const QUALITY={
  high:{samples:2,multisample:4,shadow:2048,cascade:1536,tier:2,bloom:6,occlusion:10,shafts:12,particles:2200,snow:420,snowfall:720,track:1024,lod:25,vista:74},
  ultra:{samples:3,multisample:4,shadow:3072,cascade:2048,tier:3,bloom:6,occlusion:14,shafts:18,particles:4200,snow:660,snowfall:1100,track:1280,lod:34,vista:88}
 };
+// Move through real internal sample counts. Repeated severe frames must lower
+// the workload too; ignoring them leaves the slowest devices stuck forever.
+// An isolated stall decays away, while a recovery waits for sustained headroom.
+export function resolutionScale(pace,scale,samples,elapsed,eligible=true){
+ if(!eligible||!Number.isFinite(elapsed)||elapsed<=0){pace.slow=0;pace.steady=0;return scale}
+ const maximum=Math.max(1,Math.round(samples)),current=clamp(Math.round(maximum*scale),1,maximum);
+ pace.slow=clamp(pace.slow+(elapsed>100?15:elapsed>40?4:elapsed>21?1:-.5),0,90);
+ pace.steady=elapsed>19?0:pace.steady+elapsed/1000;
+ if(pace.slow>=45&&current>1){
+  pace.slow=0;pace.steady=0;pace.hold=Math.min(pace.hold*2,600);
+  return (current-1)/maximum;
+ }
+ if(pace.steady>pace.hold&&current<maximum){pace.steady=0;pace.slow=0;return (current+1)/maximum}
+ return scale;
+}
 const SPRITE=12,POWDER=0,FLAKE=1,GLINT=2,HALO=3;
 const wrap=(value,span)=>((value%span)+span)%span;
 
@@ -70,10 +87,10 @@ class Mesh{
  gl.bindVertexArray(null)}
  instances(data){let g=this.gl;this.n=data.length/8;g.bindBuffer(g.ARRAY_BUFFER,this.ins);g.bufferData(g.ARRAY_BUFFER,data,g.DYNAMIC_DRAW)}
  vertices(data){let g=this.gl;this.count=data.length/9;g.bindBuffer(g.ARRAY_BUFFER,this.buf);g.bufferData(g.ARRAY_BUFFER,data,g.DYNAMIC_DRAW)}
- draw(){if(!this.count||!this.n)return;const g=this.gl;g.bindVertexArray(this.vao);g.drawArraysInstanced(g.TRIANGLES,0,this.count,this.n)}
+ draw(first=0,count=this.count){if(!count||!this.n)return;const g=this.gl;g.bindVertexArray(this.vao);g.drawArraysInstanced(g.TRIANGLES,first,count,this.n)}
  dispose(){const g=this.gl;g.deleteVertexArray(this.vao);g.deleteBuffer(this.buf);g.deleteBuffer(this.ins)}
 }
-function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:0]}
+function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:o.type==='sapling'?.45:o.type==='fox'||o.type==='hare'?-1:0]}
 function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,internal,w,h,0,format,type,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
 // A directional shadow frustum that only ever moves in whole texels, so shadow
 // edges stay still while the camera glides.
@@ -101,7 +118,7 @@ export class Renderer{
   this.quality=QUALITY[options.quality]?options.quality:'high';
   this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
-  this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
+  this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);this.riderMeshes=new Map([...createRiderParts()].map(([key,verts])=>[key,new Mesh(g,verts)]));
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.cameraState=null;this.currentCamera=null;this.cameraMode=options.camera==='alpine'?'alpine':'classic';this.landscapeIndex=null;this.landscapeMesh=null;this.forestMesh=null;this.canvasWidth=0;this.canvasHeight=0;
   this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];
   this.emptyVAO=g.createVertexArray();
@@ -128,15 +145,17 @@ export class Renderer{
    this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.resize(true);
   }
  }
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
  // Hold the frame rate before the resolution: when frames run long, step the
  // internal resolution down, and probe back up only after a calm stretch.
  govern(dt,active){
-  const pace=this.pace,now=performance.now(),elapsed=now-pace.last;pace.last=now;
-  if(!active||!(dt>0)||this.photo||elapsed>250){pace.slow=0;return}
-  pace.slow=clamp(pace.slow+(elapsed>21?1:-.35),0,90);pace.steady=elapsed>19?0:pace.steady+elapsed/1000;
-  if(pace.slow>=45&&this.scale>.5){this.scale=Math.max(.5,this.scale-.12);pace.slow=0;pace.steady=0;pace.hold=Math.min(pace.hold*2,600);this.resize(true)}
-  else if(pace.steady>pace.hold&&this.scale<1){this.scale=Math.min(1,this.scale+.12);pace.steady=0;pace.slow=0;this.resize(true)}
+  const pace=this.pace,now=performance.now(),elapsed=now-pace.last;
+  const moving=active&&dt>0&&!this.photo&&!(typeof document!=='undefined'&&document.hidden);
+  const eligible=moving&&pace.active&&pace.last>0;pace.last=now;pace.active=moving;
+  const scale=resolutionScale(pace,this.scale,QUALITY[this.quality].samples,elapsed,eligible);
+  // Fractional scale nudges used to recreate every framebuffer without
+  // changing the rounded sample count. Each transition now reduces real work.
+  if(scale!==this.scale){this.scale=scale;this.resize(true)}
  }
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -207,12 +226,23 @@ export class Renderer{
     const front=o.type==='cabin'?2.25:0;
     this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
    }
-   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:o.model||o.type+o.variant;
+   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:WILD_TYPES[o.type]&&far?o.type+'LOD'+o.variant:(o.type==='rest'||o.type==='wayboard')&&far?o.type+'LOD'+o.variant:o.model||o.type+o.variant;
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
   }
   for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
   this.modelMeshes=new Map([...this.modelMeshes].sort(([a],[b])=>a<b?-1:a>b?1:0));
+ }
+ syncMountainGuests(run,camera){
+  const groups=new Map();
+  for(const o of mountainGuests(run,this.reduced)){
+   if(Math.abs(o.x-camera.lookX)>camera.halfWidth*2.8+12)continue;
+   const key='mountainGuest'+o.variant;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,0);
+  }
+  for(const [key,data] of groups){let m=this.guestMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.guestMeshes.set(key,m)}else m.instances(new Float32Array(data))}
+  for(const [key,m] of this.guestMeshes)if(!groups.has(key)){m.dispose();this.guestMeshes.delete(key)}
  }
  particlesStep(run,dt,active,events,weather){
   let cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
@@ -289,7 +319,7 @@ export class Renderer{
   this.govern(dt,active);this.resize(!!this.photo!==this.photoSized);
   const view=['alpine','classic'].includes(this.photo?.camera)?this.photo.camera:this.cameraMode;
   const camera=planCamera(this.cameraState,run,dt,this.w/this.h,this.photo,{view,reduced:this.reduced});
-  if(!this.photo)this.cameraState=camera;this.currentCamera=camera;this.syncWorld(run,camera);this.trackAtlas.update(run);
+  if(!this.photo)this.cameraState=camera;this.currentCamera=camera;this.syncWorld(run,camera);this.syncMountainGuests(run,camera);this.trackAtlas.update(run,mountainTracks(run,this.reduced));
   const condition=key=>this.photo?.[key]&&this.photo[key]!=='inherit'?this.photo[key]:this[key];
   const weather=weatherAt(run.z,run.seed,this.atmosphere,{timeOfDay:condition('timeOfDay'),weather:condition('weather')}),light=illumination(weather),sun=light.sun;
   const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0,exposure=light.exposure*Math.pow(2,this.photo?.exposure||0);
@@ -313,6 +343,7 @@ export class Renderer{
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
+   for(const m of this.guestMeshes.values())m.draw();
    for(const part of pose){g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);this.riderMeshes.get(part.key).draw()}
   };
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
@@ -383,6 +414,8 @@ export class Renderer{
   skyUniforms(u);
   g.uniformMatrix4fv(u.uLightVP0,false,near.matrix);g.uniformMatrix4fv(u.uLightVP1,false,far.matrix);g.uniform2f(u.uNormalOffset,texel[0]*1.7,texel[1]*1.7);
   g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uViewDir,forward);g.uniform1f(u.uOrtho,alpine?0:1);g.uniform3fv(u.uAmbient,light.ambient);g.uniform3fv(u.uBounce,light.bounce);
+  // Reset all scene-specific state, even when a frame reuses the same program.
+  g.uniform1f(u.uMountain,f.room?0:1);g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
   g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.5/near.span,.004,.03),near.depth*f.penumbra/near.span);
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);

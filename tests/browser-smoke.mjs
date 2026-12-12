@@ -11,6 +11,46 @@ const errors=[],responses=[];
 let browser;
 const state=page=>page.locator('body').getAttribute('data-state');
 const meters=page=>page.locator('#distance').getAttribute('data-meters').then(Number);
+// SwiftShader can take seconds per Alpine frame. The game caps its simulation
+// step, so wall-clock time to ride a few metres varies with the CI runner.
+// Give a moving descent more time without allowing a frozen game to pass.
+async function waitForDescentDistance(page,target,label){
+ const began=Date.now(),deadline=began+360000;
+ let distance=0;
+ while(distance<=target){
+  const remaining=deadline-Date.now();
+  assert.ok(remaining>0,`${label}: did not reach ${target} m in six minutes (last distance ${distance} m)`);
+  let handle;
+  try{
+   handle=await page.waitForFunction(previous=>{
+    const {ready,state}=document.body.dataset,meters=Number(document.querySelector('#distance').dataset.meters);
+    return ready!=='true'||state!=='playing'||!Number.isFinite(meters)||meters>previous?{ready,state,meters}:false;
+   },distance,{polling:250,timeout:Math.min(90000,remaining)});
+  }catch(error){throw new Error(`${label}: no observed progress beyond ${distance} m toward ${target} m`,{cause:error})}
+  let sample;
+  try{sample=await handle.jsonValue()}finally{await handle.dispose()}
+  assert.equal(sample.ready,'true',`${label}: graphics startup/rendering failed`);
+  assert.equal(sample.state,'playing',`${label}: descent left playing state at ${sample.meters} m`);
+  assert.ok(Number.isFinite(sample.meters)&&sample.meters>distance,`${label}: invalid distance ${sample.meters}`);
+  distance=sample.meters;
+ }
+ console.log(`${label}: reached ${distance.toFixed(2)} m in ${Math.round((Date.now()-began)/1000)} s`);
+}
+// Continuous high-tier SwiftShader frames can starve Chromium's screenshot
+// compositor. Pause only the test's animation-frame delivery while capturing
+// the already presented production frame; resume immediately afterwards. This
+// neither changes rendering quality nor advances/replaces simulation state.
+async function capture(page,options){
+ await page.evaluate(()=>new Promise(resolve=>{
+  const frames=window.__slopeCaptureFrames;
+  frames?.resume();
+  // A changed panel can precede the matching WebGL frame on a slow runner.
+  // Let that state render before freezing animation delivery for capture.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{frames?.pause();resolve()}));
+ }));
+ try{return await page.screenshot({...options,animations:'disabled'})}
+ finally{await page.evaluate(()=>window.__slopeCaptureFrames?.resume())}
+}
 async function ready(page){
  await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready));
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
@@ -22,6 +62,18 @@ function monitor(page){
 }
 async function settings(context,corrupt=false){
  await context.addInitScript(bad=>{
+  const request=window.requestAnimationFrame.bind(window),pending=new Map();
+  let paused=false;
+  window.requestAnimationFrame=callback=>{
+   const id=request(time=>{if(paused)pending.set(id,callback);else callback(time)});
+   return id;
+  };
+  const cancel=window.cancelAnimationFrame.bind(window);
+  window.cancelAnimationFrame=id=>{pending.delete(id);cancel(id)};
+  window.__slopeCaptureFrames={
+   pause(){paused=true},
+   resume(){paused=false;const callbacks=[...pending.values()];pending.clear();for(const callback of callbacks)request(callback)}
+  };
   if(sessionStorage.getItem('slope-test-initialized'))return;
   localStorage.setItem('endless-slope.settings',JSON.stringify({quality:'low',audio:false,fx:true,reduced:true,gear:'board'}));
   if(bad){localStorage.setItem('endless-slope.daily','"broken old storage"');localStorage.setItem('endless-slope.best','"Infinity"')}
@@ -66,7 +118,7 @@ try{
  assert.equal(await state(page),'home');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'classic','Existing settings without a camera choice must adopt Classic');
  assert.equal(await page.locator('#home-best').textContent(),'—','Invalid old records must recover');
- await page.screenshot({path:'artifacts/home.png'});
+ await capture(page,{path:'artifacts/home.png'});
  await page.locator('#help').click();assert.equal(await state(page),'help');
  await page.locator('#done-help').focus();await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'close-help','Help keyboard focus must wrap');
@@ -74,6 +126,8 @@ try{
  await page.locator('[data-gear="ski"]').click();assert.equal(await page.locator('[data-gear="ski"]').getAttribute('aria-pressed'),'true');
  await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
  assert.equal(await state(page),'playing');
+ assert.equal(await page.locator('.descent-keys').isVisible(),true,'Zen shows the descent keyboard guide');
+ assert.equal(await page.locator('.park-keys').isVisible(),false,'Park keys must not overlap the descent guide');
  const initialX=Number(await page.locator('#world').getAttribute('data-x'));
  await page.keyboard.down('KeyD');
  await page.waitForFunction(x=>Number(document.querySelector('#world').dataset.x)>x+1.5,initialX);
@@ -86,7 +140,7 @@ try{
  await page.waitForFunction(s=>Number(document.querySelector('#speed').textContent)<s-3,speed);
  await page.keyboard.up('KeyS');
  console.log('Desktop steering, jumping, braking and control guide passed.');
- await page.screenshot({path:'artifacts/descent.png'});
+ await capture(page,{path:'artifacts/descent.png'});
  await page.keyboard.press('KeyH');assert.equal(await state(page),'help');
  await page.keyboard.press('Escape');assert.equal(await state(page),'paused');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'resume','Help from gameplay should return focus to Resume');
@@ -106,13 +160,13 @@ try{
  await page.locator('#camera').selectOption('alpine');await page.locator('#quality').selectOption('high');await page.locator('#fx').check({force:true});await page.locator('#reduced').uncheck({force:true});
  await page.locator('#time-of-day').selectOption('golden');await page.locator('#weather').selectOption('flurries');
  await page.locator('#lens').focus();await page.keyboard.press('End');assert.equal(await page.locator('#lens-value').textContent(),'100%');await page.locator('#done-settings').click();
- await page.screenshot({path:'artifacts/home-high.png'});
- await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
- await page.screenshot({path:'artifacts/descent-high.png'});
+ await capture(page,{path:'artifacts/home-high.png'});
+ await page.locator('#zen').click();await waitForDescentDistance(page,8,'High-quality Alpine descent');
+ await capture(page,{path:'artifacts/descent-high.png'});
  await page.locator('#photo').click();assert.equal(await state(page),'photo');
  const photoDistance=await meters(page);
  await page.locator('#photo-atmosphere').selectOption('4');await page.locator('#photo-exposure').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
- await page.screenshot({path:'artifacts/photo-studio.png'});
+ await capture(page,{path:'artifacts/photo-studio.png'});
  const photo=await photograph(page,'artifacts/postcard.png');
  assert.deepEqual([photo.width,photo.height],[1000,650]);assert.ok(photo.range>35,'Photograph needs rendered detail');assert.equal(await meters(page),photoDistance);
  await page.locator('#photo-reset').click();await page.locator('#photo-time-of-day').selectOption('day');await page.locator('#photo-weather').selectOption('clear');
@@ -133,7 +187,7 @@ try{
  await page.locator('#photo-weather').selectOption('snow');
  const snowyNight=await photograph(page,'artifacts/moonlit-snow.png');
  assert.notDeepEqual(snowyNight.png,night.png,'Frozen Photo Studio must render newly selected snowfall');
- await page.screenshot({path:'artifacts/moonlit-studio.png'});
+ await capture(page,{path:'artifacts/moonlit-studio.png'});
  await page.locator('#photo-time-of-day').selectOption('blue');await photograph(page,'artifacts/blue-hour-snow.png');
  assert.equal(await meters(page),photoDistance,'Changing conditions in Photo Studio must not advance the run');
  await page.setViewportSize({width:900,height:600});await page.waitForFunction(()=>document.querySelector('#world').width===900);
@@ -145,8 +199,8 @@ try{
  await page.locator('#done-settings').click();await page.reload({waitUntil:'domcontentloaded'});await ready(page);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).camera),'alpine','Alpine camera must persist across a reload');
  assert.equal(await page.locator('body').getAttribute('data-time-of-day'),'night');assert.equal(await page.locator('body').getAttribute('data-weather'),'snow');
- await page.locator('#zen').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>8);
- assert.match(await page.locator('#weather-label').textContent(),/moonlit/i);await page.screenshot({path:'artifacts/moonlit-descent.png'});
+ await page.locator('#zen').click();await waitForDescentDistance(page,8,'High-quality moonlit descent');
+ assert.match(await page.locator('#weather-label').textContent(),/moonlit/i);await capture(page,{path:'artifacts/moonlit-descent.png'});
  await page.keyboard.press('Escape');await page.locator('#quit').click();
  await page.locator('#settings').click();await page.locator('#quality').selectOption('low');await page.locator('#time-of-day').selectOption('auto');await page.locator('#weather').selectOption('auto');await page.locator('#done-settings').click();
  console.log('Preferences, both cameras, frozen photo restoration, day/night/snow, lens controls, photo export and resize passed.',{daylight:daylight.mean,night:night.mean});
@@ -154,7 +208,7 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('#world').dataset.crashes)>=1);
  await page.keyboard.up('KeyD');assert.equal(await state(page),'playing','The first collision must keep the descent alive');
  assert.equal(await page.locator('#world').getAttribute('data-lives'),'2');assert.equal(await page.locator('#recovery-banner').isVisible(),true);
- assert.equal(await page.locator('.resolve-pip.spent').count(),1);await page.screenshot({path:'artifacts/stumble-recovery.png'});
+ assert.equal(await page.locator('.resolve-pip.spent').count(),1);await capture(page,{path:'artifacts/stumble-recovery.png'});
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await page.locator('#result-crashes').textContent(),'1');await page.locator('#result-home').click();
  await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>3);
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
@@ -198,11 +252,11 @@ try{
  assert.equal(await page.evaluate(()=>document.activeElement.id),'world','Stepping inside enables walking');
  assert.ok(await page.locator('#walk-hud').isVisible());
  await page.keyboard.press('q');
- await page.screenshot({path:'artifacts/lodge-cutaway.png'});
+ await capture(page,{path:'artifacts/lodge-cutaway.png'});
  await page.keyboard.press('q');
  await page.keyboard.press('Escape');
  assert.ok(await page.locator('#lodge-warm').isVisible());
- await page.waitForTimeout(300);await page.screenshot({path:'artifacts/lodge.png'});
+ await page.waitForTimeout(300);await capture(page,{path:'artifacts/lodge.png'});
  await page.locator('#lodge-warm').click();assert.equal(await page.locator('#lodge-warm').isDisabled(),true);
  assert.match(await page.locator('#lodge-status').textContent(),/toasty/i);
  await page.locator('#lodge-cat').click();assert.match(await page.locator('#lodge-status').textContent(),/purr/i);
@@ -235,6 +289,8 @@ try{
   await settings(parkContext);const park=await parkContext.newPage();park.setDefaultTimeout(90000);monitor(park);
   await park.goto(url+'?seed=7',{waitUntil:'domcontentloaded'});await ready(park);
   await park.locator('#park').click();assert.equal(await state(park),'playing');
+  assert.equal(await park.locator('.park-keys').isVisible(),true,'Park shows the trick keyboard guide');
+  assert.equal(await park.locator('.descent-keys').isVisible(),false,'Descent keys must not overlap the trick guide');
   assert.equal(await park.locator('#mode-label').textContent(),'PARK');assert.match(await park.locator('#resolve-next').textContent(),/^Chain ×1$/);
   assert.equal(await park.locator('#region').textContent(),'to the finish');assert.equal(await park.locator('#resolve-meter').isVisible(),false);
   // Ride straight at the first kicker: the trail is clear to it, and its lip sends the rider up.
@@ -248,7 +304,7 @@ try{
   }
   await park.keyboard.up('KeyA');await park.keyboard.up('KeyD');
   assert.ok(flown>1.2,'The first kicker launches the rider (highest air '+flown.toFixed(2)+' m)');
-  await park.screenshot({path:'artifacts/park-descent.png'});
+  await capture(park,{path:'artifacts/park-descent.png'});
   await park.keyboard.press('Escape');await park.locator('#end-run').click();assert.equal(await state(park),'results');
   assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['SCORE','BEST TRICK','TIME','TRICKS','BAILS']);
   await park.locator('#result-home').click();await park.locator('#start').click();await park.keyboard.press('Escape');await park.locator('#end-run').click();
@@ -261,7 +317,7 @@ try{
  await settings(mobile);const phone=await mobile.newPage();phone.setDefaultTimeout(90000);monitor(phone);
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
- await phone.screenshot({path:'artifacts/mobile-menu.png'});
+ await capture(phone,{path:'artifacts/mobile-menu.png'});
  await phone.locator('#zen').tap();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  // A phone rides by gesture: no buttons on the snow, only a small compass under the thumb while it is down.
  const cdp=await mobile.newCDPSession(phone);
@@ -290,7 +346,7 @@ try{
  await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)===0);
  await phone.touchscreen.tap(thumb.x,thumb.y);await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
  assert.equal(await stick(),'hidden');
- await phone.screenshot({path:'artifacts/mobile-descent-gestures.png'});
+ await capture(phone,{path:'artifacts/mobile-descent-gestures.png'});
  // Buttons remain a preference.
  await reveal();await phone.locator('#settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
  await phone.locator('#done-settings').click();await phone.locator('#resume').click();
@@ -305,7 +361,7 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  assert.equal(await phone.locator('.touch-controls .held').count(),0);
  await phone.locator('[data-touch="jump"]').tap();await phone.waitForFunction(()=>Number(document.querySelector('#world').dataset.air)>.1);
- await phone.screenshot({path:'artifacts/mobile-descent.png'});
+ await capture(phone,{path:'artifacts/mobile-descent.png'});
  // Interruption clears an active pointer; returning to play cannot leave it held.
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...right,id:1},{x:60,y:20,id:9}]});
  await phone.locator('#pause').click();assert.equal(await state(phone),'paused');
@@ -316,22 +372,22 @@ try{
   await phone.setViewportSize(viewport);await phone.waitForFunction(w=>document.querySelector('#world').width===w,viewport.width);
   await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Menu cannot scroll horizontally');
-  await phone.screenshot({path:'artifacts/menu-'+viewport.width+'x'+viewport.height+'.png'});
+  await capture(phone,{path:'artifacts/menu-'+viewport.width+'x'+viewport.height+'.png'});
   await phone.locator('#settings').click();
   for(const selector of ['#quality','#camera','#time-of-day','#weather','#lens','#done-settings'])await targetInView(phone,selector,true);
   await phone.locator('#time-of-day').selectOption('night');await phone.locator('#weather').selectOption('snow');
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Preferences cannot scroll horizontally');
-  await phone.locator('#time-of-day').scrollIntoViewIfNeeded();await phone.screenshot({path:'artifacts/settings-'+viewport.width+'x'+viewport.height+'.png'});
+  await phone.locator('#time-of-day').scrollIntoViewIfNeeded();await capture(phone,{path:'artifacts/settings-'+viewport.width+'x'+viewport.height+'.png'});
   await phone.locator('#done-settings').click();
   await phone.locator('#zen').click();await phone.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
   await reveal();await targetInView(phone,'#pause');
   for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]'])await targetInView(phone,selector);
-  await phone.screenshot({path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
+  await capture(phone,{path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
   await reveal();await phone.locator('#photo').click();assert.equal(await state(phone),'photo');
   for(const selector of ['#photo-camera','#photo-time-of-day','#photo-weather','#photo-atmosphere','#photo-lens','#photo-save'])await targetInView(phone,selector,true);
   await phone.locator('#photo-time-of-day').selectOption('blue');await phone.locator('#photo-time-of-day').scrollIntoViewIfNeeded();
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Photo tools cannot scroll horizontally');
-  await phone.screenshot({path:'artifacts/studio-'+viewport.width+'x'+viewport.height+'.png'});
+  await capture(phone,{path:'artifacts/studio-'+viewport.width+'x'+viewport.height+'.png'});
   await phone.locator('#photo-exit').click();await phone.locator('#quit').click();
  }
  await mobile.close();
