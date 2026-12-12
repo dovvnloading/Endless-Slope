@@ -65,7 +65,13 @@ class Workshop{
  }
  mesh(s,m){
   const data=s.data||s;
-  for(let i=0;i<data.length;i+=9)this.vertex(data[i],data[i+1],data[i+2],data[i+3],data[i+4],data[i+5],[data[i+6],data[i+7],data[i+8]],m);
+  // The poles of each sphere and the centres of lathed caps collapse
+  // one edge of a quad. Discard the zero-area half before uploading it.
+  const same=(a,b)=>Math.abs(data[a]-data[b])<1e-7&&Math.abs(data[a+1]-data[b+1])<1e-7&&Math.abs(data[a+2]-data[b+2])<1e-7;
+  for(let j=0;j<data.length;j+=27){
+   if(same(j,j+9)||same(j+9,j+18)||same(j+18,j))continue;
+   for(let i=j;i<j+27;i+=9)this.vertex(data[i],data[i+1],data[i+2],data[i+3],data[i+4],data[i+5],[data[i+6],data[i+7],data[i+8]],m);
+  }
  }
  ball(p,r,t,m=0,n=10,warp){
   this.mesh(new Sculpt().ball(p,r,t,{around:n,up:Math.max(4,Math.floor(n*.61)),warp}),m);

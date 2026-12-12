@@ -12,7 +12,6 @@
  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
  <link rel="manifest" href="./manifest.webmanifest">
- <link rel="preload" as="image" href="./assets/lodge/overview.webp">
  <link rel="preload" as="font" href="./assets/lodge/cinzel.woff2" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="./styles.css">
 </head>
@@ -89,7 +88,7 @@
  </svg>
  <main id="game" aria-label="Endless Slope">
   <canvas id="world" tabindex="0" aria-label="Alpine ski slope" aria-describedby="game-instructions">Your browser needs WebGL 2 to render the mountain.</canvas>
-  <p id="game-instructions" class="visually-hidden">Move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag across the snow to steer, push up to tuck, pull down to brake and tap to jump; on-screen buttons can be turned on in Preferences.</p>
+  <p id="game-instructions" class="visually-hidden">Walk in the lodge with WASD or arrows, or tap a spot on the floor. Drag to look around. Press E to interact, Q for the cutaway and Escape for the menu. On the mountain, move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag across the snow to steer, push up to tuck, pull down to brake and tap to jump. On-screen buttons can be turned on in Preferences.</p>
   <div class="atmosphere" aria-hidden="true"></div>
   <div id="ui" class="ui">
   <header class="topbar">
@@ -272,7 +271,7 @@
      <div><span><svg><use href="#i-medal-gold"/></svg></span><strong>Link different clean tricks to build ×3 · watch the chain meter</strong></div>
     </div>
     <div class="help-platforms"><div class="help-pointer"><strong>Touch &amp; mouse</strong><p>Drag across the snow to steer. On a touchscreen, push up to tuck, pull down to brake and tap to jump.</p></div><div><strong>Controller</strong><p>Left stick to steer. Left trigger to brake, right trigger to tuck, and the bottom face button to jump.</p></div></div>
-    <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. A stumble slows you down and gives you a short protected recovery; the final chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Refuge cabins</strong> along the trail are open: warming up by the fire restores a chance.</p></div>
+    <div class="help-field-note"><svg><use href="#i-compass"/></svg><p>Follow trail markers for bonus points. Endless and Daily begin with <strong>three chances</strong>. After a stumble you get a moment to recover. Losing the last chance ends your run. Ride <strong>300 m without a hit</strong> to regain a chance. Zen gives you all the room you need. <strong>Inside a refuge</strong>, walk with WASD or the arrows. Press E at the fire to restore a chance. You can also tap the fireplace to walk over and warm up. Drag to look around, press Q for a cutaway or Esc for the menu.</p></div>
     <p class="help-daily">Choose your mountain view, light, weather, and lens character in Preferences. The Daily mountain keeps the same route until midnight UTC. Your best runs stay on this device.</p>
     </div>
     <button class="primary" id="done-help"><span><strong>Ready to ride</strong><small>Back to your descent</small></span><span class="round-arrow"><svg><use href="#i-arrow"/></svg></span></button>
@@ -303,7 +302,7 @@
      <button id="lodge-gear"><svg aria-hidden="true"><use href="#l-ski"/></svg><span><strong>Take skis</strong><small>Your gear is by the door</small></span><svg aria-hidden="true"><use href="#l-next"/></svg></button>
     </div>
     <p id="lodge-status" role="status" aria-live="polite"></p>
-    <button class="camp-primary" id="lodge-leave">Head back out <svg aria-hidden="true"><use href="#l-arrow"/></svg></button>
+    <button class="camp-primary" id="lodge-leave"><strong>Head back out</strong> <svg aria-hidden="true"><use href="#l-arrow"/></svg></button>
    </div>
    <button class="camp-view" id="refuge-view"><svg aria-hidden="true"><use href="#l-cabin"/></svg><span>Walk around</span></button>
   </section>

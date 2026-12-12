@@ -76,6 +76,17 @@ test('cutaway and moving camera agree with world-space taps, even at a wall',()=
  }
 });
 
+test('the menu portrait includes the whole rider on a phone',()=>{
+ const player=walker();
+ for(const [w,h] of [[360,840],[390,844],[430,932],[768,1024]]){
+  const camera=lodgeCamera(w,h,{player,walking:false});
+  for(const dx of [-.42,.42])for(const y of [0,1.9]){
+   const [u,v]=projectPoint(camera,[player.x+dx,y,player.z]);
+   assert.ok(u>0&&u<1&&v>0&&v<1,'visible in '+w+'×'+h);
+  }
+ }
+});
+
 test('structural meshes, doors, material attributes and dynamic props are valid',()=>{
  const {parts,lights,halos}=createLodge();
  for(const key of ['interior','ground','front','roof','cat','ski','board']){

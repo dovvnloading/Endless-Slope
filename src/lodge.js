@@ -151,7 +151,12 @@ export function lodgeCamera(width,height,room){
   const head=1.08+.19*lift,lead=Math.min(1.07,distance*.31);
   eye=[p.x+sx*distance,Math.min(3.026,Math.max(1.95+lift,head+distance*Math.tan(pitch))),p.z+sz*distance];
   aim=[p.x-sx*lead,head-.25*lift,p.z-sz*lead];
-  if(menu){eye=[.04,2.32,4.26];aim=[0,1.26,-.52]}
+  if(menu){
+   // Move the lens towards the rider on phones. A small counter-pan
+   // keeps the hearth and the far side of the cat bed in the frame.
+   const portrait=clamp((.83-aspect)/.36,0,1);
+   eye=[.04-portrait,2.32,4.26+.16*portrait];aim=[-.414*portrait,1.26,-.52];
+  }
   fov=clamp((menu?1.045:.98)*Math.pow(1.68/aspect,.26),.84,1.46);
  }
  const projection=perspective(fov,aspect,.043,125);

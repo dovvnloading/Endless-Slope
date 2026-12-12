@@ -62,6 +62,9 @@ try{
     });
     const report={inRoom:inRoom(),fire:lit(),width:png.width,height:png.height,contrast:hi-lo,fingerprint:hash>>>0,error,lost,shellVertices:renderer.lodge.parts.interior.count,focusPoints,png:png.toDataURL('image/png').split(',')[1]};
     if(spec.name==='cabin-night-desktop'){
+     renderer.renderRoom({...visit,walking:true,overhead:true},0);
+     report.cutaway=canvas.toDataURL('image/png').split(',')[1];
+     report.cutawayError=g.getError();
      const run=new Run(1234,'board','zen');run.z=80;run.x=route(run.z,1234);run.world.ensure(run.z);
      renderer.render(run,0,false);
      report.downhillError=g.getError();
@@ -75,7 +78,7 @@ try{
     }
     return report;
    },spec);
-   const {png,...summary}=result;summary.name=spec.name;summaries.push(summary);
+   const {png,cutaway,...summary}=result;summary.name=spec.name;summaries.push(summary);
    await writeFile('artifacts/'+spec.name+'.png',Buffer.from(png,'base64'));
    assert.equal(result.error,0,spec.name+' WebGL error');
    assert.equal(result.lost,false,spec.name+' WebGL context lost');
@@ -85,6 +88,8 @@ try{
    assert.ok(result.contrast>35,spec.name+' must not be a blank frame');
    assert.ok(result.shellVertices>0&&result.shellVertices<400000,spec.name+' mesh budget');
    if(spec.name==='cabin-night-desktop'){
+    assert.equal(result.cutawayError,0,'the cutaway renders cleanly');
+    await writeFile('artifacts/cabin-cutaway.png',Buffer.from(cutaway,'base64'));
     assert.equal(result.downhillError,0,'leaving the room restores downhill rendering');
     assert.equal(result.roomExposureAfterExit,0);assert.equal(result.roomMaterialAfterExit,0);
     assert.equal(result.mountainAfterExit,1,'mountain material active on descent');
