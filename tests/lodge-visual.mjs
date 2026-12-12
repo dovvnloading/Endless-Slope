@@ -190,12 +190,15 @@ try{
     await document.fonts.ready;
    },{png,width:spec.width,height:spec.height});
    await page.screenshot({path:'artifacts/'+spec.name+'-home.png',animations:'disabled'});
-   for(const rider of ['male','female']){
-    const clear=await page.locator('[data-rider="'+rider+'"]').evaluate(button=>{
+   for(const [rider,name] of [['male','Finn'],['female','Mira']]){
+    const choice=page.getByRole('button',{name,exact:true});
+    assert.equal(await choice.getAttribute('data-rider'),rider);
+    assert.equal(await choice.textContent(),name);
+    const clear=await choice.evaluate(button=>{
      const rect=button.getBoundingClientRect();
      return rect.width>=40&&rect.height>=40&&button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
     });
-    assert.ok(clear,spec.name+' '+rider+' rider selectable');
+    assert.ok(clear,spec.name+' '+name+' selectable');
    }
    assert.ok(result.focusPoints.every(([x,y])=>x>0&&x<spec.width&&y>0&&y<spec.height),spec.name+' hearth, cat and companion in frame');
    const titleTop=await page.locator('#home-title').evaluate(el=>el.getBoundingClientRect().top);

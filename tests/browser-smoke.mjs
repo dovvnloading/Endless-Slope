@@ -121,7 +121,7 @@ try{
  await capture(page,{path:'artifacts/home.png'});
  const chosen=page=>page.locator('[data-rider][aria-pressed=true]').getAttribute('data-rider');
  assert.equal(await chosen(page),'male','Existing saves keep their original rider');
- await page.locator('[data-rider=female]').click();
+ await page.getByRole('button',{name:'Mira',exact:true}).click();
  assert.equal(await chosen(page),'female');
  assert.equal(await page.locator('[data-gear=board]').getAttribute('aria-pressed'),'true');
  await capture(page,{path:'artifacts/home-female.png'});
@@ -336,9 +336,9 @@ try{
  await phone.goto(url+'?seed=1234',{waitUntil:'domcontentloaded'});await ready(phone);
  await targetInView(phone,'#start',true);await targetInView(phone,'#daily',true);await targetInView(phone,'#help',true);await phone.locator('#home').evaluate(e=>e.scrollTop=0);
  await capture(phone,{path:'artifacts/mobile-menu.png'});
- await phone.locator('[data-rider=female]').tap();
+ await phone.getByRole('button',{name:'Mira',exact:true}).tap();
  assert.equal(await chosen(phone),'female');
- await phone.locator('[data-rider=male]').tap();
+ await phone.getByRole('button',{name:'Finn',exact:true}).tap();
  assert.equal(await chosen(phone),'male');
  await phone.locator('#camp-view').tap();
  await phone.locator('#walk-view').tap();

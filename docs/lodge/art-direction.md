@@ -1,8 +1,8 @@
 # Whispering Pines
 
-![The rider wearing a knitted cap, raised goggles and a quilted parka beside the hearth](../readme/rider.png)
+![Finn wearing a knitted cap, raised goggles and a quilted red parka beside the hearth](../readme/rider.png)
 
-![Rider in a teal parka with chestnut braids and a patterned knit hat](../readme/female-rider.png)
+![Mira in a teal parka with chestnut braids and a patterned knit hat](../readme/female-rider.png)
 
 The [entrance view](../readme/lodge.png), [cutaway](../readme/lodge-cutaway.png) and both rider portraits above are unedited WebGL frames from the [game's visual review](../../tests/lodge-visual.mjs).
 

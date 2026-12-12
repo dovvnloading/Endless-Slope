@@ -12,7 +12,7 @@ and stop in at a cabin when you need to warm up.
 
 No account · no install · no runtime libraries · plays offline
 
-<img src="docs/readme/lodge.png" width="800" alt="Two riders and a sleeping tabby by the fire at base camp">
+<img src="docs/readme/lodge.png" width="800" alt="Mira and Finn with a sleeping tabby by the fire at base camp">
 
 <sub>The warmest spot in the lodge belongs to the cat.</sub>
 
@@ -37,7 +37,7 @@ Built with native WebGL 2. Use a current browser with WebGL 2 enabled. Settings 
 
 ## <img src="docs/readme/icon-mountain.png" width="34" align="top" alt=""> How to play
 
-Pick **Male** or **Female** at base camp. The rider facing you is yours to play. Your companion takes the sofa by the cat, both here and at refuges along the trail. The game remembers your choice on this device.
+Pick **Finn** in the red parka or **Mira** in teal at base camp. Your rider faces you while the other takes the sofa by the cat, both here and at refuges along the trail. The game remembers your choice on this device.
 
 Choose **Snowboard** for wide, flowing lines or **Skis** for quicker turns, then select a descent.
 
