@@ -4,7 +4,7 @@ import {dirname,extname,join,posix,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
-const ROOT_FILES=['index.html','styles.css','favicon.svg','manifest.webmanifest','sw.js','LICENSE'];
+const ROOT_FILES=['index.html','styles.css','favicon.svg','favicon.ico','manifest.webmanifest','sw.js','LICENSE'];
 const LODGE_FILES=new Set(['assets/lodge/cinzel-license.txt','assets/lodge/dm-sans-license.txt','assets/lodge/lighting.bin']);
 const ASSET_EXTENSIONS=new Set(['.png','.svg','.webp','.avif','.jpg','.jpeg','.gif','.ogg','.mp3','.wav','.woff2']);
 
