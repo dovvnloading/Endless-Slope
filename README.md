@@ -208,6 +208,10 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, and near-miss scoring. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
+**0.15.0** adds gondola crossings above the runs, blue ice towers in the Glacial Basin, frozen cascades in Granite Pass and villages with lit chalets and copper steeples. Follow the broad groomer passes down the piste. The lift cars pause with the game and stay still with reduced motion.
+
+**0.14.0** gives Finn and Mira independent ski edging, distinct heel-side and toe-side snowboard turns, downhill goggles, and tracks that reflect their stance and braking.
+
 **0.13.0** bakes the lodge lighting on GitHub Actions. One lightmap serves base camp, refuge cabins and the cutaway, including offline visits.
 
 **0.12.0** adds a playable rider in a teal parka and berry knit cap. Swap riders at base camp to see each one up close. Both can walk, ski and snowboard with the same handling and scoring.

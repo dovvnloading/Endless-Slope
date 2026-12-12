@@ -83,6 +83,7 @@ out float vEmission;
 out float vCanopy;
 out float vTree;
 out float vFur;
+flat out float vResort;
 out vec3 vLocal;
 vec3 rotateY(vec3 p){return vec3(p.x*aRotation.x+p.z*aRotation.y,p.y,-p.x*aRotation.y+p.z*aRotation.x);}
 void main(){
@@ -101,7 +102,8 @@ void main(){
  vEmission=max(max(aColor.r,max(aColor.g,aColor.b))-1.05,0.0);
  // The foot of a tree sits in the shade of its own boughs.
  vCanopy=mix(1.0,.55+.45*smoothstep(.2,1.3,p.y),tree);vTree=tree;
- vFur=1.0-step(-.5,aRotation.w);vLocal=aPosition;
+ vResort=1.0-step(-1.5,aRotation.w);
+ vFur=(1.0-step(-.5,aRotation.w))*(1.0-vResort);vLocal=aPosition;
  vec3 offset=vFace*(1.0-clamp(dot(vFace,uSun),0.0,1.0));
  vShadow0=(uLightVP0*vec4(vWorld+offset*uNormalOffset.x,1.0)).xyz*.5+.5;
  vShadow1=(uLightVP1*vec4(vWorld+offset*uNormalOffset.y,1.0)).xyz*.5+.5;
@@ -124,12 +126,14 @@ in float vEmission;
 in float vCanopy;
 in float vTree;
 in float vFur;
+flat in float vResort;
 in vec3 vLocal;
 uniform vec3 uCamera;
 uniform vec3 uViewDir;
 uniform float uOrtho;
 uniform float uKind;
 uniform float uMountain;
+uniform vec4 uRiderLine;
 // Zero during downhill rendering; otherwise inverse room film exposure.
 uniform float uRoomExposure;
 uniform float uRoomMaterial;
@@ -244,6 +248,16 @@ float sunShadow(){
 void main(){
  vec3 n=normalize(vNormal),tint=vColor;
  vec3 view=uOrtho>.5?-uViewDir:normalize(uCamera-vWorld);
+ // Open a soft sightline through scenery in front of the rider. Shadows
+ // stay continuous under a passing car and visibility is stable when paused.
+ if(vResort>.5){
+  vec3 toEye=uOrtho>.5?-uViewDir:normalize(uCamera-uRiderLine.xyz);
+  vec3 relative=vWorld-uRiderLine.xyz;
+  float distanceAlong=dot(relative,toEye);
+  float radius=length(relative-toEye*max(distanceAlong,0.0));
+  float keep=smoothstep(1.65,3.2,radius);
+  if(keep<1.0&&keep<=ign(gl_FragCoord.xy))discard;
+ }
  float brightest=max(tint.r,max(tint.g,tint.b));
  // Bright, cool vertex colours are snow; warm cream paint and timber are not.
  float snow=smoothstep(.56,.80,brightest)*(1.0-smoothstep(.10,.15,tint.r-tint.b))*(1.0-vFur);
@@ -275,6 +289,26 @@ void main(){
    stone*=mix(1.0,1.0-smoothstep(.02,.07,tint.b-tint.r),terrainLocal);
   }
   if(uKind<.5){
+   // Follow the same centre line as route() in world.js. Broad snowcat
+   // passes survive the overhead view. Fine comb marks fade below a pixel.
+   float phase=uRiderLine.w;
+   float line=13.0*sin(p.y*.014+phase)+5.0*sin(p.y*.029+phase*.70)+4.0*sin(p.y*.0062-phase);
+   float across=p.x-line;
+   float halfRun=6.8+.65*sin(.033*p.y+phase);
+   float lane=abs(across)-halfRun;
+   float groom=(1.0-smoothstep(-.55,.35,lane))*(1.0-ice)*uMountain;
+   float bank=(1.0-smoothstep(.08,1.38,abs(lane-.44)))*(1.0-ice)*uMountain;
+   float relief=1.0-smoothstep(.10,.38,footprint);
+   float passWidth=halfRun*.5;
+   float band=across/passWidth;
+   float seam=abs(fract(band+.5)-.5)*passWidth;
+   float lip=1.0-smoothstep(.04,.32+footprint,seam);
+   float comb=sin(TAU*across/.235)*(1.0-smoothstep(.048,.13,footprint));
+   grad*=1.0-.67*groom;
+   grad.x+=groom*(.055*comb+.067*relief*lip*sign(fract(band+.5)-.5));
+   grad.x-=bank*sign(across)*clamp((lane-.44)*.86,-.36,.36);
+   albedo*=1.0+groom*(.022*cos(band*3.141593)-.048*lip+.009*comb)+.053*bank;
+   albedo=mix(albedo,albedo*vec3(.923,.956,.991),groom);
    vec2 tuv=(p-uTrackOrigin)/uTrackSpan;vec2 track=trackAt(tuv);
    float tx=(trackHeight(tuv+vec2(uTrackTexel,0.0))-trackHeight(tuv-vec2(uTrackTexel,0.0)))*.5/uTrackSpan/uTrackTexel;
    float tz=(trackHeight(tuv+vec2(0.0,uTrackTexel))-trackHeight(tuv-vec2(0.0,uTrackTexel)))*.5/uTrackSpan/uTrackTexel;

@@ -2,6 +2,7 @@ import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
 import {createModels} from './assets.js';
 import {WILD_TYPES} from './alpine-wilds.js';
 import {mountainGuests,mountainTracks} from './mountain-life.js';
+import {addResortModels,resortChunk,liftCars} from './resort.js';
 import {createRiderParts,poseRider,poseLodgeGuest,IDENTITY3} from './rider.js';
 import {placeOnSlope,slopeFrame,pressure,RIDER_SCALE,SKI_CENTRE,BOARD_EDGE} from './riding.js';
 import {TrackAtlas,TRACK_SPAN,trackVert,trackFrag} from './tracks.js';
@@ -120,6 +121,8 @@ export class Renderer{
   this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
   this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
+  addResortModels(this.modelData);
+  this.lifts=[];
   const outfit=rider=>new Map([...createRiderParts({rider})].map(([key,verts])=>[key,new Mesh(g,verts)]));
   this.riders={male:outfit('male'),female:outfit('female')};
   this.rider=options.rider==='female'?'female':'male';
@@ -212,7 +215,7 @@ export class Renderer{
   // Rebuild instance lists only when chunks change or a marker is collected.
   // The overhead margin keeps the casters of long winter shadows in the list.
   const bx=Math.floor(camera.lookX/10)*10+5,bz=Math.floor(camera.lookZ/10)*10+5,viewWidth=alpine?Math.min(HALF*2,camera.halfWidth*2.8+12):camera.halfWidth+40;
-  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth)+'|'+camera.projectionKind;
+  const signature=active.join(',')+'|'+run.collected.size+'|'+run.seed+'|'+bx+'|'+bz+'|'+this.quality+'|'+Math.round(viewWidth)+'|'+camera.projectionKind+'|'+run.mode;
   if(signature===this.signature)return;this.signature=signature;
   // Camera changes remove and restore different chunks/LODs. Canonical draw
   // order keeps equal-depth fragments identical when a frozen view returns.
@@ -234,12 +237,40 @@ export class Renderer{
    const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:WILD_TYPES[o.type]&&far?o.type+'LOD'+o.variant:(o.type==='rest'||o.type==='wayboard')&&far?o.type+'LOD'+o.variant:o.model||o.type+o.variant;
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
   }
-  for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
+  // Buildings and lift lines have no entries in the collision world.
+  // Use separate wire buffers for each crossing and retire them with its chunk.
+  const wires=new Map();
+  this.lifts=[];
+  if(!run.park)for(const k of active){
+   const {items,lift}=resortChunk(run.world.chunks.get(k),run.seed);
+   if(lift){
+    this.lifts.push(lift);
+    const key='cable:'+k;
+    wires.set(key,lift.wire);
+    groups.set(key,[0,0,0,1,1,0,1,-2]);
+   }
+   for(const o of items){
+    if(Math.abs(o.x-bx)>viewWidth+8)continue;
+    if(!groups.has(o.model))groups.set(o.model,[]);
+    groups.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,-2);
+    if(o.model.startsWith('chalet')||o.model==='bellTower0'){
+     if(o.model.startsWith('chalet'))this.activeCabins.push(o);
+     const porch=o.model==='bellTower0'?2.15:3.04;
+     this.activeLights.push([o.x+Math.sin(o.rot)*porch*o.scale,o.y+2.2*o.scale,o.z+Math.cos(o.rot)*porch*o.scale,.84]);
+    }
+   }
+  }
+  for(const [key,data] of groups){let m=this.modelMeshes.get(key);if(!m){m=new Mesh(this.gl,wires.get(key)||this.modelData.get(key),new Float32Array(data));this.modelMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.modelMeshes)if(!groups.has(key)){m.dispose();this.modelMeshes.delete(key)}
   this.modelMeshes=new Map([...this.modelMeshes].sort(([a],[b])=>a<b?-1:a>b?1:0));
  }
  syncMountainGuests(run,camera){
   const groups=new Map();
+  for(const lift of this.lifts)for(const o of liftCars(lift,this.reduced?0:run.time)){
+   if(Math.abs(o.x-camera.lookX)>camera.halfWidth*(camera.projectionKind==='perspective'?4:1)+20)continue;
+   if(!groups.has(o.model))groups.set(o.model,[]);
+   groups.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,-2);
+  }
   for(const o of mountainGuests(run,this.reduced)){
    if(Math.abs(o.x-camera.lookX)>camera.halfWidth*2.8+12)continue;
    const key='mountainGuest'+o.variant;
@@ -286,8 +317,9 @@ export class Renderer{
    if(!this.reduced&&weather.snow>.3&&weather.wind>1.0&&rnd()<dt*9){let x=run.x+(rnd()-.5)*42,z=run.z+(rnd()-.3)*45;spawn(x,height(x,z,run.seed)+.15,z,weather.wind*2.9,.08,weather.wind*.75,1.4+rnd(),.30+rnd()*.34,'drift')}
    if(this.activeCabins&&this.quality!=='low')for(const c of this.activeCabins){
     if(Math.abs(c.z-run.z)>38||Math.abs(c.x-run.x)>43||rnd()>dt*7)continue;
-    const x=c.x+(Math.cos(c.rot)*1.12-Math.sin(c.rot)*.77)*c.scale,z=c.z+(-Math.sin(c.rot)*1.12-Math.cos(c.rot)*.77)*c.scale;
-    spawn(x,c.y+5.03*c.scale,z,weather.wind*.31+.14,.54+rnd()*.17,.17,4.5+rnd()*1.5,.24+rnd()*.17,'smoke');
+    const [dx,dy,dz]=c.model==='chalet0'?[-1.88,7.04,-.84]:c.model==='chalet1'?[-1.39,7.57,-.84]:[1.12,5.03,-.77];
+    const x=c.x+(Math.cos(c.rot)*dx+Math.sin(c.rot)*dz)*c.scale,z=c.z+(-Math.sin(c.rot)*dx+Math.cos(c.rot)*dz)*c.scale;
+    spawn(x,c.y+dy*c.scale,z,weather.wind*.31+.14,.54+rnd()*.17,.17,4.5+rnd()*1.5,.24+rnd()*.17,'smoke');
    }
   }
   for(let i=ps.length-1;i>=0;i--){const p=ps[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
@@ -375,7 +407,7 @@ export class Renderer{
   const ry=height(run.x,run.z,run.seed)+run.air+(run.lift||0)+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
   const tilt=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*tilt[2]-sun[2]*tilt[1],0]);
   this.draw({
-   camera:{...camera,up:[0,0,-1]},time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
+   camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
    lampPower:[2.6*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
    penumbra:.024+.05*weather.cloud,fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
@@ -439,6 +471,7 @@ export class Renderer{
   g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uViewDir,forward);g.uniform1f(u.uOrtho,alpine?0:1);g.uniform3fv(u.uAmbient,light.ambient);g.uniform3fv(u.uBounce,light.bounce);
   // Reset all scene-specific state, even when a frame reuses the same program.
   g.uniform1f(u.uMountain,f.room?0:1);g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
+  g.uniform4fv(u.uRiderLine,f.riderLine||[0,0,0,0]);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
   g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.5/near.span,.004,.03),near.depth*f.penumbra/near.span);
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);

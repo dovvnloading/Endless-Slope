@@ -1,7 +1,8 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.14.0';
+const CACHE='endless-slope-0.15.0';
 const PATHS=['./','./index.html','./styles.css','./favicon.svg','./favicon.ico','./manifest.webmanifest',
  './assets/icons/apple-touch-icon.png','./assets/icons/maskable-512.png','./src/riding.js',
+ './src/resort.js','./src/lift-art.js','./src/ridge-art.js','./src/village-art.js',
  './assets/lodge/cinzel-license.txt','./assets/lodge/dm-sans-license.txt',
  './src/lodge-model.js','./src/lodge-renderer.js','./src/lodge-shaders.js','./src/lodge-light.js','./assets/lodge/lighting.bin',
  './assets/lodge/rough-wood.webp','./assets/lodge/wood-floor.webp','./assets/lodge/rock-boulder-dry.webp','./assets/lodge/brown-leather.webp',
